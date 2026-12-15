@@ -18,6 +18,8 @@ import { randomUUID } from 'node:crypto'
 import { Tabs } from './tabs.ts'
 import { AdBlocker } from './blocker.ts'
 import { readCatalog, SessionStore, spaceName, validPosition, type SessionLayout } from './sessions.ts'
+import { Shelf } from './shelf.ts'
+import { readerSettings } from './reading.ts'
 import { Vault, type Protector } from './vault.ts'
 import { isLink, loadPrefs, writeAtomic } from './store.ts'
 import {
@@ -28,6 +30,9 @@ import {
   themes,
   spaceIcons,
   type SpaceMeta,
+  type ReadingRequest,
+  type ReadingResult,
+  type Article,
   type Preferences,
   webURL,
   type Command,
@@ -47,12 +52,15 @@ const files = new Map([
   ['/index.html', 'text/html'],
   ['/ui.js', 'text/javascript'],
   ['/ui.css', 'text/css'],
+  ['/reader.css', 'text/css'],
   ['/manrope.woff2', 'font/woff2'],
   ['/mark.svg', 'image/svg+xml'],
 ])
 const csp =
   "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'"
 const panels: Panel[] = [
+  'reader',
+  'readingList',
   'menu',
   'spaces',
   'commands',
@@ -100,6 +108,13 @@ async function start() {
         unprotect: async (data) => (await safeStorage.decryptStringAsync(data)).result,
       }
     : null
+  const shelf = protector
+    ? new Shelf(dir, protector, () => message('Could not save reading progress.'))
+    : null
+  let readingSource: { id: number; url: string; space: string } | undefined
+  let readingGeneration = 0
+  let readingArticle: Article | undefined
+  let readingId: string | undefined
   const vault = new Vault(join(dir, 'logins.vault'), protector, update)
   let restoreError = ''
   let restorePaused = false
@@ -177,13 +192,15 @@ async function start() {
     closing = true
     ready = false
     vault.lock()
-    if (catalog.restore && protector && !restorePaused) {
-      event.preventDefault()
-      void sessions.flush(tabs.layouts()).finally(() => {
-        tabs.destroy()
-        if (!win.isDestroyed()) win.destroy()
-      })
-    } else tabs.destroy()
+    const writes: Promise<void>[] = []
+    if (catalog.restore && protector && !restorePaused) writes.push(sessions.flush(tabs.layouts()))
+    if (shelf) writes.push(shelf.flush())
+    if (!writes.length) return tabs.destroy()
+    event.preventDefault()
+    void Promise.allSettled(writes).then(() => {
+      tabs.destroy()
+      if (!win.isDestroyed()) win.destroy()
+    })
   })
   chrome.on('will-navigate', (event) => event.preventDefault())
   chrome.on('will-attach-webview', (event) => event.preventDefault())
@@ -223,6 +240,18 @@ async function start() {
   }
   function update() {
     if (!ready || win.isDestroyed()) return
+    if (
+      readingSource &&
+      (readingSource.space !== tabs.space.id ||
+        (panel === 'reader' &&
+          (readingSource.id !== tabs.active.id ||
+            tabs.active.url !== readingSource.url ||
+            tabs.active.home ||
+            tabs.active.error)))
+    ) {
+      changePanel(null)
+      return
+    }
     layout()
     if (catalog.restore && !restorePaused && !restoreError) sessions.schedule(() => tabs.layouts())
     chrome.send('state', state())
@@ -234,9 +263,21 @@ async function start() {
     signal({ type: 'message', text })
   }
   function changePanel(next: Panel | null, focusPage = true) {
+    if (next === 'readingList' && tabs.privateMode)
+      return message('Saved articles are unavailable in Private.')
+    if (next === 'reader' && (tabs.active.home || tabs.active.error)) return message('Open an article first.')
     if (next === 'vault' && tabs.privateMode) return message('Passwords are unavailable in Private.')
     if (next === 'find' && (tabs.active.home || tabs.active.error)) return
     const previous = panel
+    if (previous !== next) {
+      readingSource =
+        next === 'reader' || next === 'readingList'
+          ? { id: tabs.active.id, url: tabs.active.url, space: tabs.space.id }
+          : undefined
+      readingGeneration++
+      readingArticle = undefined
+      readingId = undefined
+    }
     panel = next
     if (previous === 'vault' && next !== 'vault') vault.lock()
     if (previous === 'find' && next !== 'find') tabs.find('')
@@ -321,6 +362,61 @@ async function start() {
   ipcMain.on('command', (event, cmd: Command) => {
     if (trusted(event) && cmd) command(cmd)
   })
+  ipcMain.handle('reading', async (event, request: ReadingRequest): Promise<ReadingResult> => {
+    if (!trusted(event) || closing || !request || (panel !== 'reader' && panel !== 'readingList')) return {}
+    const generation = readingGeneration
+    const page = tabs.active
+    const same = () => generation === readingGeneration && page === tabs.active && !closing
+    try {
+      if (request.type === 'extract' && panel === 'reader') {
+        const article = await tabs.readArticle(same)
+        if (!same()) return {}
+        if (!article)
+          return {
+            error:
+              'No readable article found. Try a page with a longer body of text after it finishes loading.',
+          }
+        const book = tabs.privateMode ? undefined : await shelf?.find(article.url).catch(() => undefined)
+        if (!same()) return {}
+        readingArticle = article
+        readingId = book?.id
+        return { article, book }
+      }
+      if (tabs.privateMode || !shelf)
+        return { error: 'Offline reading requires a regular Space and Windows protection.' }
+      if (request.type === 'save' && panel === 'reader' && readingArticle) {
+        if (!Number.isFinite(request.progress) || request.progress < 0 || request.progress > 1) return {}
+        const book = await shelf.save(readingArticle, request.progress)
+        if (!same()) return {}
+        readingId = book.id
+        return { book }
+      }
+      if (request.type === 'position' && readingId && request.id === readingId) {
+        shelf.position(readingId, request.progress)
+        return {}
+      }
+      if (panel !== 'readingList') return {}
+      if (request.type === 'open') {
+        const result = await shelf.open(request.id)
+        if (!same()) return {}
+        readingId = result.book.id
+        return result
+      }
+      if (request.type === 'remove') {
+        await shelf.remove(request.id)
+      }
+      if (request.type === 'list' || request.type === 'remove') {
+        readingId = undefined
+        const result = await shelf.list()
+        return same() ? result : {}
+      }
+      return {}
+    } catch {
+      return {
+        error: 'Could not access this offline article. Check your Windows profile and available disk space.',
+      }
+    }
+  })
   ipcMain.handle('vault', async (event, cmd: VaultCommand) => {
     if (!trusted(event) || tabs.privateMode || panel !== 'vault' || !win.isFocused())
       return { error: 'Focus the vault to continue.' }
@@ -339,7 +435,7 @@ async function start() {
       title: 'Clear browsing data',
       message: 'Close tabs in every Space and clear site data?',
       detail:
-        'Clears cookies, cache, site storage, saved tabs and session lists. You will be signed out of websites. Bookmarks, saved passwords, and files you downloaded will stay on this device.',
+        'Clears cookies, cache, site storage, saved tabs and session lists. You will be signed out of websites. Bookmarks, offline articles, saved passwords and downloaded files will stay on this device.',
       buttons: ['Cancel', 'Clear data'],
       defaultId: 0,
       cancelId: 0,
@@ -545,6 +641,14 @@ async function start() {
         save()
         return
       }
+      case 'readerSettings': {
+        const settings = readerSettings(cmd.value)
+        if (settings && (panel === 'reader' || panel === 'readingList')) {
+          prefs.reader = settings
+          save()
+        }
+        return
+      }
       case 'pref': {
         const { key, value } = cmd
         if (key === 'adBlock' && typeof value === 'boolean') {
@@ -717,6 +821,12 @@ async function start() {
     const key = input.key.toLowerCase()
     const control = input.control || input.meta
     let cmd: Command | undefined
+    if (
+      (panel === 'reader' || panel === 'readingList') &&
+      (key === 'escape' || (control && ['f', '=', '+', '-', '0'].includes(key)))
+    )
+      return
+    if (key === 'f9') cmd = { type: 'panel', panel: panel === 'reader' ? null : 'reader' }
     if (control && !input.alt) {
       const byKey: Record<string, Panel> = {
         k: 'commands',
@@ -727,7 +837,9 @@ async function start() {
         f: 'find',
         ',': 'themes',
       }
-      if (key === 'l') {
+      if (key === 'l' && input.shift)
+        cmd = { type: 'panel', panel: panel === 'readingList' ? null : 'readingList' }
+      if (key === 'l' && !input.shift) {
         event.preventDefault()
         if (panel) changePanel(null)
         chrome.focus()

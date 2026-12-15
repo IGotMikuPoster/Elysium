@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
+import { readerSettings } from './reading.ts'
 import { defaults, engines, themes, webURL, type Preferences, type Link } from './shared.ts'
 
 export function writeAtomic(file: string, data: string | Buffer) {
@@ -23,6 +24,7 @@ export function loadPrefs(file: string): Preferences {
   if (!existsSync(file)) return prefs
   try {
     const data = JSON.parse(readFileSync(file, 'utf8'))
+    prefs.reader = readerSettings(data.reader) ?? prefs.reader
     if (themes.includes(data.theme)) prefs.theme = data.theme
     if (Object.hasOwn(engines, data.engine)) prefs.engine = data.engine
     if (Array.isArray(data.allowedSites))

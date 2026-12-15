@@ -30,6 +30,16 @@ Private uses a fresh [in-memory Electron session](https://www.electronjs.org/doc
 
 Switching away keeps the private session alive. **End Private** closes its tabs, cancels remaining downloads, discards the session and requests cleanup of site data and connections. Closing its last tab also ends it. Saved files remain, and the operating system may retain traces of activity. Private does not hide traffic from websites, networks or monitoring software.
 
+## Reader and offline copies
+
+Reader extracts a text snapshot on request from the active page’s main frame. It builds a separate document without scripts, forms, editable fields, images or embedded frames, then runs [Mozilla Readability](https://github.com/mozilla/readability). The main process validates the result and the source URL. The interface renders typed text blocks and web links. The original page remains open in the background and can continue making requests.
+
+**Save offline** stores the title, author, article text, links, original URL, save time and approximate reading progress in a randomly named `.article` file under the profile’s `reading` folder. This uses the same [Windows account protection](https://www.electronjs.org/docs/latest/api/safe-storage) as session restore. There is no separate master passphrase. Anyone using your Windows account may be able to read these copies. Saved text and URLs can contain personal details. Save only material you want to keep on this device.
+
+The reading list works without a network connection. Following links and opening originals can contact websites. Progress writes are batched and flushed on normal close. Reader appearance preferences are stored in the regular preferences file. Private keeps appearance changes temporary and disables reading-list access and offline saves.
+
+Remove an offline copy using the trash icon in **Reading list**, then choose **Remove**. Clearing browsing data leaves explicit saves intact. Unreadable files are reported and left on disk. Deleting a copy does not erase backups.
+
 ## Filtering and local search
 
 Elysium uses bundled network and cosmetic rules. It matches requests in the browser process, without uploading browsing details to a filter service. It applies ordinary hiding CSS in the main document and does not execute filter scriptlets. The main-frame URL restriction stays in effect with filtering disabled.
@@ -46,7 +56,7 @@ Address bar and new tab suggestions use local data. Entering text does not reque
 
 - The app profile is under Electron’s user data directory, normally `%APPDATA%\Elysium`. Preferences, shortcuts and bookmarks are ordinary JSON outside the vault. Bookmarking a URL also saves its query string.
 - Each Space keeps recently closed tabs in memory. Regular Spaces also keep history lists in memory. Chromium stores regular site data, cookies and caches on disk.
-- **Menu → Clear browsing data** closes tabs across all Spaces, ends Private and clears site data, saved tabs and session lists after confirmation. It leaves bookmarks, preferences, the password vault and downloaded files intact.
+- **Menu → Clear browsing data** closes tabs across all Spaces, ends Private and clears site data, saved tabs and session lists after confirmation. It leaves bookmarks, offline articles, preferences, the password vault and downloaded files intact.
 - The packaged executable uses an ASAR integrity hash. Archive integrity checks cannot establish the identity of the publisher. There is no code signing or automatic update service. Keep Electron and the build dependencies current.
 
 ## References

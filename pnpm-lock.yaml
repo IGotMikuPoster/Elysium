@@ -20,6 +20,9 @@ importers:
       '@ghostery/adblocker':
         specifier: 2.20.3
         version: 2.20.3
+      '@mozilla/readability':
+        specifier: 0.6.0
+        version: 0.6.0
       '@resvg/resvg-js':
         specifier: 2.6.2
         version: 2.6.2
@@ -256,6 +259,10 @@ packages:
 
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
+
+  '@mozilla/readability@0.6.0':
+    resolution: {integrity: sha512-juG5VWh4qAivzTAeMzvY9xs9HY5rAcr2E4I7tiSSCokRFi7XIZCAu92ZkSTsIj1OPceCifL3cpfteP3pDT9/QQ==}
+    engines: {node: '>=14.0.0'}
 
   '@remusao/guess-url-type@2.1.0':
     resolution: {integrity: sha512-zI3dlTUxpjvx2GCxp9nLOSK5yEIqDCpxlAVGwb2Y49RKkS72oeNaxxo+VWS5+XQ5+Mf8Zfp9ZXIlk+G5eoEN8A==}
@@ -751,6 +758,8 @@ snapshots:
       tldts-experimental: 7.6.8
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
+
+  '@mozilla/readability@0.6.0': {}
 
   '@remusao/guess-url-type@2.1.0': {}
 

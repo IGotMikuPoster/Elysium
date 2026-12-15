@@ -1,10 +1,22 @@
 # Elysium
 
-A Windows desktop browser with themed Spaces, a zoomable tab canvas, live split view and built-in ad blocking. Built with Electron, React and TypeScript.
+A Windows desktop browser with themed Spaces, a zoomable tab canvas, live split view, offline reading and built-in ad blocking. Built with Electron, React and TypeScript.
 
 ![Elysium new tab in Amethyst](docs/elysium.png)
 
-## New in Elysium 0.4.0
+## New in Elysium 0.5.0
+
+**Reader mode** · Press **F9** or click the book in the address bar to open an article in a clean reading view. Jump between sections using the contents list or press **Ctrl + F** to find a passage. Choose the type icon to set the font, text size, column width and page color. Press **F9** again to return to the original page.
+
+![Reader with a section outline, reading time and an article about the night sky](docs/reader.png)
+
+**Reading list** · Choose **Save offline** in Reader to keep a Windows-protected text copy on this device. Press **Ctrl + Shift + L** to open saved articles, filter by reading progress or search by title and site. Reopening a saved copy takes you back to your approximate scroll position. Choose **Open original** to see the current website in a new tab.
+
+![Reading list with unread, in-progress and finished articles](docs/reading-list.png)
+
+Elysium uses [Mozilla Readability](https://github.com/mozilla/readability) on the open page. Reader keeps text, headings and supported links. Images, videos, forms and interactive widgets are excluded. Short pages, very large documents and some dynamic sites may be unavailable or incomplete. Private supports reading a live page and keeps offline saving and the regular reading list disabled.
+
+## Address bar and local search
 
 **Local suggestions** · Type in the address bar or new tab search to find open tabs across regular Spaces, bookmarks, shortcuts and recent pages. Elysium builds the suggestions locally. Use the arrow keys to select a result, then press **Enter** to open it. **Alt + Enter** opens a new linked tab and **Shift + Enter** opens a split view. Press **Esc** to dismiss the list.
 
@@ -104,6 +116,10 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 | Action | Keys |
 | --- | --- |
 | Focus the address bar | Ctrl + L |
+| Enter or exit Reader | F9 |
+| Open the reading list | Ctrl + Shift + L |
+| Find in Reader, next or previous match | Ctrl + F, Enter or Shift + Enter |
+| Adjust Reader text size, reset | Ctrl + Plus or Minus, Ctrl + 0 |
 | Select and open a suggestion | Up or Down, Enter |
 | Open a result in a new tab or split | Alt + Enter, Shift + Enter |
 | Copy a clean link | Ctrl + Shift + C |
@@ -142,8 +158,8 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 | Command | Purpose |
 | --- | --- |
 | `pnpm typecheck` | Check the TypeScript sources |
-| `pnpm test` | Test address parsing, preferences, encryption, locking, tab geometry, session validation, local search and conversions |
-| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands, ad filtering, Spaces, Private, session restore and the address bar |
+| `pnpm test` | Test address parsing, preferences, encryption, locking, tab geometry, session validation, local search, conversions, article validation and offline storage |
+| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands, ad filtering, Spaces, Private, session restore, the address bar, Reader and offline reopening |
 | `pnpm filters:update` | Refresh and compile both upstream lists. Review the [filter attribution and update notes](filters/README.md) |
 | `pnpm build` | Bundle the renderer and Electron code in `dist` |
 | `pnpm package:win` | Assemble a Windows folder with archive integrity verification |
@@ -155,6 +171,8 @@ The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framew
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. Site permission requests, including camera, location and microphone, are currently denied. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.4.0 source](https://github.com/IGotMikuPoster/Elysium/tree/f82024ee988598df86ae696ab21f8fff99aba6d0) for the first local address suggestions, instant answers and isolated Windows test desktops.
 
 [View the 0.3.0 source](https://github.com/IGotMikuPoster/Elysium/tree/f8682528ff9d57f976401c1265f05bd78a7653a8) for the first Spaces, Private and Windows-protected session restore.
 

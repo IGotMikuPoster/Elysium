@@ -2,6 +2,8 @@ import { useState } from 'react'
 import {
   ArrowDownToLine,
   Bookmark,
+  BookOpen,
+  LibraryBig,
   Check,
   Clock3,
   Columns2,
@@ -21,6 +23,7 @@ import {
 } from 'lucide-react'
 import { engines, siteURL, themes, type Panel, type Preferences, type State, type Tab } from './shared.ts'
 import { IconButton, SiteIcon, panel, send } from './common.tsx'
+import { ReaderPanel } from './reader.tsx'
 import { Spaces } from './spaces.tsx'
 import { Commands } from './commands.tsx'
 import { SplitPicker } from './split.tsx'
@@ -31,6 +34,8 @@ const items = {
   spaces: ['Spaces', Orbit, 'Ctrl Shift E'],
   tabs: ['Tab canvas', Layers, 'Ctrl Space'],
   split: ['Split view', Columns2, 'Ctrl Shift S'],
+  reader: ['Reader mode', BookOpen, 'F9'],
+  readingList: ['Reading list', LibraryBig, 'Ctrl Shift L'],
   bookmarks: ['Bookmarks', Bookmark, 'Ctrl B'],
   history: ['History', History, 'Ctrl H'],
   downloads: ['Downloads', ArrowDownToLine, 'Ctrl J'],
@@ -340,7 +345,11 @@ function Menu({ tab, paired, privateMode }: { tab: Tab; paired: boolean; private
         New tab<kbd>Ctrl T</kbd>
       </button>
       {Object.entries(items)
-        .filter(([key]) => !privateMode || key !== 'vault')
+        .filter(
+          ([key]) =>
+            (!privateMode || !['vault', 'readingList'].includes(key)) &&
+            (key !== 'reader' || (tab.url && !tab.error)),
+        )
         .map(([key, [title, Icon, shortcut]]) => (
           <button
             key={key}
@@ -389,6 +398,7 @@ function Menu({ tab, paired, privateMode }: { tab: Tab; paired: boolean; private
 export function Panels({ state, tab, index }: { state: State; tab: Tab; index: number }) {
   const type = state.panel
   if (!type || type === 'find') return null
+  if (type === 'reader' || type === 'readingList') return <ReaderPanel state={state} />
   if (type === 'commands') return <Commands state={state} active={tab} items={items} />
   if (type === 'tabs') return <TabCanvas state={state} list={<Library state={state} type="tabs" />} />
   const [title, Icon] =

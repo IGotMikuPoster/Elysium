@@ -1,3 +1,4 @@
+import './extract.ts'
 import { ipcRenderer } from 'electron'
 import type { Login } from './shared.ts'
 

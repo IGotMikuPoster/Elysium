@@ -8,6 +8,8 @@ import {
   type Session,
   type Input,
 } from 'electron'
+import { articleFrom } from './reading.ts'
+import type { Article } from './shared.ts'
 import type { AdBlocker } from './blocker.ts'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
@@ -666,6 +668,60 @@ export class Tabs {
       step === 0 ? 1 : Math.max(0.5, Math.min(2.5, wc.getZoomFactor() + 0.1 * Math.sign(step))),
     )
     this.changed()
+  }
+
+  async readArticle(isCurrent: () => boolean): Promise<Article | undefined> {
+    const page = this.active
+    const wc = this.contents
+    const url = page.url
+    if (!wc || page.home || page.error || !webURL(url)) return
+    // F9 can arrive between committing a URL and the new document becoming readable.
+    if (wc.isLoadingMainFrame() || !wc.getURL()) {
+      await new Promise<void>((resolve) => {
+        const ready = () => {
+          clearTimeout(timer)
+          wc.off('dom-ready', ready)
+          wc.off('did-stop-loading', ready)
+          wc.off('destroyed', ready)
+          resolve()
+        }
+        const timer = setTimeout(ready, 6000)
+        wc.once('dom-ready', ready)
+        wc.once('did-stop-loading', ready)
+        wc.once('destroyed', ready)
+      })
+    }
+    if (
+      !isCurrent() ||
+      wc.isDestroyed() ||
+      page.home ||
+      page.error ||
+      page.url !== url ||
+      wc.getURL() !== url
+    )
+      return
+    const frame = wc.mainFrame
+    const token = randomUUID()
+    return new Promise((resolve) => {
+      const done = (value?: Article) => {
+        clearTimeout(timer)
+        ipcMain.removeListener('reader-result', receive)
+        resolve(value)
+      }
+      const receive = (event: Electron.IpcMainEvent, key: string, value: unknown) => {
+        if (key !== token || event.sender !== wc || event.senderFrame !== frame) return
+        if (page !== this.active || page.home || page.url !== url || wc.isDestroyed() || wc.getURL() !== url)
+          return done()
+        done(articleFrom(value, url))
+      }
+      const timer = setTimeout(() => done(), 7000)
+      ipcMain.on('reader-result', receive)
+      try {
+        frame.send('reader-extract', token, url)
+      } catch {
+        done()
+      }
+    })
   }
 
   async fill(login: Login & { password: string }): Promise<boolean> {

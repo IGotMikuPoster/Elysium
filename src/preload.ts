@@ -3,6 +3,7 @@ import type { Bridge } from './shared.ts'
 
 const bridge: Bridge = {
   state: () => ipcRenderer.invoke('state'),
+  reading: (request) => ipcRenderer.invoke('reading', request),
   searchData: (id) => ipcRenderer.invoke('searchData', id),
   send: (command) => ipcRenderer.send('command', command),
   vault: (command) => ipcRenderer.invoke('vault', command),

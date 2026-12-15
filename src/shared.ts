@@ -18,7 +18,34 @@ export type Protection = {
   hosts: [string, number][]
   rules: { network: number; cosmetic: number; version: string }
 }
+export type ReaderSettings = {
+  tone: 'Auto' | 'Paper' | 'Night'
+  font: 'Serif' | 'Sans'
+  width: 'Narrow' | 'Standard' | 'Wide'
+  size: number
+}
+export const defaultReader: ReaderSettings = { tone: 'Auto', font: 'Serif', width: 'Standard', size: 20 }
+export type Passage = { text: string; href?: string; style?: 'bold' | 'italic' | 'code' }
+export type Block = {
+  kind: 'paragraph' | 'heading' | 'subheading' | 'quote' | 'code' | 'item' | 'caption'
+  parts: Passage[]
+}
+export type Article = Link & { author: string; blocks: Block[]; words: number }
+export type SavedArticle = Link & { id: string; time: number; progress: number; words: number }
+export type ReadingRequest =
+  | { type: 'extract' | 'list' }
+  | { type: 'save'; progress: number }
+  | { type: 'open' | 'remove'; id: string }
+  | { type: 'position'; id: string; progress: number }
+export type ReadingResult = {
+  article?: Article
+  book?: SavedArticle
+  list?: SavedArticle[]
+  error?: string
+  unreadable?: number
+}
 export type Preferences = {
+  reader: ReaderSettings
   adBlock: boolean
   allowedSites: string[]
   theme: Theme
@@ -30,6 +57,7 @@ export type Preferences = {
   bookmarks: Link[]
 }
 export const defaults: Preferences = {
+  reader: defaultReader,
   adBlock: true,
   allowedSites: [],
   theme: 'Amethyst',
@@ -125,6 +153,8 @@ export type Tab = Link & {
 }
 export type Download = { id: string; file: string; state: string; progress: number }
 export type Panel =
+  | 'reader'
+  | 'readingList'
   | 'spaces'
   | 'commands'
   | 'blocker'
@@ -160,6 +190,7 @@ export type State = {
 }
 export type SearchData = Pick<State, 'otherTabs' | 'history'>
 export type Command =
+  | { type: 'readerSettings'; value: ReaderSettings }
   | { type: 'suggest'; id: number; height: number }
   | { type: 'navigate'; value: string; target?: 'new' | 'split' }
   | {
@@ -204,7 +235,7 @@ export type Command =
   | { type: 'siteRule'; host: string; allow: boolean }
   | {
       type: 'pref'
-      key: keyof Omit<Preferences, 'bookmarks' | 'shortcuts' | 'allowedSites'>
+      key: keyof Omit<Preferences, 'bookmarks' | 'shortcuts' | 'allowedSites' | 'reader'>
       value: string | boolean
     }
   | { type: 'shortcut'; index: number; link?: Link }
@@ -219,6 +250,7 @@ export type VaultResult = { error?: string; entries?: Login[]; password?: string
 export type Signal = { type: 'location' } | { type: 'message'; text: string }
 export interface Bridge {
   state(): Promise<State>
+  reading(request: ReadingRequest): Promise<ReadingResult>
   searchData(id: number): Promise<SearchData>
   send(command: Command): void
   vault(command: VaultCommand): Promise<VaultResult>

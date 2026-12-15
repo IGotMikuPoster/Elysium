@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ArrowDownToLine,
   Bookmark,
+  BookOpen,
   Check,
   ChevronDown,
   ChevronUp,
@@ -230,6 +231,15 @@ function Address({ tab, state }: { tab: Tab; state: State }) {
             onClick={() => send({ type: 'copyLink' })}
           >
             <Link2 />
+          </IconButton>
+        )}
+        {tab.url && !tab.error && (
+          <IconButton
+            title={state.panel === 'reader' ? 'Exit reader (F9)' : 'Reader mode (F9)'}
+            className={'read-icon' + (state.panel === 'reader' ? ' reading' : '')}
+            onClick={() => panel(state.panel === 'reader' ? null : 'reader')}
+          >
+            <BookOpen />
           </IconButton>
         )}
         {tab.zoom !== 100 && tab.url && (

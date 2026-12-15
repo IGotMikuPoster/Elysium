@@ -55,7 +55,11 @@ function choices(
         command: { type: 'chooseSpace', space: space.id },
       })),
     ...Object.entries(items)
-      .filter(([key]) => state.space !== 'private' || key !== 'vault')
+      .filter(
+        ([key]) =>
+          (state.space !== 'private' || !['vault', 'readingList'].includes(key)) &&
+          (key !== 'reader' || (active.url && !active.error)),
+      )
       .map(([name, [label, icon, badge]]): Choice => ({
         title: name === 'split' && paired ? 'Exit split view' : label,
         icon,
