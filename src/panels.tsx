@@ -8,6 +8,7 @@ import {
   History,
   KeyRound,
   Layers,
+  Orbit,
   Minus,
   Palette,
   Pencil,
@@ -20,12 +21,14 @@ import {
 } from 'lucide-react'
 import { engines, siteURL, themes, type Panel, type Preferences, type State, type Tab } from './shared.ts'
 import { IconButton, SiteIcon, panel, send } from './common.tsx'
+import { Spaces } from './spaces.tsx'
 import { Commands } from './commands.tsx'
 import { SplitPicker } from './split.tsx'
 import { TabCanvas } from './canvas.tsx'
 import { Passwords } from './passwords.tsx'
 
 const items = {
+  spaces: ['Spaces', Orbit, 'Ctrl Shift E'],
   tabs: ['Tab canvas', Layers, 'Ctrl Space'],
   split: ['Split view', Columns2, 'Ctrl Shift S'],
   bookmarks: ['Bookmarks', Bookmark, 'Ctrl B'],
@@ -329,27 +332,36 @@ export function Library({
   )
 }
 
-function Menu({ tab, paired }: { tab: Tab; paired: boolean }) {
+function Menu({ tab, paired, privateMode }: { tab: Tab; paired: boolean; privateMode: boolean }) {
   return (
     <section className="dialog menu" aria-label="Browser menu">
       <button onClick={() => send({ type: 'new' })}>
         <Plus />
         New tab<kbd>Ctrl T</kbd>
       </button>
-      {Object.entries(items).map(([key, [title, Icon, shortcut]]) => (
-        <button
-          key={key}
-          onClick={() => (key === 'split' ? send({ type: 'toggleSplit' }) : panel(key as Panel))}
-        >
-          <Icon />
-          {key === 'split' && paired ? 'Exit split view' : title}
-          <kbd>{shortcut}</kbd>
+      {Object.entries(items)
+        .filter(([key]) => !privateMode || key !== 'vault')
+        .map(([key, [title, Icon, shortcut]]) => (
+          <button
+            key={key}
+            onClick={() => (key === 'split' ? send({ type: 'toggleSplit' }) : panel(key as Panel))}
+          >
+            <Icon />
+            {key === 'split' && paired ? 'Exit split view' : title}
+            <kbd>{shortcut}</kbd>
+          </button>
+        ))}
+      {privateMode ? (
+        <button onClick={() => send({ type: 'endPrivate' })}>
+          <X />
+          End Private
         </button>
-      ))}
-      <button onClick={() => send({ type: 'clearData' })}>
-        <Trash2 />
-        Clear browsing data
-      </button>
+      ) : (
+        <button onClick={() => send({ type: 'clearData' })}>
+          <Trash2 />
+          Clear browsing data
+        </button>
+      )}
       {tab.url && !tab.error && (
         <>
           <button onClick={() => panel('find')}>
@@ -393,7 +405,11 @@ export function Panels({ state, tab, index }: { state: State; tab: Tab; index: n
       }}
     >
       {type === 'menu' ? (
-        <Menu tab={tab} paired={!!state.split?.ids.includes(tab.id)} />
+        <Menu
+          privateMode={state.space === 'private'}
+          tab={tab}
+          paired={!!state.split?.ids.includes(tab.id)}
+        />
       ) : (
         <section role="dialog" aria-label={title} className={'dialog ' + type}>
           <header>
@@ -403,7 +419,9 @@ export function Panels({ state, tab, index }: { state: State; tab: Tab; index: n
               <X />
             </IconButton>
           </header>
-          {type === 'blocker' ? (
+          {type === 'spaces' ? (
+            <Spaces state={state} />
+          ) : type === 'blocker' ? (
             <Blocker state={state} tab={tab} />
           ) : type === 'split' ? (
             <SplitPicker state={state} />

@@ -11,6 +11,8 @@ import {
   Clock3,
   Columns2,
   Pin,
+  Moon,
+  VenetianMask,
   Volume2,
   VolumeX,
   Copy,
@@ -36,6 +38,7 @@ import {
 import { engines, type Engine, type Preferences, type State, type Tab } from './shared.ts'
 import { EngineIcon, IconButton, Mark, SiteIcon, panel, send } from './common.tsx'
 import { SplitView } from './split.tsx'
+import { SpaceButton } from './spaces.tsx'
 import { Panels } from './panels.tsx'
 
 function TabStrip({ state }: { state: State }) {
@@ -61,6 +64,7 @@ function TabStrip({ state }: { state: State }) {
       >
         <Mark />
       </button>
+      <SpaceButton state={state} />
       <div
         className="tabstrip"
         onWheel={(event) => {
@@ -114,7 +118,13 @@ function TabStrip({ state }: { state: State }) {
               className="tab-select"
               onClick={() => send({ type: 'select', id: tab.id })}
             >
-              {tab.loading ? <LoaderCircle className="spin" /> : <SiteIcon url={tab.url} />}
+              {tab.parked ? (
+                <Moon className="muted" />
+              ) : tab.loading ? (
+                <LoaderCircle className="spin" />
+              ) : (
+                <SiteIcon url={tab.url} />
+              )}
               {tab.pinned ? <Pin className="pin-glyph" /> : <span>{tab.title}</span>}
             </button>
             {(tab.audible || tab.muted) && (
@@ -270,9 +280,15 @@ function Address({ tab, state }: { tab: Tab; state: State }) {
       >
         <Columns2 />
       </IconButton>
-      <IconButton title="Passwords (Ctrl + Shift + P)" onClick={() => panel('vault')}>
-        <KeyRound />
-      </IconButton>
+      {state.space === 'private' ? (
+        <IconButton title="Private browsing options" onClick={() => panel('spaces')}>
+          <VenetianMask />
+        </IconButton>
+      ) : (
+        <IconButton title="Passwords (Ctrl + Shift + P)" onClick={() => panel('vault')}>
+          <KeyRound />
+        </IconButton>
+      )}
       <IconButton title="Bookmarks (Ctrl + B)" onClick={() => panel('bookmarks')}>
         <Bookmark />
       </IconButton>
@@ -310,7 +326,15 @@ function Clock() {
   )
 }
 
-function Home({ prefs, shortcut }: { prefs: Preferences; shortcut: (index: number) => void }) {
+function Home({
+  prefs,
+  shortcut,
+  privateMode,
+}: {
+  privateMode: boolean
+  prefs: Preferences
+  shortcut: (index: number) => void
+}) {
   const [open, setOpen] = useState(false)
   const [value, setValue] = useState('')
   const search = useRef<HTMLInputElement>(null)
@@ -336,10 +360,23 @@ function Home({ prefs, shortcut }: { prefs: Preferences; shortcut: (index: numbe
   return (
     <main className="home">
       <div className="center">
-        <h1>
-          <Mark />
-          Elysium
-        </h1>
+        {privateMode ? (
+          <div className="private-note">
+            <h1>
+              <VenetianMask />
+              Private
+            </h1>
+            <p>
+              These tabs stay out of history and session restore. End Private to clear site data. Downloads
+              stay on your device. Websites and your network can still see activity.
+            </p>
+          </div>
+        ) : (
+          <h1>
+            <Mark />
+            Elysium
+          </h1>
+        )}
         <form
           className="search"
           onSubmit={(event) => {
@@ -482,6 +519,9 @@ function Browser() {
   const [index, setIndex] = useState(0)
   const [message, setMessage] = useState('')
   useEffect(() => {
+    setMessage('')
+  }, [state?.space])
+  useEffect(() => {
     const stop = window.elysium.onState(setState)
     let timer: ReturnType<typeof setTimeout>
     const signals = window.elysium.onSignal((event) => {
@@ -504,7 +544,7 @@ function Browser() {
   return (
     <div className={'app' + (state.prefs.glow ? ' glow' : '')} data-theme={state.prefs.theme}>
       <TabStrip state={state} />
-      <Address tab={tab} state={state} />
+      <Address key={state.space} tab={tab} state={state} />
       {message && (
         <div className="toast" role="status">
           {message}
@@ -515,6 +555,7 @@ function Browser() {
         {split && !covered && <SplitView split={split} state={state} />}
         {!split && !tab.url && !covered && (
           <Home
+            privateMode={state.space === 'private'}
             key={tab.id}
             prefs={state.prefs}
             shortcut={(id) => {

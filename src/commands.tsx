@@ -9,6 +9,8 @@ import {
   GitFork,
   History,
   Pin,
+  Orbit,
+  VenetianMask,
   Plus,
   RotateCcw,
   Search,
@@ -37,18 +39,34 @@ function choices(
   const actions: Choice[] = [
     { title: 'New tab', icon: Plus, badge: 'Ctrl T', command: { type: 'new' } },
     { title: 'Reopen closed tab', icon: RotateCcw, badge: 'Ctrl Shift T', command: { type: 'reopen' } },
-    ...Object.entries(items).map(([name, [label, icon, badge]]): Choice => ({
-      title: name === 'split' && paired ? 'Exit split view' : label,
-      icon,
-      badge,
-      hint:
-        name === 'themes'
-          ? 'colors theme appearance settings'
-          : name === 'blocker'
-            ? 'ads trackers protection'
-            : '',
-      command: name === 'split' ? { type: 'toggleSplit' } : { type: 'panel', panel: name as Panel },
-    })),
+    {
+      title: state.space === 'private' ? 'End Private' : 'Open Private',
+      icon: VenetianMask,
+      badge: state.space === 'private' ? undefined : 'Ctrl Shift N',
+      command: { type: state.space === 'private' ? 'endPrivate' : 'private' },
+    },
+    ...state.spaces
+      .filter((space) => space.id !== state.space && space.id !== 'private')
+      .map((space): Choice => ({
+        title: space.name,
+        badge: 'Switch Space',
+        icon: Orbit,
+        command: { type: 'chooseSpace', space: space.id },
+      })),
+    ...Object.entries(items)
+      .filter(([key]) => state.space !== 'private' || key !== 'vault')
+      .map(([name, [label, icon, badge]]): Choice => ({
+        title: name === 'split' && paired ? 'Exit split view' : label,
+        icon,
+        badge,
+        hint:
+          name === 'themes'
+            ? 'colors theme appearance settings'
+            : name === 'blocker'
+              ? 'ads trackers protection'
+              : '',
+        command: name === 'split' ? { type: 'toggleSplit' } : { type: 'panel', panel: name as Panel },
+      })),
     { title: active.pinned ? 'Unpin tab' : 'Pin tab', icon: Pin, command: { type: 'pin', id: active.id } },
     {
       title: active.muted ? 'Unmute tab' : 'Mute tab',
@@ -68,7 +86,15 @@ function choices(
       badge: 'Switch tab',
       command: { type: 'select', id: tab.id },
     }))
-  const known = new Set(state.tabs.map((tab) => tab.url))
+  for (const tab of state.otherTabs)
+    pages.push({
+      title: tab.title,
+      url: tab.url,
+      badge: tab.spaceName,
+      hint: 'switch tab space',
+      command: { type: 'jumpTab', id: tab.id },
+    })
+  const known = new Set([...state.tabs, ...state.otherTabs].map((tab) => tab.url))
   for (const entry of [...state.prefs.bookmarks, ...state.history]) {
     if (known.has(entry.url)) continue
     known.add(entry.url)
@@ -135,7 +161,7 @@ export function Commands({
             aria-controls="choices"
             aria-activedescendant={results.length ? 'choice-' + index : undefined}
             aria-expanded="true"
-            placeholder="Search commands, tabs, bookmarks and history"
+            placeholder="Search commands, Spaces, tabs, bookmarks and history"
             autoFocus
             autoComplete="off"
             spellCheck={false}

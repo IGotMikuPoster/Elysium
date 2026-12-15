@@ -16,12 +16,16 @@ import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { Tabs } from './tabs.ts'
 import { AdBlocker } from './blocker.ts'
-import { Vault } from './vault.ts'
+import { readCatalog, SessionStore, spaceName, validPosition, type SessionLayout } from './sessions.ts'
+import { Vault, type Protector } from './vault.ts'
 import { isLink, loadPrefs, writeAtomic } from './store.ts'
 import {
   engines,
   navigateTo,
   themes,
+  spaceIcons,
+  type SpaceMeta,
+  type Preferences,
   webURL,
   type Command,
   type State,
@@ -47,6 +51,7 @@ const csp =
   "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'"
 const panels: Panel[] = [
   'menu',
+  'spaces',
   'commands',
   'blocker',
   'split',
@@ -64,11 +69,13 @@ async function start() {
   Menu.setApplicationMenu(null)
   const local = session.fromPartition('shell')
   const web = session.fromPartition('persist:sites')
-  for (const partition of [local, web]) {
+  function restrict(partition: Electron.Session) {
     partition.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
     partition.setPermissionCheckHandler(() => false)
     partition.setDevicePermissionHandler(() => false)
   }
+  restrict(local)
+  restrict(web)
   local.protocol.handle('elysium', async (request) => {
     const url = new URL(request.url)
     const type = files.get(url.pathname)
@@ -80,22 +87,36 @@ async function start() {
 
   const dir = app.getPath('userData')
   const prefsPath = join(dir, 'preferences.json')
-  const prefs = loadPrefs(prefsPath)
+  const normalPrefs = loadPrefs(prefsPath)
+  const catalog = readCatalog(dir, normalPrefs.theme)
   const available =
     process.platform === 'win32' && (await safeStorage.isAsyncEncryptionAvailable().catch(() => false))
-  const vault = new Vault(
-    join(dir, 'logins.vault'),
-    available
-      ? {
-          protect: (value) => safeStorage.encryptStringAsync(value),
-          unprotect: async (data) => (await safeStorage.decryptStringAsync(data)).result,
-        }
-      : null,
-    update,
-  )
+  const protector: Protector | null = available
+    ? {
+        protect: (value) => safeStorage.encryptStringAsync(value),
+        unprotect: async (data) => (await safeStorage.decryptStringAsync(data)).result,
+      }
+    : null
+  const vault = new Vault(join(dir, 'logins.vault'), protector, update)
+  let restoreError = ''
+  let restorePaused = false
+  const sessions = new SessionStore(dir, protector, (error) => {
+    if (restoreError === error) return
+    restoreError = error
+    update()
+  })
+  let restored: SessionLayout[] = []
+  try {
+    restored = await sessions.load(catalog)
+  } catch {
+    restorePaused = true
+    restoreError =
+      'Restore paused. Your saved tabs could not be opened. Restart to retry, or turn off restore to delete that session.'
+  }
   let panel: Panel | null = null
   let ready = false
-  let downloads: Download[] = []
+  let closing = false
+  const downloads: Download[] = []
   const pending = new Map<string, DownloadItem>()
   const win = new BrowserWindow({
     title: 'Elysium',
@@ -121,8 +142,18 @@ async function start() {
     },
   })
   const chrome = win.webContents
-  const blocker = new AdBlocker(web, prefs, update)
-  const tabs = new Tabs(win, web, blocker, update, shortcut, () => {
+  type Environment = { web: Electron.Session; prefs: Preferences; blocker: AdBlocker; downloads: Download[] }
+  const regular: Environment = {
+    web,
+    prefs: normalPrefs,
+    blocker: new AdBlocker(web, normalPrefs, update),
+    downloads,
+  }
+  let temporary: Environment | undefined
+  function current(): Environment {
+    return tabs.privateMode ? temporary! : regular
+  }
+  const tabs = new Tabs(win, current, endPrivate, update, shortcut, () => {
     if (panel === 'find') {
       tabs.find('')
       panel = null
@@ -134,10 +165,21 @@ async function start() {
   win.on('blur', () => vault.lock())
   powerMonitor.on('suspend', () => vault.lock())
   powerMonitor.on('lock-screen', () => vault.lock())
-  win.on('close', () => {
+  win.on('close', (event) => {
+    if (closing) {
+      event.preventDefault()
+      return
+    }
+    closing = true
     ready = false
     vault.lock()
-    tabs.destroy()
+    if (catalog.restore && protector && !restorePaused) {
+      event.preventDefault()
+      void sessions.flush(tabs.layouts()).finally(() => {
+        tabs.destroy()
+        if (!win.isDestroyed()) win.destroy()
+      })
+    } else tabs.destroy()
   })
   chrome.on('will-navigate', (event) => event.preventDefault())
   chrome.on('will-attach-webview', (event) => event.preventDefault())
@@ -149,13 +191,20 @@ async function start() {
   })
 
   function state(): State {
+    const { prefs, blocker, downloads } = current()
     return {
+      spaces: tabs.summaries(),
+      space: tabs.space.id,
+      restoreAvailable: !!protector,
+      restoreError,
+      otherTabs: panel === 'commands' ? tabs.otherTabs() : [],
+      restoreTabs: catalog.restore,
       tabs: tabs.pages.map((page) => tabs.snapshot(page)),
       active: tabs.active.id,
       split: tabs.split,
       protection: blocker.snapshot(tabs.active.home ? undefined : tabs.contents, panel === 'blocker'),
       maximized: win.isMaximized(),
-      prefs,
+      prefs: { ...prefs, theme: tabs.space.theme },
       panel,
       downloads,
       history: panel === 'history' || panel === 'commands' ? tabs.history : [],
@@ -164,11 +213,12 @@ async function start() {
     }
   }
   function layout() {
-    if (!win.isDestroyed()) tabs.layout(panel !== null && panel !== 'find', panel === 'find')
+    if (ready && !win.isDestroyed()) tabs.layout(panel !== null && panel !== 'find', panel === 'find')
   }
   function update() {
     if (!ready || win.isDestroyed()) return
     layout()
+    if (catalog.restore && !restorePaused && !restoreError) sessions.schedule(() => tabs.layouts())
     chrome.send('state', state())
   }
   function signal(event: Signal) {
@@ -178,6 +228,7 @@ async function start() {
     signal({ type: 'message', text })
   }
   function changePanel(next: Panel | null) {
+    if (next === 'vault' && tabs.privateMode) return message('Passwords are unavailable in Private.')
     if (next === 'find' && (tabs.active.home || tabs.active.error)) return
     const previous = panel
     panel = next
@@ -187,9 +238,60 @@ async function start() {
     update()
     if (!next) tabs.focus()
   }
-  function save() {
+  function saveCatalog() {
     try {
-      writeAtomic(prefsPath, JSON.stringify(prefs, null, 2))
+      writeAtomic(join(dir, 'spaces.json'), JSON.stringify(catalog, null, 2))
+      return true
+    } catch {
+      message('Could not save your Spaces settings.')
+      return false
+    }
+  }
+
+  function switchSpace(id: string, create?: SpaceMeta) {
+    if (id !== 'private') {
+      if (!catalog.spaces.some((space) => space.id === id)) return
+      catalog.current = id
+      saveCatalog()
+    }
+    tabs.chooseSpace(id, create)
+    changePanel(null)
+  }
+
+  function openPrivate() {
+    if (!temporary) {
+      const privateWeb = session.fromPartition('private-' + randomUUID(), { cache: false })
+      restrict(privateWeb)
+      const prefs = {
+        ...structuredClone(normalPrefs),
+        bookmarks: [],
+        allowedSites: [],
+        adBlock: true,
+        theme: 'Graphite' as const,
+      }
+      temporary = { web: privateWeb, prefs, blocker: new AdBlocker(privateWeb, prefs, update), downloads: [] }
+      watchDownloads(privateWeb, temporary.downloads)
+    }
+    vault.lock()
+    switchSpace('private', { id: 'private', name: 'Private', icon: 'Orbit', theme: 'Graphite' })
+  }
+
+  function endPrivate() {
+    if (!temporary) return
+    const old = temporary
+    for (const entry of old.downloads) pending.get(entry.id)?.cancel()
+    tabs.discardPrivate(catalog.current)
+    temporary = undefined
+    changePanel(null)
+    old.web.webRequest.onBeforeRequest(null)
+    old.web.removeAllListeners('will-download')
+    void Promise.allSettled([old.web.clearData(), old.web.clearAuthCache(), old.web.closeAllConnections()])
+  }
+
+  function save() {
+    if (tabs.privateMode) return update()
+    try {
+      writeAtomic(prefsPath, JSON.stringify(normalPrefs, null, 2))
     } catch {
       message('Could not save your preferences.')
     }
@@ -208,7 +310,7 @@ async function start() {
     if (trusted(event) && cmd) command(cmd)
   })
   ipcMain.handle('vault', async (event, cmd: VaultCommand) => {
-    if (!trusted(event) || panel !== 'vault' || !win.isFocused())
+    if (!trusted(event) || tabs.privateMode || panel !== 'vault' || !win.isFocused())
       return { error: 'Focus the vault to continue.' }
     const result = await vault.run(cmd, (entry) => tabs.fill(entry))
     if (result.filled) changePanel(null)
@@ -223,29 +325,117 @@ async function start() {
     const answer = await dialog.showMessageBox(win, {
       type: 'warning',
       title: 'Clear browsing data',
-      message: 'Close all tabs and clear site data?',
+      message: 'Close tabs in every Space and clear site data?',
       detail:
-        'Clears cookies, cache, site storage and session lists. You will be signed out of websites. Bookmarks, saved passwords, and files you downloaded will stay on this device.',
+        'Clears cookies, cache, site storage, saved tabs and session lists. You will be signed out of websites. Bookmarks, saved passwords, and files you downloaded will stay on this device.',
       buttons: ['Cancel', 'Clear data'],
       defaultId: 0,
       cancelId: 0,
     })
     if (answer.response !== 1 || win.isDestroyed()) return
     changePanel(null)
+    endPrivate()
     tabs.reset()
-    blocker.resetCounts()
-    downloads = []
+    restorePaused = false
+    sessions.forget()
+    regular.blocker.resetCounts()
+    downloads.length = 0
     update()
     try {
       await Promise.all([web.clearData(), web.clearAuthCache()])
-      message('Site data cleared.')
+      message(restoreError || 'Site data cleared.')
     } catch {
       message('Could not clear all site data.')
     }
   }
 
   function command(cmd: Command) {
+    if (closing) return
+    const { prefs, blocker, downloads } = current()
     switch (cmd.type) {
+      case 'private':
+        return openPrivate()
+      case 'endPrivate':
+        return endPrivate()
+      case 'chooseSpace':
+        return switchSpace(cmd.space)
+      case 'editSpace': {
+        if (panel !== 'spaces') return
+        const name = spaceName(cmd.name)
+        if (!name || !themes.includes(cmd.theme) || !spaceIcons.includes(cmd.icon))
+          return message('Choose a valid name, icon and theme.')
+        if (
+          name.toLowerCase() === 'private' ||
+          catalog.spaces.some(
+            (space) => space.id !== cmd.id && space.name.toLowerCase() === name.toLowerCase(),
+          )
+        )
+          return message('That Space name is already in use.')
+        const meta: SpaceMeta = { id: cmd.id ?? randomUUID(), name, theme: cmd.theme, icon: cmd.icon }
+        if (cmd.id !== undefined) {
+          const existing = catalog.spaces.find((space) => space.id === cmd.id)
+          if (!existing) return
+          Object.assign(existing, meta)
+          saveCatalog()
+          changePanel(null)
+        } else {
+          catalog.spaces.push(meta)
+          switchSpace(meta.id, meta)
+        }
+        return
+      }
+      case 'removeSpace': {
+        if (panel !== 'spaces') return
+        const index = catalog.spaces.findIndex((space) => space.id === cmd.space)
+        if (index < 1) return
+        catalog.spaces.splice(index, 1)
+        if (catalog.current === cmd.space) catalog.current = catalog.spaces[0].id
+        tabs.removeSpace(cmd.space)
+        saveCatalog()
+        changePanel(null)
+        return
+      }
+      case 'jumpTab': {
+        if (panel !== 'commands') return
+        const destination = tabs.jumpTab(cmd.id)
+        if (destination) {
+          catalog.current = destination
+          saveCatalog()
+          changePanel(null)
+        }
+        return
+      }
+      case 'transfer': {
+        const target = catalog.spaces.find((space) => space.id === cmd.space)
+        if (tabs.privateMode || !target || target.id === tabs.space.id || !tabs.get(cmd.id)) return
+        tabs.transfer(cmd.id, cmd.space)
+        changePanel(null)
+        message('Tab moved to ' + target.name)
+        return
+      }
+      case 'restoreTabs':
+        if (panel !== 'spaces' || typeof cmd.enabled !== 'boolean' || (cmd.enabled && !protector)) return
+        if (cmd.enabled === catalog.restore) return
+        catalog.restore = cmd.enabled
+        if (!saveCatalog() && cmd.enabled) {
+          catalog.restore = false
+          return update()
+        }
+        restorePaused = false
+        if (cmd.enabled) restoreError = ''
+        else sessions.forget()
+        update()
+        return
+      case 'position': {
+        const page = tabs.get(cmd.id)
+        if (page && panel === 'tabs') page.position = validPosition(cmd)
+        update()
+        return
+      }
+      case 'resetPositions':
+        if (panel === 'tabs') for (const page of tabs.pages) page.position = undefined
+        update()
+        return
       case 'minimize':
         win.minimize()
         return
@@ -278,9 +468,10 @@ async function start() {
           blocker.refresh()
         } else if (key === 'engine' && typeof value === 'string' && Object.hasOwn(engines, value))
           prefs.engine = value as typeof prefs.engine
-        else if (key === 'theme' && themes.includes(value as typeof prefs.theme))
-          prefs.theme = value as typeof prefs.theme
-        else if ((key === 'clock' || key === 'links' || key === 'glow') && typeof value === 'boolean')
+        else if (key === 'theme' && themes.includes(value as typeof prefs.theme)) {
+          tabs.space.theme = prefs.theme = value as typeof prefs.theme
+          if (!tabs.privateMode) saveCatalog()
+        } else if ((key === 'clock' || key === 'links' || key === 'glow') && typeof value === 'boolean')
           prefs[key] = value
         save()
         return
@@ -312,7 +503,7 @@ async function start() {
         save()
         return
       case 'clearData':
-        if (panel === 'menu') void clearData()
+        if (panel === 'menu' && !tabs.privateMode) void clearData()
         return
       case 'clearHistory':
         tabs.clearHistory()
@@ -320,7 +511,7 @@ async function start() {
         update()
         return
       case 'clearDownloads':
-        downloads = downloads.filter((item) => pending.has(item.id))
+        downloads.splice(0, downloads.length, ...downloads.filter((item) => pending.has(item.id)))
         update()
         return
       case 'cancelDownload':
@@ -457,6 +648,8 @@ async function start() {
         signal({ type: 'location' })
         return
       }
+      if (input.shift && key === 'n') cmd = { type: 'private' }
+      if (input.shift && key === 'e') cmd = { type: 'panel', panel: panel === 'spaces' ? null : 'spaces' }
       if (input.shift && key === 's') cmd = { type: 'toggleSplit' }
       if (input.shift && key === 'm') cmd = { type: 'mute', id: tabs.active.id }
       if (input.shift && (key === 'pageup' || key === 'pagedown')) {
@@ -481,6 +674,14 @@ async function start() {
     }
     if (input.alt && key === 'arrowleft') cmd = { type: 'back' }
     if (input.alt && key === 'arrowright') cmd = { type: 'forward' }
+    if (control && input.alt && ['arrowleft', 'arrowright'].includes(key)) {
+      const index = catalog.spaces.findIndex((space) => space.id === catalog.current)
+      const count = catalog.spaces.length
+      cmd = {
+        type: 'chooseSpace',
+        space: catalog.spaces[(index + count + (key === 'arrowleft' ? -1 : 1)) % count].id,
+      }
+    }
     if (key === 'escape' && !panel && tabs.contents?.isLoadingMainFrame() && !tabs.active.home)
       cmd = { type: 'reload' }
     if (key === 'f6' && tabs.visibleSplit) cmd = { type: 'nextPane' }
@@ -492,40 +693,45 @@ async function start() {
     }
   }
 
-  web.on('will-download', (event, item, source) => {
-    if (
-      !win.isFocused() ||
-      source !== tabs.contents ||
-      panel ||
-      tabs.active.home ||
-      !webURL(item.getURL()) ||
-      pending.size >= 4
-    ) {
-      event.preventDefault()
-      return
-    }
-    // With no save path supplied, Electron asks the user where to save each file.
-    item.setSaveDialogOptions({ title: 'Save download', properties: ['showOverwriteConfirmation'] })
-    const record = { id: randomUUID(), file: item.getFilename(), state: 'progressing', progress: 0 }
-    downloads.unshift(record)
-    pending.set(record.id, item)
-    const progress = () => {
-      record.progress = Math.round((100 * item.getReceivedBytes()) / (item.getTotalBytes() || Infinity))
-      update()
-    }
-    item.on('updated', progress)
-    item.once('done', (_event, status) => {
-      pending.delete(record.id)
-      record.state = status
+  function watchDownloads(partition: Electron.Session, downloads: Download[]) {
+    partition.on('will-download', (event, item, source) => {
+      if (
+        !win.isFocused() ||
+        source !== tabs.contents ||
+        panel ||
+        tabs.active.home ||
+        !webURL(item.getURL()) ||
+        pending.size >= 4
+      ) {
+        event.preventDefault()
+        return
+      }
+      // With no save path supplied, Electron asks the user where to save each file.
+      item.setSaveDialogOptions({ title: 'Save download', properties: ['showOverwriteConfirmation'] })
+      const record = { id: randomUUID(), file: item.getFilename(), state: 'progressing', progress: 0 }
+      downloads.unshift(record)
+      pending.set(record.id, item)
+      const progress = () => {
+        record.progress = Math.round((100 * item.getReceivedBytes()) / (item.getTotalBytes() || Infinity))
+        update()
+      }
+      item.on('updated', progress)
+      item.once('done', (_event, status) => {
+        pending.delete(record.id)
+        record.state = status
+        update()
+      })
       update()
     })
-    update()
-  })
-
-  tabs.add()
-  ready = true
+  }
+  watchDownloads(web, downloads)
+  tabs.init(catalog, restored)
+  restored = []
   await win.loadURL(shellURL)
+  ready = true
+  update()
   win.show()
+  if (restorePaused) message('Tab restore is paused. Open Spaces for details.')
 }
 
 if (!app.requestSingleInstanceLock()) app.quit()

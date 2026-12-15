@@ -7,6 +7,10 @@ export const engines = {
 export type Engine = keyof typeof engines
 export const themes = ['Amethyst', 'Graphite', 'Ocean', 'Forest', 'Rose', 'Pearl'] as const
 export type Theme = (typeof themes)[number]
+export const spaceIcons = ['Orbit', 'Work', 'Study', 'Games', 'Music', 'Code', 'Travel', 'Ideas'] as const
+export type SpaceIcon = (typeof spaceIcons)[number]
+export type SpaceMeta = { id: string; name: string; icon: SpaceIcon; theme: Theme }
+export type SpaceSummary = SpaceMeta & { count: number; playing: boolean }
 export type Link = { title: string; url: string }
 export type Protection = {
   blocked: number
@@ -80,6 +84,8 @@ export function httpsOrigin(raw: string) {
 
 export type Split = { ids: [number, number]; ratio: number }
 export type Tab = Link & {
+  position?: { x: number; y: number }
+  parked: boolean
   parent?: number
   pinned: boolean
   muted: boolean
@@ -92,6 +98,7 @@ export type Tab = Link & {
 }
 export type Download = { id: string; file: string; state: string; progress: number }
 export type Panel =
+  | 'spaces'
   | 'commands'
   | 'blocker'
   | 'split'
@@ -106,6 +113,12 @@ export type Panel =
   | 'find'
 export type VaultStatus = 'unavailable' | 'new' | 'locked' | 'open'
 export type State = {
+  spaces: SpaceSummary[]
+  space: string
+  restoreTabs: boolean
+  restoreAvailable: boolean
+  restoreError: string
+  otherTabs: (Link & { id: number; spaceName: string })[]
   protection: Protection
   split: Split | null
   tabs: Tab[]
@@ -139,7 +152,16 @@ export type Command =
         | 'unsplit'
         | 'nextPane'
         | 'toggleSplit'
+        | 'private'
+        | 'endPrivate'
+        | 'resetPositions'
     }
+  | { type: 'editSpace'; id?: string; name: string; icon: SpaceIcon; theme: Theme }
+  | { type: 'chooseSpace' | 'removeSpace'; space: string }
+  | { type: 'jumpTab'; id: number }
+  | { type: 'transfer'; id: number; space: string }
+  | { type: 'position'; id: number; x: number; y: number }
+  | { type: 'restoreTabs'; enabled: boolean }
   | { type: 'select' | 'close' | 'zoom' | 'branch' | 'pin' | 'mute' | 'duplicate' | 'tabMenu'; id: number }
   | { type: 'split'; id?: number; value?: string }
   | { type: 'ratio'; value: number }

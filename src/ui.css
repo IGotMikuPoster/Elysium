@@ -69,7 +69,7 @@ body {
   color: var(--ink);
 }
 .app[data-theme='Pearl'],
-.themes button[data-theme='Pearl'] {
+.theme-grid button[data-theme='Pearl'] {
   color-scheme: light;
   --ink: #1d2036;
   --contrast: #fff;
@@ -837,7 +837,7 @@ input[type='checkbox']:checked::after {
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
 }
-.themes button[data-theme] {
+.theme-grid button[data-theme] {
   flex-direction: column;
   font-size: 12px;
   padding: 13px;
@@ -845,12 +845,12 @@ input[type='checkbox']:checked::after {
   border: 1px solid var(--edge);
   border-radius: 13px;
 }
-.themes button[aria-pressed='true'],
-.themes button[data-theme]:hover {
+.theme-grid button[aria-pressed='true'],
+.theme-grid button[data-theme]:hover {
   border-color: var(--accent);
   background: var(--base);
 }
-.themes button span {
+.theme-grid button span {
   display: grid;
   place-items: center;
   width: 34px;
@@ -859,7 +859,7 @@ input[type='checkbox']:checked::after {
   color: var(--contrast);
   background: linear-gradient(140deg, var(--accent) 50%, var(--tint) 51%);
 }
-.themes button span svg {
+.theme-grid button span svg {
   stroke-width: 2.5;
 }
 .callout,
@@ -1659,4 +1659,188 @@ code {
 }
 .palette-help svg:last-of-type {
   margin-left: 12px;
+}
+
+/* Spaces */
+.space-button {
+  background: var(--highlight);
+  color: var(--accent);
+  margin: 0 10px 0 0;
+  padding: 0 9px;
+  gap: 7px;
+  height: 29px;
+  font-size: 12px;
+}
+.space-button[aria-expanded='true'] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.space-button svg {
+  width: 15px;
+  height: 15px;
+}
+.space-button svg:last-child {
+  width: 12px;
+}
+.space-button span {
+  max-width: clamp(72px, 10vw, 148px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.space-button.incognito {
+  color: var(--contrast);
+  background: var(--accent);
+}
+@media (max-width: 900px) {
+  .space-button:not(.incognito) span {
+    display: none;
+  }
+}
+.private-note h1 {
+  margin-bottom: 14px;
+}
+.private-note h1 svg {
+  width: 1em;
+  height: 1em;
+  color: var(--accent);
+}
+.private-note p {
+  color: var(--muted);
+  max-width: 540px;
+  margin: 0 auto 30px;
+  line-height: 1.75;
+}
+@media (max-height: 650px) {
+  .private-note p {
+    font-size: 12px;
+    margin-bottom: 14px;
+  }
+  .private-note h1 {
+    font-size: 38px;
+  }
+}
+.dialog.spaces {
+  width: min(490px, 90vw);
+}
+.spaces header {
+  margin-bottom: 14px;
+}
+.space-body,
+.space-editor,
+.space-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.space-list {
+  gap: 6px;
+  max-height: clamp(140px, 30vh, 330px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.space-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.space-row.current {
+  background: var(--highlight);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.space-row .icon {
+  color: var(--muted);
+}
+.space-row .icon svg {
+  width: 16px;
+}
+.space-target {
+  justify-content: flex-start;
+  flex: 1;
+  padding: 10px 12px;
+  gap: 13px;
+  border-radius: 13px;
+}
+.space-glyph {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  color: var(--accent);
+  background: var(--base);
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+}
+.space-glyph svg {
+  width: 21px;
+  height: 21px;
+}
+.space-name {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+.space-name strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.space-name small {
+  font-weight: 500;
+}
+.space-target > svg {
+  color: var(--accent);
+  width: 16px;
+}
+.space-tools,
+.space-tools strong,
+.space-icons {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.space-body .rule {
+  margin: 4px 0;
+}
+.space-body > small {
+  line-height: 1.6;
+}
+.space-body .line {
+  min-height: 26px;
+  margin: 0;
+}
+.space-icons button {
+  flex: 1;
+  height: 42px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.space-icons button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--highlight);
+}
+.space-editor .field {
+  margin-top: 8px;
+}
+.space-editor .actions {
+  margin-top: 10px;
+}
+.space-editor .theme-grid button {
+  padding: 10px;
+  flex-direction: row;
+}
+.space-editor .theme-grid button span {
+  width: 21px;
+  height: 21px;
+}
+.space-editor .theme-grid button span svg {
+  width: 14px;
 }

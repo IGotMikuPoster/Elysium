@@ -1,20 +1,41 @@
 # Elysium
 
-A Windows desktop browser with a zoomable tab canvas, live split view and local ad blocking. Built with Electron, React and TypeScript.
+A Windows desktop browser with themed Spaces, a zoomable tab canvas, live split view and built-in ad blocking. Built with Electron, React and TypeScript.
 
 ![Elysium new tab in Amethyst](docs/elysium.png)
 
-## Elysium 0.2.0
+## New in Elysium 0.3.0
+
+**Spaces** · Click **Personal** in the tab strip or press **Ctrl + Shift + E**. Give each Space a name, an icon and a color theme. Each keeps its own tabs, canvas, split pair and session history. Regular Spaces share site sign-ins, bookmarks and the password vault.
+
+- Right-click a tab and choose **Move to Space** to move a live page without reloading it. Use the arrow beside a destination in the Spaces panel to move the active tab.
+- Press **Ctrl + K** and type a site or Space name to jump straight to a tab across regular Spaces.
+- Choose the pencil beside a Space to edit it. **Merge** moves all its open tabs into the first Space and removes the old Space and its history.
+
+![Spaces with Personal and Studio, the Private control and session restore](docs/spaces.png)
+
+**Restore tabs on startup** · This switch in Spaces starts off. Enable it to save regular tab URLs, order, links between tabs, pins, mute settings, canvas positions and split layouts with Windows account protection. Elysium loads the visible pages first. Tabs with a moon icon wait until you open them. Pages reload from their addresses, so save your drafts before quitting. Turning restore off removes the saved session.
+
+**Private** · Press **Ctrl + Shift + N** to open or return to an isolated temporary Space. Private starts with ad blocking enabled and its own site storage. Its pages stay out of regular search, history and session restore. The vault is unavailable there. Switching away leaves Private open. Choose **End Private** or close its last tab to end it. Files you downloaded remain on disk. Websites and your network can still observe activity.
+
+<details>
+<summary>Private new tab</summary>
+
+![The Private start page with the mask indicator and privacy reminder](docs/private.png)
+
+</details>
+
+## Working with tabs
 
 **Tab canvas** · Press **Ctrl + Space** to see how tabs connect. Opening a link in another tab connects the new tab to its parent. You can also right-click a tab and choose **New linked tab**. Drag cards to arrange them, drag the background to pan, scroll to zoom, or switch to the searchable list. **Arrange** resets the layout.
 
 ![Tab canvas showing six open pages and their connections](docs/canvas.png)
 
-**Split view** · Press **Ctrl + Shift + S** to pair the active tab with an open tab, a search or a new page. Drag the divider to resize. Double-click to center it. Use the pane controls to swap sides or expand one tab. Switching to a third tab temporarily hides the pair. Return to either member to see both again. One pair is supported at a time.
+**Split view** · Press **Ctrl + Shift + S** to pair the active tab with an open tab, a search or a new page. Drag the divider to resize. Double-click to center it. Use the pane controls to swap sides or expand one tab. Switching to a third tab temporarily hides the pair. Return to either member to see both again. Each Space supports one pair at a time.
 
 **Command palette** · Press **Ctrl + K** to search actions, tabs, bookmarks and session history locally. Use the arrow keys to select a result and Enter to open it. Use **Ctrl + L** for web searches.
 
-**Tab controls** · Drag tabs along the strip to reorder them. Right-click a tab to pin, mute, duplicate or split it. Pinning keeps the tab at the front for this session. The canvas stores positions in memory and never takes page screenshots.
+**Tab controls** · Drag tabs along the strip to reorder them. Right-click a tab to pin, mute, duplicate or split it. Pinning keeps a tab at the front. The canvas uses page titles and addresses and never takes page screenshots.
 
 ### Ad blocker
 
@@ -50,7 +71,7 @@ git clone https://github.com/IGotMikuPoster/Elysium.git
 Set-Location Elysium
 ```
 
-If you downloaded the 0.1.0 ZIP, extract it and open PowerShell in the folder containing `package.json`. From either source folder, install dependencies and start the browser.
+From the folder containing `package.json`, install dependencies and start the browser.
 
 ```powershell
 pnpm install --frozen-lockfile
@@ -66,6 +87,9 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 | Focus the address bar | Ctrl + L |
 | Focus new tab search | / |
 | New tab, close tab, reopen tab | Ctrl + T, Ctrl + W, Ctrl + Shift + T |
+| Manage Spaces | Ctrl + Shift + E |
+| Switch regular Spaces | Ctrl + Alt + Left or Right |
+| Open or return to Private | Ctrl + Shift + N |
 | Open the tab canvas | Ctrl + Space |
 | Open the command palette | Ctrl + K |
 | Start or exit split view | Ctrl + Shift + S |
@@ -96,8 +120,8 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 | Command | Purpose |
 | --- | --- |
 | `pnpm typecheck` | Check the TypeScript sources |
-| `pnpm test` | Test address parsing, preferences, encryption, locking and tab geometry |
-| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands and ad filtering |
+| `pnpm test` | Test address parsing, preferences, encryption, locking, tab geometry and session validation |
+| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands, ad filtering, Spaces, Private and session restore |
 | `pnpm filters:update` | Refresh and compile both upstream lists. Review the [filter attribution and update notes](filters/README.md) |
 | `pnpm build` | Bundle the renderer and Electron code in `dist` |
 | `pnpm package:win` | Assemble a Windows folder with archive integrity verification |
@@ -106,7 +130,11 @@ Set `$env:ELYSIUM_NETWORK_TEST='1'` before `pnpm smoke` to include a request to 
 
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. Site permission requests, including camera, location and microphone, are currently denied. Some sites may require features this version lacks.
 
-## Elysium 0.1.0
+## Earlier previews
+
+[View the 0.2.0 source](https://github.com/IGotMikuPoster/Elysium/tree/25399df3aa4a317041fd5ad2fe4588c6c760419b) for the first tab canvas, split view and built-in ad blocker.
+
+### Elysium 0.1.0
 
 [Browse the original Windows preview](https://github.com/IGotMikuPoster/Elysium/tree/fc5687ac0f3aedc5d2bbe3cb4c7e32dba72028eb) or [download its source as a ZIP](https://github.com/IGotMikuPoster/Elysium/archive/fc5687ac0f3aedc5d2bbe3cb4c7e32dba72028eb.zip). Both links stay on version 0.1.0 as development continues on `main`.
 

@@ -21,7 +21,7 @@ import type { State, Tab } from './shared.ts'
 import { arrange, CARD, fitCanvas, zoomAround, type Camera, type Point } from './workspace.ts'
 
 // Only geometry. No page captures, persisted URLs or page content.
-const manual = new Map<number, Point>()
+
 type Drag = { start: Point; camera: Camera; node?: { id: number; point: Point } }
 
 function NodeCard({
@@ -120,6 +120,11 @@ export function TabCanvas({ state, list }: { state: State; list: ReactNode }) {
   const board = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: window.innerWidth, height: window.innerHeight - 225 })
   const [camera, setCamera] = useState<Camera>()
+  const manual = useRef(
+    new Map<number, Point>(
+      state.tabs.flatMap((tab) => (tab.position ? [[tab.id, tab.position] as const] : [])),
+    ),
+  ).current
   const [custom, setCustom] = useState(() => new Map(manual))
   const drag = useRef<Drag | null>(null)
   const moved = useRef(false)
@@ -179,6 +184,7 @@ export function TabCanvas({ state, list }: { state: State; list: ReactNode }) {
   }
   function reset() {
     manual.clear()
+    send({ type: 'resetPositions' })
     setCustom(new Map())
     setCamera(undefined)
   }
@@ -258,6 +264,9 @@ export function TabCanvas({ state, list }: { state: State; list: ReactNode }) {
             }}
             onPointerMove={move}
             onLostPointerCapture={() => {
+              const id = drag.current?.node?.id
+              const point = id ? manual.get(id) : undefined
+              if (id && point && moved.current) send({ type: 'position', id, ...point })
               drag.current = null
             }}
             onWheel={(event) => {

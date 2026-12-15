@@ -12,11 +12,23 @@ Elysium is an early desktop browser. It has not been independently reviewed. Tes
 
 ## Site access
 
-Remote pages have no browser-control bridge or Node.js integration. The shell checks the sending frame on privileged IPC. Browser tabs use a separate persistent partition with sandboxing, context isolation and normal certificate checks. New top-level addresses must use HTTP or HTTPS. Site permission requests are denied. Some websites, sign-in windows and downloads may not work.
+Remote pages have no browser-control bridge or Node.js integration. The shell checks the sending frame on privileged IPC. Regular tabs use a separate persistent partition with sandboxing, context isolation and normal certificate checks. New top-level addresses must use HTTP or HTTPS. Site permission requests are denied. Some websites, sign-in windows and downloads may not work.
 
 Only a user-initiated fill sends the chosen login to the site. Elysium checks the complete HTTPS origin, including the port, in the main process and again in a top-level isolated preload. Filling requires a single visible password input in a same-origin POST form. The site receives the values and can read them before submission. Verify the destination every time. Never enter your vault passphrase into a website.
 
-In split view, the toolbar and password vault follow the active pane. Opening a vault or a full panel detaches both page views from the visible interface. The site in the other pane keeps running. Both panes use the same persistent site partition.
+In split view, the toolbar and password vault follow the active pane. Opening a vault or a full panel detaches both page views from the visible interface. The site in the other pane keeps running. Both panes use the site partition for their Space.
+
+## Spaces, session restore and Private
+
+Regular Spaces share one persistent site partition. Signing in to a website in one regular Space can sign you in elsewhere. Already loaded tabs can keep running in the background. The active regular Space, names, icons, themes and restore preference are stored in plain JSON in `spaces.json`. Keep sensitive details out of Space names.
+
+**Restore tabs on startup** is off by default. When enabled, Elysium uses [Windows account protection through safeStorage](https://www.electronjs.org/docs/latest/api/safe-storage) for `tabs.session`. This file has no separate master passphrase. Other software running as the same Windows user may be able to read it. Full tab URLs can contain search terms, private links, query strings or fragments. The file also records regular tab IDs, order, parent links, active tabs, pins, mute flags, canvas positions and split layouts. Elysium excludes form contents, page snapshots, closed tabs and browsing history from this file. Restoring a page makes a new request to its site.
+
+Writes are batched while the browser is running and flushed on normal close. Recent changes can be lost on a crash. If the file cannot be opened, restore pauses to preserve the saved session. Restart to retry, or turn the setting off to delete the file. File deletion cannot guarantee secure erasure of backups or other copies.
+
+Private uses a fresh [in-memory Electron session](https://www.electronjs.org/docs/latest/api/session#sessionfrompartitionpartition-options) with caching disabled. Private tabs share site data with one another. The vault is locked on entry and unavailable while Private is active. The private history list stays empty. Closed pages can be reopened within the current private session. Private bookmarks, site exceptions, download records and changes to browser preferences are temporary. Editing regular Spaces and the restore switch still changes the regular profile.
+
+Switching away keeps the private session alive. **End Private** closes its tabs, cancels remaining downloads, discards the session and requests cleanup of site data and connections. Closing its last tab also ends it. Saved files remain, and the operating system may retain traces of activity. Private does not hide traffic from websites, networks or monitoring software.
 
 ## Filtering and local search
 
@@ -24,13 +36,13 @@ Elysium uses bundled network and cosmetic rules. It matches requests in the brow
 
 The ad blocker stores per-site exceptions by exact hostname in preferences. Blocked hostname counts are kept in memory for the current page. Clearing the history list resets the counters. To delete site exceptions, remove them in the shield panel. Filters are a dated snapshot and may miss ads or break pages.
 
-The tab canvas uses titles, addresses and parent relationships. The command palette searches local browser data and excludes vault contents. Neither feature sends queries to a search engine. Switching to a tab or navigating to a result can cause normal site requests.
+The tab canvas uses titles, addresses and parent relationships. The command palette can search tabs across regular Spaces. It excludes vault contents and keeps private and regular tab results separate. Neither feature sends queries to a search engine. Switching to a tab or navigating to a result can cause normal site requests.
 
 ## Other local data
 
 - The app profile is under Electron’s user data directory, normally `%APPDATA%\Elysium`. Preferences, shortcuts and bookmarks are ordinary JSON outside the vault. Bookmarking a URL also saves its query string.
-- The history list and recently closed tabs are held in memory. Chromium stores site data, cookies and caches on disk. A session history list is not a private browsing mode.
-- **Menu → Clear browsing data** closes tabs and clears the site partition and session lists after confirmation. It leaves bookmarks, preferences, the password vault and downloaded files intact.
+- Each Space keeps recently closed tabs in memory. Regular Spaces also keep history lists in memory. Chromium stores regular site data, cookies and caches on disk.
+- **Menu → Clear browsing data** closes tabs across all Spaces, ends Private and clears site data, saved tabs and session lists after confirmation. It leaves bookmarks, preferences, the password vault and downloaded files intact.
 - The packaged executable uses an ASAR integrity hash. Archive integrity checks cannot establish the identity of the publisher. There is no code signing or automatic update service. Keep Electron and the build dependencies current.
 
 ## References

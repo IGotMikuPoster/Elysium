@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { httpsOrigin, webURL, type Tab, type Split, type Login, type Link } from './shared.ts'
 
+import type { SpaceMeta } from './shared.ts'
+import type { Catalog, SessionLayout } from './sessions.ts'
 import { clampRatio, moveTab, panes } from './workspace.ts'
 
 type Page = {
@@ -16,39 +18,210 @@ type Page = {
   parent?: number
   pinned: boolean
   muted: boolean
+  position?: Tab['position']
+}
+
+type Group = {
+  meta: SpaceMeta
+  pages: Page[]
+  active: Page
+  split: Split | null
+  history: Link[]
+  closed: Pick<Page, 'url' | 'parent' | 'pinned' | 'muted'>[]
 }
 
 export class Tabs {
-  private blocker: AdBlocker
+  private environment: () => { web: Session; blocker: AdBlocker }
+  private endPrivate: () => void
+  private groups = new Map<string, Group>()
+  private current!: Group
   private host: BrowserWindow
-  private partition: Session
   private changed: () => void
   private input: (event: Electron.Event, input: Input) => void
   private nextId = 1
-  private closed: Pick<Page, 'url' | 'parent' | 'pinned' | 'muted'>[] = []
   private attached = new Set<WebContentsView>()
   private focusChanged: () => void
-  split: Split | null = null
-  pages: Page[] = []
-  active!: Page
-  history: Link[] = []
+  get space() {
+    return this.current.meta
+  }
+  get privateMode() {
+    return this.space.id === 'private'
+  }
+  get pages() {
+    return this.current.pages
+  }
+  get active() {
+    return this.current.active
+  }
+  set active(page: Page) {
+    this.current.active = page
+  }
+  get split() {
+    return this.current.split
+  }
+  set split(value: Split | null) {
+    this.current.split = value
+  }
+  get history() {
+    return this.current.history
+  }
+  get closed() {
+    return this.current.closed
+  }
   matches = ''
   findText = ''
 
   constructor(
     host: BrowserWindow,
-    partition: Session,
-    blocker: AdBlocker,
+    environment: () => { web: Session; blocker: AdBlocker },
+    endPrivate: () => void,
     changed: () => void,
     input: (event: Electron.Event, input: Input) => void,
     focusChanged: () => void,
   ) {
-    this.blocker = blocker
+    this.environment = environment
+    this.endPrivate = endPrivate
     this.host = host
-    this.partition = partition
     this.changed = changed
     this.input = input
     this.focusChanged = focusChanged
+  }
+
+  private blank(): Page {
+    return { id: this.nextId++, url: '', title: '', home: true, pinned: false, muted: false }
+  }
+
+  private makeGroup(meta: SpaceMeta, layout?: SessionLayout): Group {
+    const pages = layout?.pages.map((page) => ({
+      ...page,
+      title: page.url ? new URL(page.url).hostname : '',
+      home: !page.url,
+    })) ?? [this.blank()]
+    const active = pages.find((page) => page.id === layout?.active) ?? pages[0]
+    const group = { meta, pages, active, split: layout?.split ?? null, history: [], closed: [] }
+    this.groups.set(meta.id, group)
+    return group
+  }
+
+  init(catalog: Catalog, layouts: SessionLayout[]) {
+    for (const layout of layouts)
+      for (const page of layout.pages) this.nextId = Math.max(this.nextId, page.id + 1)
+    for (const meta of catalog.spaces)
+      this.makeGroup(
+        meta,
+        layouts.find((layout) => layout.id === meta.id),
+      )
+    this.current = this.groups.get(catalog.current)!
+  }
+
+  summaries() {
+    return Array.from(this.groups.values(), ({ meta, pages }) => ({
+      ...meta,
+      count: pages.length,
+      playing: pages.some((page) => !page.muted && page.view?.webContents.isCurrentlyAudible()),
+    }))
+  }
+
+  otherTabs() {
+    if (this.privateMode) return []
+    return [...this.groups.values()]
+      .filter((group) => group !== this.current && group.meta.id !== 'private')
+      .flatMap((group) =>
+        group.pages
+          .filter((page) => !page.home)
+          .map((page) => ({
+            spaceName: group.meta.name,
+            id: page.id,
+            title: page.title || page.url,
+            url: page.url,
+          })),
+      )
+  }
+
+  jumpTab(id: number) {
+    if (this.privateMode) return
+    for (const group of this.groups.values()) {
+      if (group.meta.id === 'private') continue
+      const page = group.pages.find((page) => page.id === id)
+      if (!page) continue
+      group.active = page
+      this.chooseSpace(group.meta.id)
+      return group.meta.id
+    }
+  }
+
+  layouts(): SessionLayout[] {
+    return Array.from(this.groups.values())
+      .filter((group) => group.meta.id !== 'private')
+      .map((group) => ({
+        id: group.meta.id,
+        active: group.active.id,
+        split: group.split,
+        pages: group.pages.map(({ id, url, parent, pinned, muted, position, home }) => ({
+          id,
+          url: home ? '' : url,
+          parent,
+          pinned,
+          muted,
+          position,
+        })),
+      }))
+  }
+
+  chooseSpace(id: string, create?: SpaceMeta) {
+    const group = this.groups.get(id) ?? (create ? this.makeGroup(create) : undefined)
+    if (!group) return
+    this.focusChanged()
+    this.current = group
+    this.matches = this.findText = ''
+    this.changed()
+    this.focus()
+  }
+
+  discardPrivate(returnTo: string) {
+    const group = this.groups.get('private')
+    if (!group) return
+    this.groups.delete('private')
+    if (group === this.current) this.chooseSpace(returnTo)
+    else this.changed()
+    for (const page of group.pages) page.view?.webContents.close()
+  }
+
+  removeSpace(id: string) {
+    const target = [...this.groups.values()][0]
+    const source = this.groups.get(id)
+    if (!source || source === target || id === 'private') return
+    this.groups.delete(id)
+    target.pages.push(...source.pages)
+    target.pages.sort((a, b) => Number(b.pinned) - Number(a.pinned))
+    if (source === this.current) {
+      target.active = source.active
+      if (source.split) target.split = source.split
+      this.chooseSpace(target.meta.id)
+    } else this.changed()
+  }
+
+  transfer(id: number, space: string) {
+    const page = this.get(id)
+    const target = this.groups.get(space)
+    if (!page || !target || target === this.current || space === 'private' || this.privateMode) return
+    this.pages.splice(this.pages.indexOf(page), 1)
+    for (const child of this.pages) if (child.parent === id) child.parent = page.parent
+    page.parent = undefined
+    page.position = undefined
+    const sibling = this.split?.ids.find((other) => other !== id)
+    if (this.split?.ids.includes(id)) this.split = null
+    if (!this.pages.length) this.pages.push(this.blank())
+    if (this.active === page) this.active = this.pages.find((item) => item.id === sibling) ?? this.pages[0]
+    target.pages.push(page)
+    target.pages.sort((a, b) => Number(b.pinned) - Number(a.pinned))
+    target.active = page
+    this.changed()
+    this.focus()
+  }
+
+  private owner(page: Page) {
+    return [...this.groups.values()].find((group) => group.pages.includes(page))
   }
 
   get contents() {
@@ -61,6 +234,8 @@ export class Tabs {
     return {
       id: page.id,
       parent: page.parent,
+      position: page.position,
+      parked: !page.home && !page.view,
       pinned: page.pinned,
       muted: page.muted,
       audible: wc?.isCurrentlyAudible() ?? false,
@@ -84,7 +259,14 @@ export class Tabs {
     const shown = covered || !this.active ? [] : split ? split.ids.map((id) => this.get(id)) : [this.active]
     const next = new Set<WebContentsView>()
     shown.forEach((page, index) => {
-      if (!page?.view || page.home || page.error) return
+      if (!page || page.home || page.error) return
+      if (!page.view) {
+        const wc = this.createView(page)
+        void wc.loadURL(page.url).catch(() => {
+          /* did-fail-load handles errors */
+        })
+      }
+      if (!page.view) return
       page.view.setBounds(bounds[index])
       next.add(page.view)
     })
@@ -144,17 +326,19 @@ export class Tabs {
     page.url = url
     page.title = page.view!.webContents.getTitle().slice(0, 256) || new URL(url).hostname
     page.error = undefined
-    this.history = [{ url, title: page.title }, ...this.history.filter((entry) => entry.url !== url)].slice(
-      0,
-      300,
-    )
+    const group = this.owner(page)
+    if (group && group.meta.id !== 'private')
+      group.history = [
+        { url, title: page.title },
+        ...group.history.filter((entry) => entry.url !== url),
+      ].slice(0, 300)
     this.changed()
   }
 
   private createView(page: Page) {
     const view = new WebContentsView({
       webPreferences: {
-        session: this.partition,
+        session: this.environment().web,
         preload: join(__dirname, 'fill.cjs'),
         sandbox: true,
         contextIsolation: true,
@@ -169,7 +353,7 @@ export class Tabs {
     })
     page.view = view
     const wc = view.webContents
-    this.blocker.attach(wc)
+    this.environment().blocker.attach(wc)
     wc.setAudioMuted(page.muted)
     wc.on('audio-state-changed', this.changed)
     wc.on('focus', () => {
@@ -201,7 +385,7 @@ export class Tabs {
     })
     wc.on('page-title-updated', (_event, title) => {
       page.title = title.slice(0, 256)
-      const item = this.history.find((entry) => entry.url === page.url)
+      const item = this.owner(page)?.history.find((entry) => entry.url === page.url)
       if (item) item.title = page.title
       this.changed()
     })
@@ -299,6 +483,17 @@ export class Tabs {
     Menu.buildFromTemplate([
       { label: 'New linked tab', click: () => this.add('', true, id) },
       { label: 'Duplicate tab', click: () => this.duplicate(id) },
+      {
+        label: 'Move to Space',
+        visible: !this.privateMode && this.groups.size > 1,
+        submenu: this.summaries()
+          .filter((group) => group.id !== 'private')
+          .map((group) => ({
+            label: group.name,
+            enabled: group.id !== this.space.id,
+            click: () => this.transfer(id, group.id),
+          })),
+      },
       { label: page.pinned ? 'Unpin tab' : 'Pin tab', click: () => this.togglePin(id) },
       { label: page.muted ? 'Unmute tab' : 'Mute tab', click: () => this.toggleMute(id) },
       { type: 'separator' },
@@ -378,6 +573,7 @@ export class Tabs {
   close(id: number) {
     const index = this.pages.findIndex((item) => item.id === id)
     if (index < 0) return
+    if (this.privateMode && this.pages.length === 1) return this.endPrivate()
     const [page] = this.pages.splice(index, 1)
     const sibling = this.split?.ids.includes(id) ? this.split.ids.find((other) => other !== id) : undefined
     if (sibling) this.split = null
@@ -398,20 +594,24 @@ export class Tabs {
     if (page) this.add(page.url, true, page.parent, page.pinned, page.muted)
   }
   clearHistory() {
-    this.closed = []
-    this.history = []
+    this.closed.length = 0
+    this.history.length = 0
   }
   reset() {
-    this.split = null
-    const previous = this.pages
-    this.pages = []
-    this.add()
-    this.clearHistory()
+    const previous = [...this.groups.values()].flatMap((group) => group.pages)
+    for (const group of this.groups.values()) {
+      group.split = null
+      group.active = this.blank()
+      group.pages = [group.active]
+      group.history = []
+      group.closed = []
+    }
+    this.changed()
     for (const page of previous) page.view?.webContents.close()
     this.focus()
   }
   destroy() {
-    for (const page of this.pages) page.view?.webContents.close()
+    for (const group of this.groups.values()) for (const page of group.pages) page.view?.webContents.close()
   }
 
   find(text: string, next?: boolean) {
