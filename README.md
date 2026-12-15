@@ -4,7 +4,9 @@ A Windows desktop browser built with Electron, React and TypeScript. Start with 
 
 ![Elysium new tab in Amethyst](docs/elysium.png)
 
-## First build
+## Elysium 0.1.0
+
+[Browse the original Windows preview](https://github.com/IGotMikuPoster/Elysium/tree/fc5687ac0f3aedc5d2bbe3cb4c7e32dba72028eb) or [download its source as a ZIP](https://github.com/IGotMikuPoster/Elysium/archive/fc5687ac0f3aedc5d2bbe3cb4c7e32dba72028eb.zip). Both links stay on version 0.1.0 as development continues on `main`.
 
 - Browse in Chromium tabs, move through page history, find text, zoom, switch tabs and reopen closed tabs.
 - Search with Google, DuckDuckGo, Bing or Brave. Right-click a shortcut to edit it.
@@ -16,7 +18,14 @@ A Windows desktop browser built with Electron, React and TypeScript. Start with 
 
 ## Run on Windows
 
-Use Node.js 24 and pnpm 11. From the repository directory, run the following commands in PowerShell.
+Use Node.js 24 and pnpm 11. For the latest code, clone the repository in PowerShell.
+
+```powershell
+git clone https://github.com/IGotMikuPoster/Elysium.git
+Set-Location Elysium
+```
+
+If you downloaded the 0.1.0 ZIP, extract it and open PowerShell in the folder containing `package.json`. From either source folder, install dependencies and start the browser.
 
 ```powershell
 pnpm install --frozen-lockfile
