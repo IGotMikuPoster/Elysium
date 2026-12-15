@@ -1,6 +1,7 @@
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   ipcMain,
   Menu,
@@ -21,6 +22,8 @@ import { Vault, type Protector } from './vault.ts'
 import { isLink, loadPrefs, writeAtomic } from './store.ts'
 import {
   engines,
+  cleanLink,
+  siteURL,
   navigateTo,
   themes,
   spaceIcons,
@@ -114,6 +117,7 @@ async function start() {
       'Restore paused. Your saved tabs could not be opened. Restart to retry, or turn off restore to delete that session.'
   }
   let panel: Panel | null = null
+  let suggestions: { id: number; height: number } | undefined
   let ready = false
   let closing = false
   const downloads: Download[] = []
@@ -213,7 +217,9 @@ async function start() {
     }
   }
   function layout() {
-    if (ready && !win.isDestroyed()) tabs.layout(panel !== null && panel !== 'find', panel === 'find')
+    if (!ready || win.isDestroyed()) return
+    if (suggestions?.id !== tabs.active.id || panel) suggestions = undefined
+    tabs.layout(panel !== null && panel !== 'find', panel === 'find', suggestions?.height)
   }
   function update() {
     if (!ready || win.isDestroyed()) return
@@ -227,7 +233,7 @@ async function start() {
   function message(text: string) {
     signal({ type: 'message', text })
   }
-  function changePanel(next: Panel | null) {
+  function changePanel(next: Panel | null, focusPage = true) {
     if (next === 'vault' && tabs.privateMode) return message('Passwords are unavailable in Private.')
     if (next === 'find' && (tabs.active.home || tabs.active.error)) return
     const previous = panel
@@ -236,7 +242,7 @@ async function start() {
     if (previous === 'find' && next !== 'find') tabs.find('')
     if (next) chrome.focus()
     update()
-    if (!next) tabs.focus()
+    if (!next && focusPage) tabs.focus()
   }
   function saveCatalog() {
     try {
@@ -305,6 +311,12 @@ async function start() {
       event.senderFrame.url === shellURL
     )
   }
+  ipcMain.handle('searchData', (event, id) => {
+    if (!trusted(event) || id !== tabs.active.id || closing) return { otherTabs: [], history: [] }
+    if (panel) changePanel(null, false)
+    if (tabs.privateMode) return { otherTabs: [], history: [] }
+    return { otherTabs: tabs.otherTabs(), history: tabs.history }
+  })
   ipcMain.handle('state', (event) => (trusted(event) ? state() : null))
   ipcMain.on('command', (event, cmd: Command) => {
     if (trusted(event) && cmd) command(cmd)
@@ -349,10 +361,75 @@ async function start() {
     }
   }
 
+  async function copyLink() {
+    const result = !tabs.active.home && !tabs.active.error && cleanLink(tabs.active.url)
+    if (!result) return
+    const page = tabs.active
+    try {
+      await clipboard.writeText(result.url)
+    } catch {
+      if (tabs.active === page) message('Could not access the clipboard.')
+      return
+    }
+    if (tabs.active !== page) return
+    message(
+      result.removed
+        ? 'Copied link without ' +
+            result.removed +
+            ' tracking ' +
+            (result.removed === 1 ? 'parameter' : 'parameters') +
+            '.'
+        : 'Link copied.',
+    )
+  }
+  function addressMenu() {
+    if (!win.isFocused() || panel) return
+    chrome.focus()
+    const page = tabs.active
+    const samePage = () => !closing && tabs.active === page && !panel && chrome.isFocused()
+    Menu.buildFromTemplate([
+      { role: 'undo' },
+      { role: 'redo' },
+      { type: 'separator' },
+      { role: 'cut' },
+      { role: 'copy' },
+      { role: 'paste' },
+      {
+        label: 'Paste and open web address',
+        click: async () => {
+          if (!samePage()) return
+          const value = await clipboard.readText().catch(() => null)
+          if (!samePage()) return
+          if (value === null) return message('Could not access the clipboard.')
+          const url = siteURL(value)
+          if (url) {
+            command({ type: 'navigate', value: url.href })
+            tabs.focus()
+          } else message('Copy a web address first. Use Paste to review a search.')
+        },
+      },
+      { role: 'selectAll' },
+      { type: 'separator' },
+      {
+        label: 'Copy clean link',
+        enabled: !page.home && !page.error,
+        click: () => {
+          if (samePage()) copyLink()
+        },
+      },
+    ]).popup({ window: win })
+  }
+
   function command(cmd: Command) {
     if (closing) return
     const { prefs, blocker, downloads } = current()
     switch (cmd.type) {
+      case 'addressMenu':
+        return addressMenu()
+      case 'copyLink':
+        if (panel === 'commands') changePanel(null)
+        if (!panel) copyLink()
+        return
       case 'private':
         return openPrivate()
       case 'endPrivate':
@@ -395,8 +472,15 @@ async function start() {
         changePanel(null)
         return
       }
+      case 'suggest': {
+        if (cmd.id !== tabs.active.id || panel || !Number.isFinite(cmd.height)) return
+        suggestions =
+          cmd.height > 0 ? { id: cmd.id, height: Math.min(600, Math.ceil(cmd.height)) } : undefined
+        layout()
+        return
+      }
       case 'jumpTab': {
-        if (panel !== 'commands') return
+        if (panel && panel !== 'commands') return
         const destination = tabs.jumpTab(cmd.id)
         if (destination) {
           catalog.current = destination
@@ -621,7 +705,9 @@ async function start() {
           message('Enter an HTTP or HTTPS address, or a search phrase.')
           return
         }
-        tabs.navigate(url)
+        if (cmd.target === 'new') tabs.add(url, true, tabs.active.id)
+        else if (cmd.target === 'split') tabs.pair(undefined, url)
+        else tabs.navigate(url)
       }
     }
   }
@@ -648,6 +734,7 @@ async function start() {
         signal({ type: 'location' })
         return
       }
+      if (input.shift && key === 'c' && !panel) cmd = { type: 'copyLink' }
       if (input.shift && key === 'n') cmd = { type: 'private' }
       if (input.shift && key === 'e') cmd = { type: 'panel', panel: panel === 'spaces' ? null : 'spaces' }
       if (input.shift && key === 's') cmd = { type: 'toggleSplit' }
@@ -682,7 +769,13 @@ async function start() {
         space: catalog.spaces[(index + count + (key === 'arrowleft' ? -1 : 1)) % count].id,
       }
     }
-    if (key === 'escape' && !panel && tabs.contents?.isLoadingMainFrame() && !tabs.active.home)
+    if (
+      key === 'escape' &&
+      !panel &&
+      !suggestions &&
+      tabs.contents?.isLoadingMainFrame() &&
+      !tabs.active.home
+    )
       cmd = { type: 'reload' }
     if (key === 'f6' && tabs.visibleSplit) cmd = { type: 'nextPane' }
     if (key === 'f5') cmd = { type: 'reload' }

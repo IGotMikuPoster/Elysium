@@ -4,7 +4,26 @@ A Windows desktop browser with themed Spaces, a zoomable tab canvas, live split 
 
 ![Elysium new tab in Amethyst](docs/elysium.png)
 
-## New in Elysium 0.3.0
+## New in Elysium 0.4.0
+
+**Local suggestions** · Type in the address bar or new tab search to find open tabs across regular Spaces, bookmarks, shortcuts and recent pages. Elysium builds the suggestions locally. Use the arrow keys to select a result, then press **Enter** to open it. **Alt + Enter** opens a new linked tab and **Shift + Enter** opens a split view. Press **Esc** to dismiss the list.
+
+![Local address bar results for sky, including open tabs, a bookmark and a recent page](docs/suggestions.png)
+
+| Try typing | What happens |
+| --- | --- |
+| `@tabs sky` | Find matching open tabs by name, address or Space |
+| `@bookmarks guides` | Search saved bookmarks |
+| `@history journal` | Search the current Space’s session history |
+| `!yt night sky` | Search YouTube once, keeping your usual default |
+| `= (22 + 15) * 2` | Calculate locally and press Enter to select the result |
+| `2 mi in km` or `68 F to C` | Convert units locally |
+
+Type **!** or click **! Sites** to pick Google (`!g`), DuckDuckGo (`!d`), Bing (`!b`), Brave (`!br`), YouTube (`!yt`), GitHub (`!gh`) or Wikipedia (`!w`). A search goes to that provider only when you open the result.
+
+**Copy clean link** · Press **Ctrl + Shift + C** to copy the active page’s address with recognized tracking parameters removed. You can also right-click links on a page. This leaves your live page unchanged. Review links before sharing them because other query parameters and fragments can still contain private information.
+
+## Spaces and privacy
 
 **Spaces** · Click **Personal** in the tab strip or press **Ctrl + Shift + E**. Give each Space a name, an icon and a color theme. Each keeps its own tabs, canvas, split pair and session history. Regular Spaces share site sign-ins, bookmarks and the password vault.
 
@@ -85,6 +104,9 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 | Action | Keys |
 | --- | --- |
 | Focus the address bar | Ctrl + L |
+| Select and open a suggestion | Up or Down, Enter |
+| Open a result in a new tab or split | Alt + Enter, Shift + Enter |
+| Copy a clean link | Ctrl + Shift + C |
 | Focus new tab search | / |
 | New tab, close tab, reopen tab | Ctrl + T, Ctrl + W, Ctrl + Shift + T |
 | Manage Spaces | Ctrl + Shift + E |
@@ -120,17 +142,21 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 | Command | Purpose |
 | --- | --- |
 | `pnpm typecheck` | Check the TypeScript sources |
-| `pnpm test` | Test address parsing, preferences, encryption, locking, tab geometry and session validation |
-| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands, ad filtering, Spaces, Private and session restore |
+| `pnpm test` | Test address parsing, preferences, encryption, locking, tab geometry, session validation, local search and conversions |
+| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands, ad filtering, Spaces, Private, session restore and the address bar |
 | `pnpm filters:update` | Refresh and compile both upstream lists. Review the [filter attribution and update notes](filters/README.md) |
 | `pnpm build` | Bundle the renderer and Electron code in `dist` |
 | `pnpm package:win` | Assemble a Windows folder with archive integrity verification |
 
-Set `$env:ELYSIUM_NETWORK_TEST='1'` before `pnpm smoke` to include a request to example.com. The smoke test opens desktop windows and needs an interactive Windows session.
+Set `$env:ELYSIUM_NETWORK_TEST='1'` before `pnpm smoke` to include a request to example.com. The Windows smoke suite first verifies a hidden window on a temporary [Win32 desktop](https://learn.microsoft.com/en-us/windows/win32/winstation/desktops). Each test launch uses a separate desktop and disposable browser profile. Windows checks each test window’s desktop before the window is shown. If isolation is unavailable, the run stops. The suite never switches your active desktop.
+
+The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framework C# compiler included on this Windows 11 setup. The helper is excluded from packaged builds. `pnpm start` still opens the browser normally.
 
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. Site permission requests, including camera, location and microphone, are currently denied. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.3.0 source](https://github.com/IGotMikuPoster/Elysium/tree/f8682528ff9d57f976401c1265f05bd78a7653a8) for the first Spaces, Private and Windows-protected session restore.
 
 [View the 0.2.0 source](https://github.com/IGotMikuPoster/Elysium/tree/25399df3aa4a317041fd5ad2fe4588c6c760419b) for the first tab canvas, split view and built-in ad blocker.
 

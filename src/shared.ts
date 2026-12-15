@@ -59,6 +59,33 @@ export function webURL(raw: string): URL | null {
   }
 }
 
+const trackingKey =
+  /^(?:utm_[a-z0-9_]+|fbclid|gclid|dclid|msclkid|twclid|ttclid|yclid|gbraid|wbraid|igshid|mc_cid|mc_eid)$/i
+
+// Work with the raw query so unrelated encodings, repeated keys and fragments survive copying.
+export function cleanLink(raw: string) {
+  if (!webURL(raw)) return null
+  const hash = raw.indexOf('#')
+  const base = hash < 0 ? raw : raw.slice(0, hash)
+  const fragment = hash < 0 ? '' : raw.slice(hash)
+  const start = base.indexOf('?')
+  if (start < 0) return { url: raw, removed: 0 }
+  const keys = base.slice(start + 1).split('&')
+  const kept = keys.filter((part) => {
+    const key = part.split('=', 1)[0]
+    try {
+      return !trackingKey.test(decodeURIComponent(key))
+    } catch {
+      return true
+    }
+  })
+  const removed = keys.length - kept.length
+  return {
+    url: removed ? base.slice(0, start) + (kept.length ? '?' + kept.join('&') : '') + fragment : raw,
+    removed,
+  }
+}
+
 export function siteURL(raw: string) {
   const value = raw.trim()
   const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?([/?#]|$)/i.test(value)
@@ -131,7 +158,10 @@ export type State = {
   vault: VaultStatus
   matches: string
 }
+export type SearchData = Pick<State, 'otherTabs' | 'history'>
 export type Command =
+  | { type: 'suggest'; id: number; height: number }
+  | { type: 'navigate'; value: string; target?: 'new' | 'split' }
   | {
       type:
         | 'new'
@@ -141,6 +171,8 @@ export type Command =
         | 'reload'
         | 'home'
         | 'bookmark'
+        | 'copyLink'
+        | 'addressMenu'
         | 'minimize'
         | 'maximize'
         | 'quit'
@@ -167,7 +199,7 @@ export type Command =
   | { type: 'ratio'; value: number }
   | { type: 'reorder'; from: number; to: number }
   | { type: 'pane'; id: number; value?: string }
-  | { type: 'navigate' | 'unbookmark' | 'cancelDownload'; value: string }
+  | { type: 'unbookmark' | 'cancelDownload'; value: string }
   | { type: 'panel'; panel: Panel | null }
   | { type: 'siteRule'; host: string; allow: boolean }
   | {
@@ -187,6 +219,7 @@ export type VaultResult = { error?: string; entries?: Login[]; password?: string
 export type Signal = { type: 'location' } | { type: 'message'; text: string }
 export interface Bridge {
   state(): Promise<State>
+  searchData(id: number): Promise<SearchData>
   send(command: Command): void
   vault(command: VaultCommand): Promise<VaultResult>
   onState(listener: (state: State) => void): () => void

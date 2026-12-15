@@ -1,16 +1,11 @@
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { _electron as electron } from 'playwright-core'
-import executablePath from 'electron'
+import { launch as launchIsolated } from './support/launch.mjs'
 
 await mkdir('.tmp', { recursive: true })
 const profile = await mkdtemp(resolve('.tmp/layout-'))
-const app = await electron.launch({
-  executablePath,
-  args: ['.', '--user-data-dir=' + profile],
-  timeout: 18000,
-})
+const app = await launchIsolated(profile)
 let page
 
 async function screenshot(name) {

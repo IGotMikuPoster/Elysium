@@ -1,0 +1,168 @@
+import {
+  engines,
+  navigateTo,
+  siteURL,
+  type State,
+  type Engine,
+  type Link,
+  type SearchData,
+} from './shared.ts'
+import { instantAnswer } from './answers.ts'
+
+export const providers: Record<string, { title: string; url: string }> = {
+  '!g': { title: 'Google', url: engines.Google },
+  '!d': { title: 'DuckDuckGo', url: engines.DuckDuckGo },
+  '!b': { title: 'Bing', url: engines.Bing },
+  '!br': { title: 'Brave', url: engines.Brave },
+  '!yt': { title: 'YouTube', url: 'https://www.youtube.com/results?search_query=' },
+  '!gh': { title: 'GitHub', url: 'https://github.com/search?q=' },
+  '!w': { title: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Special:Search?search=' },
+}
+export const scopes = ['@tabs', '@bookmarks', '@history'] as const
+type Category = 'tab' | 'bookmark' | 'history' | 'shortcut'
+export type Choice = {
+  kind: Category | 'open' | 'web' | 'answer' | 'prefix'
+  title: string
+  caption: string
+  value: string
+  badge: string
+  id?: number
+  engine?: Engine
+}
+type Candidate = Link & { kind: Category; id?: number; spaceName?: string }
+type Context = Pick<State, 'tabs' | 'prefs' | 'active' | 'space' | 'spaces'>
+const fold = (value: string) => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+const labels = { tab: 'Switch tab', bookmark: 'Bookmark', history: 'History', shortcut: 'Shortcut' }
+
+function localResults(query: string, state: Context, data: SearchData, filter?: Category): Choice[] {
+  if (query.length > 256) return []
+  const candidates: Candidate[] = []
+  const privateMode = state.space === 'private'
+  if (!filter || filter === 'tab') {
+    for (const tab of state.tabs)
+      if (tab.id !== state.active && tab.url) candidates.push({ ...tab, kind: 'tab' })
+    if (!privateMode) for (const tab of data.otherTabs) candidates.push({ ...tab, kind: 'tab' })
+  }
+  if (!filter || filter === 'bookmark')
+    for (const entry of state.prefs.bookmarks) candidates.push({ ...entry, kind: 'bookmark' })
+  if (!filter && query && state.prefs.links)
+    for (const entry of state.prefs.shortcuts) candidates.push({ ...entry, kind: 'shortcut' })
+  if (!privateMode && (!filter || filter === 'history'))
+    for (const entry of data.history) candidates.push({ ...entry, kind: 'history' })
+  const words = fold(query).split(/\s+/).filter(Boolean).slice(0, 12)
+  const ranked: { score: number; item: Choice }[] = []
+  const current = state.tabs.find((tab) => tab.id === state.active)?.url
+  for (const entry of candidates) {
+    if (!filter && entry.url === current) continue
+    const url = new URL(entry.url)
+    const address = url.host + (url.pathname === '/' ? '' : url.pathname)
+    const host = fold(url.hostname.replace(/^www\./, ''))
+    const title = fold(entry.title)
+    const key = title + ' ' + fold(address) + ' ' + fold(entry.spaceName ?? '')
+    if (!words.every((word) => key.includes(word))) continue
+    let score = { tab: 100, bookmark: 60, shortcut: 40, history: 20 }[entry.kind]
+    for (const word of words) {
+      if (host === word || title === word) score += 60
+      else if (host.startsWith(word) || title.startsWith(word)) score += 35
+    }
+    const item: Choice = {
+      kind: entry.kind,
+      id: entry.id,
+      value: entry.url,
+      title: entry.title || url.host,
+      caption: address,
+      badge: entry.spaceName ? 'Switch · ' + entry.spaceName : labels[entry.kind],
+    }
+    ranked.push({ score, item })
+  }
+  const seen = new Set<string>()
+  const rows: Choice[] = []
+  for (const { item } of ranked.sort((a, b) => b.score - a.score)) {
+    if (seen.has(item.value) && !(filter === 'tab' && item.kind === 'tab')) continue
+    seen.add(item.value)
+    rows.push(item)
+    if (rows.length === 7) break
+  }
+  return rows
+}
+
+export function suggestions(input: string, state: Context, data: SearchData): Choice[] {
+  const text = input.trim()
+  const token = text.split(/\s+/, 1)[0].toLowerCase()
+  const rest = text.slice(token.length).trim()
+  if (text.startsWith('@')) {
+    const scope = scopes.find((scope) => scope === token)
+    if (scope)
+      return localResults(
+        rest,
+        state,
+        data,
+        scope === '@tabs' ? 'tab' : scope === '@bookmarks' ? 'bookmark' : 'history',
+      )
+    if (!rest && scopes.some((scope) => scope.startsWith(token)))
+      return scopes
+        .filter((scope) => scope.startsWith(token))
+        .map((scope) => ({
+          kind: 'prefix',
+          title: scope,
+          caption: 'Search ' + scope.slice(1) + ' locally',
+          badge: 'Filter',
+          value: scope + ' ',
+        }))
+  }
+  if (text.startsWith('!')) {
+    if (Object.hasOwn(providers, token) && rest) {
+      const provider = providers[token]
+      return [
+        {
+          kind: 'web',
+          title: rest,
+          caption: 'Search ' + provider.title,
+          badge: token,
+          value: provider.url + encodeURIComponent(rest.toWellFormed()),
+        },
+      ]
+    }
+    const options = Object.entries(providers).filter(([alias]) => alias.startsWith(token))
+    if (options.length && !rest)
+      return options.map(([alias, provider]) => ({
+        kind: 'prefix',
+        title: alias,
+        caption: 'Search ' + provider.title,
+        badge: 'Use once',
+        value: alias + ' ',
+      }))
+  }
+  const rows: Choice[] = []
+  const answer = instantAnswer(text)
+  if (answer)
+    rows.push({
+      kind: 'answer',
+      title: answer.label,
+      caption: text,
+      badge: 'Use result',
+      value: answer.value,
+    })
+  if (text.startsWith('=')) return rows
+  const website = siteURL(text)
+  if (text && navigateTo(text, state.prefs.engine)) {
+    if (website && !answer)
+      rows.push({
+        kind: 'open',
+        title: website.href,
+        caption: 'Open address',
+        badge: 'Go',
+        value: website.href,
+      })
+    else
+      rows.push({
+        kind: 'web',
+        title: text,
+        caption: 'Search ' + state.prefs.engine,
+        badge: 'Search',
+        engine: state.prefs.engine,
+        value: engines[state.prefs.engine] + encodeURIComponent(text.toWellFormed()),
+      })
+  } else if (text) return []
+  return [...rows, ...localResults(text, state, data)].slice(0, 7)
+}

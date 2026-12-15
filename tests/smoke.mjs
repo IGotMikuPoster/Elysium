@@ -3,8 +3,7 @@ import { mkdtemp, mkdir, rm, readFile } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
-import { _electron as electron } from 'playwright-core'
-import executablePath from 'electron'
+import { launch as launchIsolated } from './support/launch.mjs'
 
 await mkdir('.tmp', { recursive: true })
 const profile = await mkdtemp(resolve('.tmp/profile-'))
@@ -50,12 +49,7 @@ const shot = async (name) => {
   await page.screenshot({ path: '.tmp/' + name + '.png' })
 }
 const launch = async () => {
-  instance = await electron.launch({
-    executablePath,
-    downloadsPath: profile,
-    args: ['.', '--user-data-dir=' + profile],
-    timeout: 18000,
-  })
+  instance = await launchIsolated(profile, { downloadsPath: profile })
   page = await instance.firstWindow({ timeout: 12000 })
   page.setDefaultTimeout(4500)
   page.on('pageerror', (err) => console.error(err.message))

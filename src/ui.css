@@ -356,6 +356,7 @@ label input:not([type='checkbox']):focus {
   padding: 3px 7px;
 }
 .toast {
+  pointer-events: none;
   position: fixed;
   top: 52px;
   left: 50%;
@@ -1843,4 +1844,190 @@ code {
 }
 .space-editor .theme-grid button span svg {
   width: 14px;
+}
+
+/* Local address and new tab suggestions */
+.suggestions {
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+  -webkit-app-region: no-drag;
+}
+.suggestions.at-top {
+  position: fixed;
+  top: 92px;
+  left: 0;
+  right: 0;
+  background: var(--chrome);
+  max-height: min(528px, calc(100vh - 150px));
+  border-bottom: 1px solid var(--edge);
+}
+.suggestions.at-home {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: -1px;
+  right: -1px;
+  max-height: 40vh;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 20px 70px #0005;
+  border: 1px solid var(--edge);
+}
+.suggest-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 7px 10px 10px;
+}
+.at-top .suggest-content {
+  width: clamp(680px, 74vw, 1120px);
+  max-width: 100%;
+  margin: 0 auto;
+}
+.suggest-tools,
+.suggest-help,
+.suggest-tools small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.suggest-tools {
+  padding: 1px 5px 8px;
+  gap: 4px;
+}
+.suggest-tools button {
+  border: 1px solid transparent;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 4px 11px;
+  text-transform: capitalize;
+  border-radius: 20px;
+}
+.suggest-tools button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 25%, transparent);
+  background: var(--highlight);
+}
+.suggest-tools small {
+  font-size: 11px;
+  padding-right: 6px;
+}
+.suggest-tools small svg {
+  color: var(--accent);
+  width: 14px;
+  height: 14px;
+}
+.suggest-list {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+.suggest-list button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 8px 14px 8px 10px;
+  border-radius: 11px;
+  width: 100%;
+  text-align: left;
+}
+.suggest-list button[aria-selected='true'] {
+  background: var(--highlight);
+}
+.suggest-list button > svg {
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+}
+.suggest-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--hi);
+  border-radius: 10px;
+  width: 33px;
+  height: 33px;
+  color: var(--muted);
+}
+[aria-selected='true'] .suggest-icon {
+  color: var(--accent);
+}
+.suggest-icon svg {
+  width: 17px;
+  height: 17px;
+}
+.suggest-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.suggest-copy strong,
+.suggest-copy small,
+.suggest-tag {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.suggest-copy strong {
+  font-size: 13px;
+  font-weight: 650;
+}
+.suggest-copy small {
+  font-size: 11.5px;
+  font-weight: 500;
+  direction: ltr;
+}
+.suggest-tag {
+  max-width: 30%;
+  font-size: 11px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 3px 8px;
+}
+[aria-selected='true'] .suggest-tag {
+  color: var(--accent);
+}
+.suggest-empty {
+  color: var(--muted);
+  font-size: 13px;
+  padding: 15px;
+}
+.suggest-help {
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  margin: 6px 6px 0;
+  padding: 11px 6px 3px;
+  color: var(--muted);
+  gap: 22px;
+}
+@media (max-height: 640px) {
+  .at-home .suggest-tools {
+    padding-bottom: 4px;
+  }
+  .at-home .suggest-list button {
+    padding: 5px 9px;
+  }
+  .at-home .suggest-copy small {
+    font-size: 11px;
+  }
+}
+
+.home:has(.suggestions) footer {
+  visibility: hidden;
+}
+.address > .draft-search-icon,
+.address:has(input[data-editing='true']) > svg:not(.draft-search-icon) {
+  display: none;
+}
+.address:has(input[data-editing='true']) > .draft-search-icon {
+  display: block;
+  color: var(--accent);
 }

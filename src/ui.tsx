@@ -22,6 +22,7 @@ import {
   KeyRound,
   LoaderCircle,
   LockKeyhole,
+  Link2,
   Menu,
   Minus,
   Plus,
@@ -35,10 +36,11 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react'
-import { engines, type Engine, type Preferences, type State, type Tab } from './shared.ts'
+import { cleanLink, engines, type Engine, type Preferences, type State, type Tab } from './shared.ts'
 import { EngineIcon, IconButton, Mark, SiteIcon, panel, send } from './common.tsx'
 import { SplitView } from './split.tsx'
 import { SpaceButton } from './spaces.tsx'
+import { Omnibox } from './omnibox.tsx'
 import { Panels } from './panels.tsx'
 
 function TabStrip({ state }: { state: State }) {
@@ -173,20 +175,18 @@ function TabStrip({ state }: { state: State }) {
 }
 
 function Address({ tab, state }: { tab: Tab; state: State }) {
-  const [value, setValue] = useState(tab.url)
   const input = useRef<HTMLInputElement>(null)
   const blocking =
     state.prefs.adBlock && (!tab.url || !state.prefs.allowedSites.includes(new URL(tab.url).hostname))
   const starred = state.prefs.bookmarks.some((item) => item.url === tab.url)
-  useEffect(() => {
-    setValue(tab.url)
-  }, [tab.url, tab.id])
   useEffect(
     () =>
       window.elysium.onSignal((signal) => {
         if (signal.type === 'location') {
-          input.current?.focus()
-          input.current?.select()
+          requestAnimationFrame(() => {
+            input.current?.focus()
+            input.current?.select()
+          })
         }
       }),
     [],
@@ -213,16 +213,8 @@ function Address({ tab, state }: { tab: Tab; state: State }) {
       <IconButton title="Home" onClick={() => send({ type: 'home' })}>
         <House />
       </IconButton>
-      <form
-        className="address"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (value.trim()) {
-            input.current?.blur()
-            send({ type: 'navigate', value })
-          }
-        }}
-      >
+      <div className="address">
+        <Search className="draft-search-icon" />
         {!tab.url ? (
           <Search />
         ) : tab.url.startsWith('https:') && !tab.error ? (
@@ -230,23 +222,16 @@ function Address({ tab, state }: { tab: Tab; state: State }) {
         ) : (
           <TriangleAlert className="warning" />
         )}
-        <input
-          ref={input}
-          aria-label="Address bar"
-          placeholder="Search or enter an address"
-          autoComplete="off"
-          spellCheck={false}
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          onFocus={(event) => event.target.select()}
-          onBlur={() => setValue(tab.url)}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              input.current?.blur()
-              send({ type: 'focusPage' })
-            }
-          }}
-        />
+        <Omnibox key={tab.id} field={input} state={state} />
+        {!tab.error && !!cleanLink(tab.url)?.removed && (
+          <IconButton
+            className="copy-clean"
+            title="Copy clean link (Ctrl + Shift + C)"
+            onClick={() => send({ type: 'copyLink' })}
+          >
+            <Link2 />
+          </IconButton>
+        )}
         {tab.zoom !== 100 && tab.url && (
           <button className="reset-zoom" type="button" onClick={() => send({ type: 'zoom', id: 0 })}>
             {tab.zoom}%
@@ -268,7 +253,7 @@ function Address({ tab, state }: { tab: Tab; state: State }) {
         >
           <Star className={starred ? 'starred' : ''} />
         </IconButton>
-      </form>
+      </div>
       <IconButton
         title={
           state.split?.ids.includes(tab.id)
@@ -327,16 +312,17 @@ function Clock() {
 }
 
 function Home({
+  state,
   prefs,
   shortcut,
   privateMode,
 }: {
   privateMode: boolean
+  state: State
   prefs: Preferences
   shortcut: (index: number) => void
 }) {
   const [open, setOpen] = useState(false)
-  const [value, setValue] = useState('')
   const search = useRef<HTMLInputElement>(null)
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -377,13 +363,7 @@ function Home({
             Elysium
           </h1>
         )}
-        <form
-          className="search"
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (value.trim()) send({ type: 'navigate', value })
-          }}
-        >
+        <div className="search">
           <div
             className="engine"
             onBlur={(event) => {
@@ -415,23 +395,8 @@ function Home({
             )}
           </div>
           <i className="divider" />
-          <input
-            ref={search}
-            aria-label="Search the web"
-            placeholder="Search the web or enter a URL"
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-            spellCheck={false}
-            autoComplete="off"
-          />
-          {value ? (
-            <button className="go" aria-label="Go">
-              <ArrowRight />
-            </button>
-          ) : (
-            <kbd>/</kbd>
-          )}
-        </form>
+          <Omnibox field={search} home state={state} />
+        </div>
         {prefs.links && (
           <div className="shortcuts">
             {prefs.shortcuts.map((link, index) => (
@@ -520,7 +485,7 @@ function Browser() {
   const [message, setMessage] = useState('')
   useEffect(() => {
     setMessage('')
-  }, [state?.space])
+  }, [state?.space, state?.active])
   useEffect(() => {
     const stop = window.elysium.onState(setState)
     let timer: ReturnType<typeof setTimeout>
@@ -555,6 +520,7 @@ function Browser() {
         {split && !covered && <SplitView split={split} state={state} />}
         {!split && !tab.url && !covered && (
           <Home
+            state={state}
             privateMode={state.space === 'private'}
             key={tab.id}
             prefs={state.prefs}

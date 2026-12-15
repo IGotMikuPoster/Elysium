@@ -7,6 +7,7 @@ import {
   CornerDownLeft,
   Copy,
   GitFork,
+  Link2,
   History,
   Pin,
   Orbit,
@@ -77,6 +78,14 @@ function choices(
     { title: 'Duplicate tab', icon: Copy, command: { type: 'duplicate', id: active.id } },
     { title: 'New linked tab', icon: GitFork, command: { type: 'branch', id: active.id } },
   ]
+  if (active.url && !active.error)
+    actions.push({
+      title: 'Copy clean link',
+      badge: 'Ctrl Shift C',
+      icon: Link2,
+      hint: 'address share tracking parameters',
+      command: { type: 'copyLink' },
+    })
   if (paired) actions.push({ title: 'Swap sides', icon: ArrowLeftRight, command: { type: 'swap' } })
   const pages: Choice[] = state.tabs
     .filter((tab) => tab.id !== active.id)

@@ -3,8 +3,7 @@ import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { _electron as electron } from 'playwright-core'
-import executablePath from 'electron'
+import { launch as launchIsolated } from './support/launch.mjs'
 
 await mkdir('.tmp', { recursive: true })
 const profile = await mkdtemp(resolve('.tmp/blocker-'))
@@ -31,11 +30,7 @@ await once(server, 'listening')
 const host = 'http://newsroom.test:' + server.address().port
 let instance, page
 async function start() {
-  instance = await electron.launch({
-    executablePath,
-    args: ['.', '--user-data-dir=' + profile, '--host-resolver-rules=MAP newsroom.test 127.0.0.1'],
-    timeout: 18000,
-  })
+  instance = await launchIsolated(profile, { args: ['--host-resolver-rules=MAP newsroom.test 127.0.0.1'] })
   page = await instance.firstWindow({ timeout: 12000 })
   page.setDefaultTimeout(5000)
   await page.locator('.home').waitFor()

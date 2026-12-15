@@ -38,6 +38,10 @@ The ad blocker stores per-site exceptions by exact hostname in preferences. Bloc
 
 The tab canvas uses titles, addresses and parent relationships. The command palette can search tabs across regular Spaces. It excludes vault contents and keeps private and regular tab results separate. Neither feature sends queries to a search engine. Switching to a tab or navigating to a result can cause normal site requests.
 
+Address bar and new tab suggestions use local data. Entering text does not request remote completions. A submitted web search sends the query to the selected provider. Private searches exclude regular tabs, bookmarks and history. The search box can still show your configured start page shortcuts. Arithmetic and unit conversions run locally and are rounded to 12 significant digits.
+
+**Copy clean link** writes a URL to the operating system clipboard on request. The browser removes selected parameters such as `utm_*`, `gclid` and `fbclid`. Other URL data, including fragments and private access links, can remain. Removing parameters may break links that depend on the exact address. **Paste and open web address** reads the clipboard only when chosen and opens a recognized web address. Use ordinary Paste to review text first.
+
 ## Other local data
 
 - The app profile is under Electron’s user data directory, normally `%APPDATA%\Elysium`. Preferences, shortcuts and bookmarks are ordinary JSON outside the vault. Bookmarking a URL also saves its query string.

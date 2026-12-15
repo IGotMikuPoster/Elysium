@@ -1,12 +1,21 @@
-import { Menu, WebContentsView, ipcMain, type BrowserWindow, type Session, type Input } from 'electron'
+import {
+  Menu,
+  clipboard,
+  View,
+  WebContentsView,
+  ipcMain,
+  type BrowserWindow,
+  type Session,
+  type Input,
+} from 'electron'
 import type { AdBlocker } from './blocker.ts'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
-import { httpsOrigin, webURL, type Tab, type Split, type Login, type Link } from './shared.ts'
+import { cleanLink, httpsOrigin, webURL, type Tab, type Split, type Login, type Link } from './shared.ts'
 
 import type { SpaceMeta } from './shared.ts'
 import type { Catalog, SessionLayout } from './sessions.ts'
-import { clampRatio, moveTab, panes } from './workspace.ts'
+import { CHROME_HEIGHT, clampRatio, moveTab, panes } from './workspace.ts'
 
 type Page = {
   id: number
@@ -40,6 +49,9 @@ export class Tabs {
   private input: (event: Electron.Event, input: Input) => void
   private nextId = 1
   private attached = new Set<WebContentsView>()
+  // A native parent clips page views below the suggestions without resizing a site's viewport.
+  private clip = new View()
+  private clipping = false
   private focusChanged: () => void
   get space() {
     return this.current.meta
@@ -252,11 +264,23 @@ export class Tabs {
     return this.split && this.split.ids.includes(this.active?.id) ? this.split : null
   }
 
-  layout(covered: boolean, finding: boolean) {
+  layout(covered: boolean, finding: boolean, suggestions = 0) {
     const split = this.visibleSplit
     const [width, height] = this.host.getContentSize()
     const bounds = panes(width, height, finding, split)
     const shown = covered || !this.active ? [] : split ? split.ids.map((id) => this.get(id)) : [this.active]
+    const top = CHROME_HEIGHT + suggestions
+    const clip = suggestions > 0 && !covered && shown.some((page) => page && !page.home && !page.error)
+    if (clip !== this.clipping) {
+      const previous = this.clipping ? this.clip : this.host.contentView
+      for (const view of this.attached) previous.removeChildView(view)
+      this.attached.clear()
+      if (clip) this.host.contentView.addChildView(this.clip)
+      else this.host.contentView.removeChildView(this.clip)
+      this.clipping = clip
+    }
+    const container = clip ? this.clip : this.host.contentView
+    if (clip) this.clip.setBounds({ x: 0, y: top, width, height: Math.max(0, height - top) })
     const next = new Set<WebContentsView>()
     shown.forEach((page, index) => {
       if (!page || page.home || page.error) return
@@ -267,11 +291,12 @@ export class Tabs {
         })
       }
       if (!page.view) return
-      page.view.setBounds(bounds[index])
+      const rect = bounds[index]
+      page.view.setBounds(clip ? { ...rect, y: rect.y - top } : rect)
       next.add(page.view)
     })
-    for (const view of this.attached) if (!next.has(view)) this.host.contentView.removeChildView(view)
-    for (const view of next) if (!this.attached.has(view)) this.host.contentView.addChildView(view)
+    for (const view of this.attached) if (!next.has(view)) container.removeChildView(view)
+    for (const view of next) if (!this.attached.has(view)) container.addChildView(view)
     this.attached = next
   }
 
@@ -410,10 +435,18 @@ export class Tabs {
       if (page !== this.active || !this.attached.has(view)) return
       const menu: Electron.MenuItemConstructorOptions[] = []
       const url = params.linkURL
-      if (webURL(url))
+      const clean = cleanLink(url)
+      if (clean)
         menu.push(
           { label: 'Open link in new tab', click: () => this.add(url, true, page.id) },
           { label: 'Open link in split view', click: () => this.pair(undefined, url) },
+          { label: 'Copy link address', click: () => void clipboard.writeText(url).catch(() => {}) },
+          {
+            label: 'Copy clean link',
+            visible: !!clean.removed,
+            click: () => void clipboard.writeText(clean.url).catch(() => {}),
+          },
+          { type: 'separator' },
         )
       if (params.isEditable)
         menu.push({ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' })
