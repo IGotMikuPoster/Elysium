@@ -16,6 +16,16 @@ Remote pages have no browser-control bridge or Node.js integration. The shell ch
 
 Only a user-initiated fill sends the chosen login to the site. Elysium checks the complete HTTPS origin, including the port, in the main process and again in a top-level isolated preload. Filling requires a single visible password input in a same-origin POST form. The site receives the values and can read them before submission. Verify the destination every time. Never enter your vault passphrase into a website.
 
+In split view, the toolbar and password vault follow the active pane. Opening a vault or a full panel detaches both page views from the visible interface. The site in the other pane keeps running. Both panes use the same persistent site partition.
+
+## Filtering and local search
+
+Elysium uses bundled network and cosmetic rules. It matches requests in the browser process, without uploading browsing details to a filter service. It applies ordinary hiding CSS in the main document and does not execute filter scriptlets. The main-frame URL restriction stays in effect with filtering disabled.
+
+The ad blocker stores per-site exceptions by exact hostname in preferences. Blocked hostname counts are kept in memory for the current page. Clearing the history list resets the counters. To delete site exceptions, remove them in the shield panel. Filters are a dated snapshot and may miss ads or break pages.
+
+The tab canvas uses titles, addresses and parent relationships. The command palette searches local browser data and excludes vault contents. Neither feature sends queries to a search engine. Switching to a tab or navigating to a result can cause normal site requests.
+
 ## Other local data
 
 - The app profile is under Electron’s user data directory, normally `%APPDATA%\Elysium`. Preferences, shortcuts and bookmarks are ordinary JSON outside the vault. Bookmarking a URL also saves its query string.

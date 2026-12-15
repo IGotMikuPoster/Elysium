@@ -8,7 +8,15 @@ export type Engine = keyof typeof engines
 export const themes = ['Amethyst', 'Graphite', 'Ocean', 'Forest', 'Rose', 'Pearl'] as const
 export type Theme = (typeof themes)[number]
 export type Link = { title: string; url: string }
+export type Protection = {
+  blocked: number
+  total: number
+  hosts: [string, number][]
+  rules: { network: number; cosmetic: number; version: string }
+}
 export type Preferences = {
+  adBlock: boolean
+  allowedSites: string[]
   theme: Theme
   engine: Engine
   glow: boolean
@@ -18,6 +26,8 @@ export type Preferences = {
   bookmarks: Link[]
 }
 export const defaults: Preferences = {
+  adBlock: true,
+  allowedSites: [],
   theme: 'Amethyst',
   engine: 'Google',
   glow: true,
@@ -68,7 +78,12 @@ export function httpsOrigin(raw: string) {
   return url?.protocol === 'https:' ? url.origin : null
 }
 
+export type Split = { ids: [number, number]; ratio: number }
 export type Tab = Link & {
+  parent?: number
+  pinned: boolean
+  muted: boolean
+  audible: boolean
   id: number
   forward: boolean
   loading: boolean
@@ -77,9 +92,22 @@ export type Tab = Link & {
 }
 export type Download = { id: string; file: string; state: string; progress: number }
 export type Panel =
-  'themes' | 'vault' | 'history' | 'bookmarks' | 'downloads' | 'tabs' | 'menu' | 'shortcut' | 'find'
+  | 'commands'
+  | 'blocker'
+  | 'split'
+  | 'themes'
+  | 'vault'
+  | 'history'
+  | 'bookmarks'
+  | 'downloads'
+  | 'tabs'
+  | 'menu'
+  | 'shortcut'
+  | 'find'
 export type VaultStatus = 'unavailable' | 'new' | 'locked' | 'open'
 export type State = {
+  protection: Protection
+  split: Split | null
   tabs: Tab[]
   active: number
   panel: Panel | null
@@ -107,11 +135,24 @@ export type Command =
         | 'clearData'
         | 'clearDownloads'
         | 'focusPage'
+        | 'swap'
+        | 'unsplit'
+        | 'nextPane'
+        | 'toggleSplit'
     }
-  | { type: 'select' | 'close' | 'zoom'; id: number }
+  | { type: 'select' | 'close' | 'zoom' | 'branch' | 'pin' | 'mute' | 'duplicate' | 'tabMenu'; id: number }
+  | { type: 'split'; id?: number; value?: string }
+  | { type: 'ratio'; value: number }
+  | { type: 'reorder'; from: number; to: number }
+  | { type: 'pane'; id: number; value?: string }
   | { type: 'navigate' | 'unbookmark' | 'cancelDownload'; value: string }
   | { type: 'panel'; panel: Panel | null }
-  | { type: 'pref'; key: keyof Omit<Preferences, 'bookmarks' | 'shortcuts'>; value: string | boolean }
+  | { type: 'siteRule'; host: string; allow: boolean }
+  | {
+      type: 'pref'
+      key: keyof Omit<Preferences, 'bookmarks' | 'shortcuts' | 'allowedSites'>
+      value: string | boolean
+    }
   | { type: 'shortcut'; index: number; link?: Link }
   | { type: 'find'; value: string; next?: boolean }
 export type Login = { id: string; origin: string; username: string }

@@ -25,7 +25,15 @@ export function loadPrefs(file: string): Preferences {
     const data = JSON.parse(readFileSync(file, 'utf8'))
     if (themes.includes(data.theme)) prefs.theme = data.theme
     if (Object.hasOwn(engines, data.engine)) prefs.engine = data.engine
-    for (const key of ['glow', 'clock', 'links'] as const)
+    if (Array.isArray(data.allowedSites))
+      prefs.allowedSites = Array.from(
+        new Set<string>(
+          data.allowedSites.filter(
+            (host: unknown) => typeof host === 'string' && webURL('https://' + host)?.hostname === host,
+          ),
+        ),
+      )
+    for (const key of ['adBlock', 'glow', 'clock', 'links'] as const)
       if (typeof data[key] === 'boolean') prefs[key] = data[key]
     if (Array.isArray(data.shortcuts)) prefs.shortcuts = data.shortcuts.filter(isLink).slice(0, 7)
     if (Array.isArray(data.bookmarks)) prefs.bookmarks = data.bookmarks.filter(isLink)

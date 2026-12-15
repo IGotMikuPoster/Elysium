@@ -1,0 +1,14 @@
+[
+  {
+    "name": "EasyList",
+    "url": "https://easylist.to/easylist/easylist.txt",
+    "version": "202612152248",
+    "sha256": "22c1ea5ebe0e9816d93b78aa172f7260241a69456506f40d7371af8068205435"
+  },
+  {
+    "name": "EasyPrivacy",
+    "url": "https://easylist.to/easylist/easyprivacy.txt",
+    "version": "202612152248",
+    "sha256": "d2179702e21cc20e0fa932c6479f0a497e18f7fd7a6204dc1c9a2fed42a1275a"
+  }
+]

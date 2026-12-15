@@ -1,18 +1,34 @@
 import { Menu, WebContentsView, ipcMain, type BrowserWindow, type Session, type Input } from 'electron'
+import type { AdBlocker } from './blocker.ts'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
-import { httpsOrigin, webURL, type Tab, type Login, type Link } from './shared.ts'
+import { httpsOrigin, webURL, type Tab, type Split, type Login, type Link } from './shared.ts'
 
-type Page = { id: number; view?: WebContentsView; url: string; error?: string; title: string; home: boolean }
+import { clampRatio, moveTab, panes } from './workspace.ts'
+
+type Page = {
+  id: number
+  view?: WebContentsView
+  url: string
+  error?: string
+  title: string
+  home: boolean
+  parent?: number
+  pinned: boolean
+  muted: boolean
+}
 
 export class Tabs {
+  private blocker: AdBlocker
   private host: BrowserWindow
   private partition: Session
   private changed: () => void
   private input: (event: Electron.Event, input: Input) => void
   private nextId = 1
-  private closed: string[] = []
-  private attached?: WebContentsView
+  private closed: Pick<Page, 'url' | 'parent' | 'pinned' | 'muted'>[] = []
+  private attached = new Set<WebContentsView>()
+  private focusChanged: () => void
+  split: Split | null = null
   pages: Page[] = []
   active!: Page
   history: Link[] = []
@@ -22,13 +38,17 @@ export class Tabs {
   constructor(
     host: BrowserWindow,
     partition: Session,
+    blocker: AdBlocker,
     changed: () => void,
     input: (event: Electron.Event, input: Input) => void,
+    focusChanged: () => void,
   ) {
+    this.blocker = blocker
     this.host = host
     this.partition = partition
     this.changed = changed
     this.input = input
+    this.focusChanged = focusChanged
   }
 
   get contents() {
@@ -40,6 +60,10 @@ export class Tabs {
     const history = wc?.navigationHistory
     return {
       id: page.id,
+      parent: page.parent,
+      pinned: page.pinned,
+      muted: page.muted,
+      audible: wc?.isCurrentlyAudible() ?? false,
       title: page.home ? 'New Tab' : page.title || page.url,
       url: page.home ? '' : page.url,
       loading: !page.home && !!wc?.isLoading(),
@@ -49,17 +73,70 @@ export class Tabs {
     }
   }
 
+  get visibleSplit() {
+    return this.split && this.split.ids.includes(this.active?.id) ? this.split : null
+  }
+
   layout(covered: boolean, finding: boolean) {
-    const page = this.active
-    const view = !page || page.home || page.error || covered ? undefined : page.view
-    if (this.attached && this.attached !== view) this.host.contentView.removeChildView(this.attached)
-    if (view) {
-      if (this.attached !== view) this.host.contentView.addChildView(view)
-      const [width, height] = this.host.getContentSize()
-      const y = finding ? 134 : 92
-      view.setBounds({ x: 0, y, width, height: Math.max(0, height - y) })
-    }
-    this.attached = view
+    const split = this.visibleSplit
+    const [width, height] = this.host.getContentSize()
+    const bounds = panes(width, height, finding, split)
+    const shown = covered || !this.active ? [] : split ? split.ids.map((id) => this.get(id)) : [this.active]
+    const next = new Set<WebContentsView>()
+    shown.forEach((page, index) => {
+      if (!page?.view || page.home || page.error) return
+      page.view.setBounds(bounds[index])
+      next.add(page.view)
+    })
+    for (const view of this.attached) if (!next.has(view)) this.host.contentView.removeChildView(view)
+    for (const view of next) if (!this.attached.has(view)) this.host.contentView.addChildView(view)
+    this.attached = next
+  }
+
+  get(id: number) {
+    return this.pages.find((page) => page.id === id)
+  }
+
+  private activate(page: Page) {
+    if (this.active === page) return
+    this.focusChanged()
+    this.active = page
+    this.changed()
+  }
+
+  pair(id?: number, url?: string) {
+    const left = this.active
+    const right = id === undefined ? this.add(url, false, left.id) : this.get(id)
+    if (!right || right === left) return
+    this.split = { ids: [left.id, right.id], ratio: 0.5 }
+    this.select(right.id)
+  }
+
+  unpair() {
+    this.split = null
+    this.changed()
+    this.focus()
+  }
+
+  swap() {
+    const split = this.visibleSplit
+    if (!split) return
+    split.ids.reverse()
+    this.changed()
+  }
+
+  resize(value: number) {
+    const split = this.visibleSplit
+    if (!split || !Number.isFinite(value)) return
+    split.ratio = clampRatio(value)
+    this.changed()
+  }
+
+  pane(id: number, url?: string) {
+    const page = this.get(id)
+    if (!page || !this.visibleSplit?.ids.includes(id)) return
+    this.activate(page)
+    if (url) this.navigate(url, page)
   }
 
   private visit(page: Page, url: string) {
@@ -92,14 +169,20 @@ export class Tabs {
     })
     page.view = view
     const wc = view.webContents
+    this.blocker.attach(wc)
+    wc.setAudioMuted(page.muted)
+    wc.on('audio-state-changed', this.changed)
+    wc.on('focus', () => {
+      if (this.attached.has(view) && this.visibleSplit?.ids.includes(page.id)) this.activate(page)
+    })
     wc.setWindowOpenHandler(({ url, disposition }) => {
       if (
         page === this.active &&
-        this.attached === view &&
+        this.attached.has(view) &&
         webURL(url) &&
         ['foreground-tab', 'background-tab', 'new-window'].includes(disposition)
       )
-        this.add(url, disposition !== 'background-tab')
+        this.add(url, disposition !== 'background-tab', page.id)
       return { action: 'deny' }
     })
     wc.on('will-navigate', (event) => {
@@ -140,10 +223,14 @@ export class Tabs {
       this.changed()
     })
     wc.on('context-menu', (_event, params) => {
-      if (page !== this.active || this.attached !== view) return
+      if (page !== this.active || !this.attached.has(view)) return
       const menu: Electron.MenuItemConstructorOptions[] = []
       const url = params.linkURL
-      if (webURL(url)) menu.push({ label: 'Open link in new tab', click: () => this.add(url) })
+      if (webURL(url))
+        menu.push(
+          { label: 'Open link in new tab', click: () => this.add(url, true, page.id) },
+          { label: 'Open link in split view', click: () => this.pair(undefined, url) },
+        )
       if (params.isEditable)
         menu.push({ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' })
       else if (params.selectionText) menu.push({ role: 'copy' })
@@ -158,12 +245,78 @@ export class Tabs {
     return wc
   }
 
-  add(url = '', foreground = true) {
-    const page: Page = { id: this.nextId++, url: '', title: '', home: true }
-    this.pages.push(page)
-    if (foreground) this.active = page
+  add(url = '', foreground = true, parent?: number, pinned = false, muted = false) {
+    const page: Page = {
+      id: this.nextId++,
+      url: '',
+      title: '',
+      home: true,
+      pinned,
+      muted,
+      parent: parent && this.get(parent) ? parent : undefined,
+    }
+    const position = pinned ? this.pages.filter((p) => p.pinned).length : this.pages.length
+    this.pages.splice(position, 0, page)
+    if (foreground) {
+      this.focusChanged()
+      this.active = page
+    }
     if (url) this.navigate(url, page)
     else this.changed()
+    return page
+  }
+
+  togglePin(id: number) {
+    const page = this.get(id)
+    if (!page) return
+    this.pages.splice(this.pages.indexOf(page), 1)
+    page.pinned = !page.pinned
+    this.pages.splice(this.pages.filter((item) => item.pinned).length, 0, page)
+    this.changed()
+  }
+
+  toggleMute(id: number) {
+    const page = this.get(id)
+    if (!page) return
+    page.muted = !page.muted
+    page.view?.webContents.setAudioMuted(page.muted)
+    this.changed()
+  }
+
+  reorder(from: number, to: number) {
+    moveTab(this.pages, from, to)
+    this.changed()
+  }
+
+  duplicate(id: number) {
+    const page = this.get(id)
+    if (page) this.add(page.home ? '' : page.url, true, page.id, false, page.muted)
+  }
+
+  tabMenu(id: number) {
+    const page = this.get(id)
+    if (!page) return
+    Menu.buildFromTemplate([
+      { label: 'New linked tab', click: () => this.add('', true, id) },
+      { label: 'Duplicate tab', click: () => this.duplicate(id) },
+      { label: page.pinned ? 'Unpin tab' : 'Pin tab', click: () => this.togglePin(id) },
+      { label: page.muted ? 'Unmute tab' : 'Mute tab', click: () => this.toggleMute(id) },
+      { type: 'separator' },
+      {
+        label: this.visibleSplit?.ids.includes(id)
+          ? 'Exit split view'
+          : id === this.active.id
+            ? 'Split with a new tab'
+            : 'Split with active tab',
+        click: () =>
+          this.visibleSplit?.ids.includes(id)
+            ? this.unpair()
+            : this.pair(id === this.active.id ? undefined : id),
+      },
+      { type: 'separator' },
+      { label: 'Close tab', click: () => this.close(id) },
+      { label: 'Reopen closed tab', enabled: this.closed.length > 0, click: () => this.reopen() },
+    ]).popup({ window: this.host })
   }
 
   navigate(url: string, page = this.active) {
@@ -180,7 +333,7 @@ export class Tabs {
       /* did-fail-load handles errors */
     })
     this.changed()
-    if (page === this.active && this.attached) wc.focus()
+    if (page === this.active && this.attached.has(page.view!)) wc.focus()
   }
 
   home() {
@@ -217,31 +370,39 @@ export class Tabs {
   }
 
   focus() {
-    ;(this.attached?.webContents ?? this.host.webContents).focus()
+    const view = this.active?.view
+    if (view && this.attached.has(view)) view.webContents.focus()
+    else this.host.webContents.focus()
   }
 
   close(id: number) {
     const index = this.pages.findIndex((item) => item.id === id)
     if (index < 0) return
     const [page] = this.pages.splice(index, 1)
+    const sibling = this.split?.ids.includes(id) ? this.split.ids.find((other) => other !== id) : undefined
+    if (sibling) this.split = null
     if (page.url) {
-      this.closed.unshift(page.url)
+      this.closed.unshift({ url: page.url, pinned: page.pinned, muted: page.muted, parent: page.parent })
       this.closed.length = Math.min(20, this.closed.length)
     }
+    for (const child of this.pages) if (child.parent === id) child.parent = page.parent
     if (!this.pages.length) this.add()
-    else if (this.active === page) this.select(this.pages[Math.min(index, this.pages.length - 1)].id)
-    page.view?.webContents.close()
+    else if (this.active === page)
+      this.select(sibling ?? this.pages[Math.min(index, this.pages.length - 1)].id)
     this.changed()
+    page.view?.webContents.close()
   }
 
   reopen() {
-    if (this.closed.length) this.add(this.closed.shift())
+    const page = this.closed.shift()
+    if (page) this.add(page.url, true, page.parent, page.pinned, page.muted)
   }
   clearHistory() {
     this.closed = []
     this.history = []
   }
   reset() {
+    this.split = null
     const previous = this.pages
     this.pages = []
     this.add()

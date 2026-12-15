@@ -4,6 +4,7 @@ import {
   Bookmark,
   Check,
   Clock3,
+  Columns2,
   History,
   KeyRound,
   Layers,
@@ -12,21 +13,116 @@ import {
   Pencil,
   Plus,
   Search,
+  ShieldCheck,
+  RotateCw,
   Trash2,
   X,
 } from 'lucide-react'
 import { engines, siteURL, themes, type Panel, type Preferences, type State, type Tab } from './shared.ts'
 import { IconButton, SiteIcon, panel, send } from './common.tsx'
+import { Commands } from './commands.tsx'
+import { SplitPicker } from './split.tsx'
+import { TabCanvas } from './canvas.tsx'
 import { Passwords } from './passwords.tsx'
 
 const items = {
-  tabs: ['Open tabs', Layers, 'Ctrl Space'],
+  tabs: ['Tab canvas', Layers, 'Ctrl Space'],
+  split: ['Split view', Columns2, 'Ctrl Shift S'],
   bookmarks: ['Bookmarks', Bookmark, 'Ctrl B'],
   history: ['History', History, 'Ctrl H'],
   downloads: ['Downloads', ArrowDownToLine, 'Ctrl J'],
+  blocker: ['Ad blocker', ShieldCheck, ''],
   vault: ['Passwords', KeyRound, 'Ctrl Shift P'],
   themes: ['Customize', Palette, 'Ctrl ,'],
 } as const
+
+function Blocker({ state, tab }: { state: State; tab: Tab }) {
+  const { protection, prefs } = state
+  const host = tab.url && new URL(tab.url).hostname
+  const enabled = prefs.adBlock && !prefs.allowedSites.includes(host)
+  const { rules } = protection
+  return (
+    <div className="stack protection">
+      <div className="totals">
+        <div>
+          <strong>{protection.blocked.toLocaleString()}</strong>
+          <small>Blocked on this page</small>
+        </div>
+        <div>
+          <strong>{protection.total.toLocaleString()}</strong>
+          <small>Blocked this session</small>
+        </div>
+      </div>
+      <label className="line">
+        Block ads and trackers
+        <input
+          role="switch"
+          type="checkbox"
+          checked={prefs.adBlock}
+          onChange={() => send({ type: 'pref', key: 'adBlock', value: !prefs.adBlock })}
+        />
+      </label>
+      {host && (
+        <label className="line">
+          {' '}
+          <span>
+            Block on <bdi>{host}</bdi>
+          </span>
+          <input
+            role="switch"
+            type="checkbox"
+            disabled={!prefs.adBlock}
+            checked={enabled}
+            onChange={() => send({ type: 'siteRule', host, allow: enabled })}
+          />
+        </label>
+      )}
+      <p className="small muted">
+        Changes apply to new requests. Reload to refresh content already on the page.
+      </p>
+      {host && (
+        <button className="secondary" disabled={tab.loading} onClick={() => send({ type: 'reload' })}>
+          <RotateCw />
+          Reload tab
+        </button>
+      )}
+      {protection.hosts.length > 0 && (
+        <div>
+          <strong>Blocked requests by host</strong>
+          {protection.hosts.map(([domain, count]) => (
+            <div className="domain" key={domain}>
+              <bdi>{domain}</bdi>
+              <small>{count}</small>
+            </div>
+          ))}
+        </div>
+      )}
+      {prefs.allowedSites.length > 0 && (
+        <details>
+          <summary>Site exceptions ({prefs.allowedSites.length})</summary>
+          {prefs.allowedSites.map((domain) => (
+            <div className="domain" key={domain}>
+              <bdi>{domain}</bdi>
+              <IconButton
+                title={'Remove exception for ' + domain}
+                onClick={() => send({ type: 'siteRule', host: domain, allow: false })}
+              >
+                <X />
+              </IconButton>
+            </div>
+          ))}
+        </details>
+      )}
+      <div className="rule" />
+      <p className="muted small">
+        EasyList &amp; EasyPrivacy · {rules.version.slice(0, 4)}-{rules.version.slice(4, 6)}-
+        {rules.version.slice(6, 8)}
+        <br />
+        {rules.network.toLocaleString()} network rules · {rules.cosmetic.toLocaleString()} cosmetic rules
+      </p>
+    </div>
+  )
+}
 
 function Themes({ prefs }: { prefs: Preferences }) {
   return (
@@ -118,7 +214,13 @@ function EditShortcut({ prefs, index }: { prefs: Preferences; index: number }) {
   )
 }
 
-function Library({ state, type }: { state: State; type: 'bookmarks' | 'history' | 'tabs' | 'downloads' }) {
+export function Library({
+  state,
+  type,
+}: {
+  state: State
+  type: 'bookmarks' | 'history' | 'tabs' | 'downloads'
+}) {
   const [q, setQ] = useState('')
   const entries = type === 'tabs' ? state.tabs : type === 'bookmarks' ? state.prefs.bookmarks : state.history
   const hits = entries.filter((item) => (item.title + ' ' + item.url).toLowerCase().includes(q.toLowerCase()))
@@ -227,7 +329,7 @@ function Library({ state, type }: { state: State; type: 'bookmarks' | 'history' 
   )
 }
 
-function Menu({ tab }: { tab: Tab }) {
+function Menu({ tab, paired }: { tab: Tab; paired: boolean }) {
   return (
     <section className="dialog menu" aria-label="Browser menu">
       <button onClick={() => send({ type: 'new' })}>
@@ -235,9 +337,12 @@ function Menu({ tab }: { tab: Tab }) {
         New tab<kbd>Ctrl T</kbd>
       </button>
       {Object.entries(items).map(([key, [title, Icon, shortcut]]) => (
-        <button key={key} onClick={() => panel(key as Panel)}>
+        <button
+          key={key}
+          onClick={() => (key === 'split' ? send({ type: 'toggleSplit' }) : panel(key as Panel))}
+        >
           <Icon />
-          {title}
+          {key === 'split' && paired ? 'Exit split view' : title}
           <kbd>{shortcut}</kbd>
         </button>
       ))}
@@ -272,6 +377,8 @@ function Menu({ tab }: { tab: Tab }) {
 export function Panels({ state, tab, index }: { state: State; tab: Tab; index: number }) {
   const type = state.panel
   if (!type || type === 'find') return null
+  if (type === 'commands') return <Commands state={state} active={tab} items={items} />
+  if (type === 'tabs') return <TabCanvas state={state} list={<Library state={state} type="tabs" />} />
   const [title, Icon] =
     type === 'menu'
       ? ['', Plus]
@@ -286,7 +393,7 @@ export function Panels({ state, tab, index }: { state: State; tab: Tab; index: n
       }}
     >
       {type === 'menu' ? (
-        <Menu tab={tab} />
+        <Menu tab={tab} paired={!!state.split?.ids.includes(tab.id)} />
       ) : (
         <section role="dialog" aria-label={title} className={'dialog ' + type}>
           <header>
@@ -296,7 +403,11 @@ export function Panels({ state, tab, index }: { state: State; tab: Tab; index: n
               <X />
             </IconButton>
           </header>
-          {type === 'vault' ? (
+          {type === 'blocker' ? (
+            <Blocker state={state} tab={tab} />
+          ) : type === 'split' ? (
+            <SplitPicker state={state} />
+          ) : type === 'vault' ? (
             <Passwords status={state.vault} url={tab.error ? '' : tab.url} />
           ) : type === 'themes' ? (
             <Themes prefs={state.prefs} />

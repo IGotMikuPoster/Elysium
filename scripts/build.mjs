@@ -1,3 +1,4 @@
+import { buildFilters } from './filters.mjs'
 import { build } from 'esbuild'
 import { Resvg } from '@resvg/resvg-js'
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -10,6 +11,7 @@ const icon = mark.replace(
 )
 await writeFile('dist/icon.png', new Resvg(icon, { fitTo: { mode: 'width', value: 256 } }).render().asPng())
 await Promise.all([
+  buildFilters(),
   ...['index.html', 'mark.svg', 'ui.css'].map((name) => copyFile('src/' + name, 'dist/' + name)),
   copyFile(
     'node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2',

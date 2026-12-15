@@ -1,0 +1,192 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+import {
+  ArrowDown,
+  ArrowLeftRight,
+  ArrowUp,
+  Bookmark,
+  CornerDownLeft,
+  Copy,
+  GitFork,
+  History,
+  Pin,
+  Plus,
+  RotateCcw,
+  Search,
+  Volume2,
+  type LucideIcon,
+} from 'lucide-react'
+import { SiteIcon, panel, send } from './common.tsx'
+import type { Command, Panel, State, Tab } from './shared.ts'
+
+type Choice = {
+  title: string
+  command: Command
+  badge?: string
+  url?: string
+  icon?: LucideIcon
+  hint?: string
+}
+
+function choices(
+  state: State,
+  active: Tab,
+  items: Record<string, readonly [string, LucideIcon, string]>,
+  query: string,
+) {
+  const paired = state.split?.ids.includes(active.id)
+  const actions: Choice[] = [
+    { title: 'New tab', icon: Plus, badge: 'Ctrl T', command: { type: 'new' } },
+    { title: 'Reopen closed tab', icon: RotateCcw, badge: 'Ctrl Shift T', command: { type: 'reopen' } },
+    ...Object.entries(items).map(([name, [label, icon, badge]]): Choice => ({
+      title: name === 'split' && paired ? 'Exit split view' : label,
+      icon,
+      badge,
+      hint:
+        name === 'themes'
+          ? 'colors theme appearance settings'
+          : name === 'blocker'
+            ? 'ads trackers protection'
+            : '',
+      command: name === 'split' ? { type: 'toggleSplit' } : { type: 'panel', panel: name as Panel },
+    })),
+    { title: active.pinned ? 'Unpin tab' : 'Pin tab', icon: Pin, command: { type: 'pin', id: active.id } },
+    {
+      title: active.muted ? 'Unmute tab' : 'Mute tab',
+      icon: Volume2,
+      badge: 'Ctrl Shift M',
+      command: { type: 'mute', id: active.id },
+    },
+    { title: 'Duplicate tab', icon: Copy, command: { type: 'duplicate', id: active.id } },
+    { title: 'New linked tab', icon: GitFork, command: { type: 'branch', id: active.id } },
+  ]
+  if (paired) actions.push({ title: 'Swap sides', icon: ArrowLeftRight, command: { type: 'swap' } })
+  const pages: Choice[] = state.tabs
+    .filter((tab) => tab.id !== active.id)
+    .map((tab) => ({
+      title: tab.title,
+      url: tab.url,
+      badge: 'Switch tab',
+      command: { type: 'select', id: tab.id },
+    }))
+  const known = new Set(state.tabs.map((tab) => tab.url))
+  for (const entry of [...state.prefs.bookmarks, ...state.history]) {
+    if (known.has(entry.url)) continue
+    known.add(entry.url)
+    const bookmark = state.prefs.bookmarks.includes(entry)
+    pages.push({
+      title: entry.title,
+      url: entry.url,
+      icon: bookmark ? Bookmark : History,
+      badge: bookmark ? 'Bookmark' : 'History',
+      command: { type: 'navigate', value: entry.url },
+    })
+  }
+  const normalized = query.trim().toLowerCase()
+  if (!normalized) return actions
+  const words = normalized.split(/\s+/)
+  const results = [...actions, ...pages].filter((item) => {
+    const searchable = [item.title, item.hint, item.url, item.badge].join(' ').toLowerCase()
+    return words.every((word) => searchable.includes(word))
+  })
+  const score = (item: Choice) =>
+    item.title.toLowerCase().startsWith(normalized)
+      ? 2
+      : item.title.toLowerCase().includes(normalized)
+        ? 1
+        : 0
+  return results.sort((a, b) => score(b) - score(a)).slice(0, 40)
+}
+
+export function Commands({
+  state,
+  active,
+  items,
+}: {
+  state: State
+  active: Tab
+  items: Record<string, readonly [string, LucideIcon, string]>
+}) {
+  const [query, setQuery] = useState('')
+  const [cursor, setCursor] = useState(0)
+  const list = useRef<HTMLDivElement>(null)
+  const results = choices(state, active, items, query)
+  const index = Math.max(0, Math.min(cursor, results.length - 1))
+  useLayoutEffect(() => {
+    list.current?.children[index]?.scrollIntoView({ block: 'nearest' })
+  }, [index, query])
+  function choose(choice?: Choice) {
+    if (!choice) return
+    if (['mute', 'pin'].includes(choice.command.type)) panel(null)
+    send(choice.command)
+  }
+  return (
+    <div
+      className="shade"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) panel(null)
+      }}
+    >
+      <section className="dialog palette" role="dialog" aria-label="Command palette">
+        <div className="palette-box">
+          <Search />
+          <input
+            role="combobox"
+            aria-label="Search commands and pages"
+            aria-controls="choices"
+            aria-activedescendant={results.length ? 'choice-' + index : undefined}
+            aria-expanded="true"
+            placeholder="Search commands, tabs, bookmarks and history"
+            autoFocus
+            autoComplete="off"
+            spellCheck={false}
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value)
+              setCursor(0)
+            }}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                choose(results[index])
+              }
+              if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && results.length) {
+                event.preventDefault()
+                setCursor((index + (event.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length)
+              }
+            }}
+          />
+          <button onClick={() => panel(null)}>Esc</button>
+        </div>
+        <div className="command-list" role="listbox" aria-label="Results" id="choices" ref={list}>
+          {results.map(({ title, icon: Icon, url, badge }, i) => (
+            <button
+              key={i}
+              tabIndex={-1}
+              role="option"
+              aria-selected={i === index}
+              id={'choice-' + i}
+              onClick={() => choose(results[i])}
+              onPointerMove={(event) => {
+                if (event.movementX || event.movementY) setCursor(i)
+              }}
+            >
+              {Icon ? <Icon /> : <SiteIcon url={url ?? ''} />}
+              <span className="grow">
+                <strong>{title}</strong>
+                {url && <small>{new URL(url).host}</small>}
+              </span>
+              <kbd>{badge}</kbd>
+            </button>
+          ))}
+        </div>
+        {!results.length && <div className="empty">No results. Press Ctrl + L to search the web.</div>}
+        <div className="palette-help">
+          <ArrowUp />
+          <ArrowDown /> Move <CornerDownLeft /> Select <div className="spacer" />
+          Local search
+        </div>
+      </section>
+    </div>
+  )
+}

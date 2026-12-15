@@ -15,6 +15,7 @@ import { join } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { Tabs } from './tabs.ts'
+import { AdBlocker } from './blocker.ts'
 import { Vault } from './vault.ts'
 import { isLink, loadPrefs, writeAtomic } from './store.ts'
 import {
@@ -46,6 +47,9 @@ const csp =
   "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'"
 const panels: Panel[] = [
   'menu',
+  'commands',
+  'blocker',
+  'split',
   'bookmarks',
   'history',
   'themes',
@@ -65,9 +69,6 @@ async function start() {
     partition.setPermissionCheckHandler(() => false)
     partition.setDevicePermissionHandler(() => false)
   }
-  web.webRequest.onBeforeRequest((request, callback) => {
-    callback({ cancel: request.resourceType === 'mainFrame' && !webURL(request.url) })
-  })
   local.protocol.handle('elysium', async (request) => {
     const url = new URL(request.url)
     const type = files.get(url.pathname)
@@ -120,7 +121,13 @@ async function start() {
     },
   })
   const chrome = win.webContents
-  const tabs = new Tabs(win, web, update, shortcut)
+  const blocker = new AdBlocker(web, prefs, update)
+  const tabs = new Tabs(win, web, blocker, update, shortcut, () => {
+    if (panel === 'find') {
+      tabs.find('')
+      panel = null
+    }
+  })
   win.on('resize', layout)
   win.on('maximize', update)
   win.on('unmaximize', update)
@@ -145,11 +152,13 @@ async function start() {
     return {
       tabs: tabs.pages.map((page) => tabs.snapshot(page)),
       active: tabs.active.id,
+      split: tabs.split,
+      protection: blocker.snapshot(tabs.active.home ? undefined : tabs.contents, panel === 'blocker'),
       maximized: win.isMaximized(),
       prefs,
       panel,
       downloads,
-      history: panel === 'history' ? tabs.history : [],
+      history: panel === 'history' || panel === 'commands' ? tabs.history : [],
       vault: vault.status,
       matches: tabs.matches,
     }
@@ -224,6 +233,7 @@ async function start() {
     if (answer.response !== 1 || win.isDestroyed()) return
     changePanel(null)
     tabs.reset()
+    blocker.resetCounts()
     downloads = []
     update()
     try {
@@ -251,9 +261,22 @@ async function start() {
       case 'panel':
         if (cmd.panel === null || panels.includes(cmd.panel)) changePanel(cmd.panel)
         return
+      case 'siteRule': {
+        if (panel !== 'blocker' || typeof cmd.host !== 'string' || typeof cmd.allow !== 'boolean') return
+        if (cmd.allow) {
+          if (tabs.active.home || webURL(tabs.active.url)?.hostname !== cmd.host) return
+          if (!prefs.allowedSites.includes(cmd.host)) prefs.allowedSites.push(cmd.host)
+        } else prefs.allowedSites = prefs.allowedSites.filter((host) => host !== cmd.host)
+        blocker.refresh()
+        save()
+        return
+      }
       case 'pref': {
         const { key, value } = cmd
-        if (key === 'engine' && typeof value === 'string' && Object.hasOwn(engines, value))
+        if (key === 'adBlock' && typeof value === 'boolean') {
+          prefs.adBlock = value
+          blocker.refresh()
+        } else if (key === 'engine' && typeof value === 'string' && Object.hasOwn(engines, value))
           prefs.engine = value as typeof prefs.engine
         else if (key === 'theme' && themes.includes(value as typeof prefs.theme))
           prefs.theme = value as typeof prefs.theme
@@ -293,6 +316,7 @@ async function start() {
         return
       case 'clearHistory':
         tabs.clearHistory()
+        blocker.resetCounts()
         update()
         return
       case 'clearDownloads':
@@ -308,12 +332,72 @@ async function start() {
           update()
         }
         return
+      case 'ratio':
+        tabs.resize(cmd.value)
+        return
+      case 'pin':
+        tabs.togglePin(cmd.id)
+        return
+      case 'mute':
+        tabs.toggleMute(cmd.id)
+        return
+      case 'reorder':
+        tabs.reorder(cmd.from, cmd.to)
+        return
+      case 'pane': {
+        if (panel && panel !== 'find') return
+        const url = cmd.value === undefined ? undefined : navigateTo(cmd.value, prefs.engine)
+        if (url === null) return message('Enter an HTTP or HTTPS address, or a search phrase.')
+        tabs.pane(cmd.id, url)
+        return
+      }
+      case 'close':
+        if (panel === 'tabs') {
+          tabs.close(cmd.id)
+          chrome.focus()
+          return
+        }
+        break
       case 'zoom':
         tabs.zoom(cmd.id)
         return
     }
+    if (cmd.type === 'toggleSplit' && !tabs.visibleSplit) {
+      changePanel(panel === 'split' ? null : 'split')
+      return
+    }
     if (panel) changePanel(null)
     switch (cmd.type) {
+      case 'tabMenu':
+        tabs.tabMenu(cmd.id)
+        return
+      case 'duplicate':
+        tabs.duplicate(cmd.id)
+        return
+      case 'branch':
+        if (!tabs.get(cmd.id)) return
+        tabs.add('', true, cmd.id)
+        chrome.focus()
+        signal({ type: 'location' })
+        return
+      case 'split': {
+        const url = cmd.value === undefined ? undefined : navigateTo(cmd.value, prefs.engine)
+        if (url === null) return message('Enter an HTTP or HTTPS address, or a search phrase.')
+        tabs.pair(cmd.id, url)
+        return
+      }
+      case 'toggleSplit':
+      case 'unsplit':
+        tabs.unpair()
+        return
+      case 'nextPane': {
+        const other = tabs.visibleSplit?.ids.find((id) => id !== tabs.active.id)
+        if (other) tabs.select(other)
+        return
+      }
+      case 'swap':
+        tabs.swap()
+        return
       case 'new':
         tabs.add()
         chrome.focus()
@@ -358,6 +442,7 @@ async function start() {
     let cmd: Command | undefined
     if (control && !input.alt) {
       const byKey: Record<string, Panel> = {
+        k: 'commands',
         h: 'history',
         j: 'downloads',
         b: 'bookmarks',
@@ -365,12 +450,18 @@ async function start() {
         f: 'find',
         ',': 'themes',
       }
-      if (key === 'l' || key === 'k') {
+      if (key === 'l') {
         event.preventDefault()
         if (panel) changePanel(null)
         chrome.focus()
         signal({ type: 'location' })
         return
+      }
+      if (input.shift && key === 's') cmd = { type: 'toggleSplit' }
+      if (input.shift && key === 'm') cmd = { type: 'mute', id: tabs.active.id }
+      if (input.shift && (key === 'pageup' || key === 'pagedown')) {
+        const neighbor = tabs.pages[tabs.pages.indexOf(tabs.active) + (key === 'pageup' ? -1 : 1)]
+        if (neighbor) cmd = { type: 'reorder', from: tabs.active.id, to: neighbor.id }
       }
       if (key === 't') cmd = { type: input.shift ? 'reopen' : 'new' }
       if (key === 'w') cmd = { type: 'close', id: tabs.active.id }
@@ -392,6 +483,7 @@ async function start() {
     if (input.alt && key === 'arrowright') cmd = { type: 'forward' }
     if (key === 'escape' && !panel && tabs.contents?.isLoadingMainFrame() && !tabs.active.home)
       cmd = { type: 'reload' }
+    if (key === 'f6' && tabs.visibleSplit) cmd = { type: 'nextPane' }
     if (key === 'f5') cmd = { type: 'reload' }
     if (key === 'escape' && panel) cmd = { type: 'panel', panel: null }
     if (cmd) {

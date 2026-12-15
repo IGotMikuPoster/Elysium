@@ -9,6 +9,10 @@ import {
   ChevronDown,
   ChevronUp,
   Clock3,
+  Columns2,
+  Pin,
+  Volume2,
+  VolumeX,
   Copy,
   Ellipsis,
   History,
@@ -21,6 +25,8 @@ import {
   Plus,
   RotateCw,
   Search,
+  ShieldCheck,
+  ShieldOff,
   SlidersHorizontal,
   Square,
   Star,
@@ -29,13 +35,17 @@ import {
 } from 'lucide-react'
 import { engines, type Engine, type Preferences, type State, type Tab } from './shared.ts'
 import { EngineIcon, IconButton, Mark, SiteIcon, panel, send } from './common.tsx'
+import { SplitView } from './split.tsx'
 import { Panels } from './panels.tsx'
 
 function TabStrip({ state }: { state: State }) {
   const selected = useRef<HTMLDivElement>(null)
+  const dragging = useRef<number | null>(null)
+  const [over, setOver] = useState<number>()
+  const order = state.tabs.map((tab) => tab.id).join(',')
   useEffect(() => {
     selected.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [state.active])
+  }, [state.active, order])
   return (
     <div
       className="titlebar"
@@ -45,9 +55,9 @@ function TabStrip({ state }: { state: State }) {
     >
       <button
         className="emblem"
-        title="Open tabs (Ctrl + Space)"
+        title="Tab canvas (Ctrl + Space)"
         aria-label="Open tabs"
-        onClick={() => panel('tabs')}
+        onClick={() => panel(state.panel === 'tabs' ? null : 'tabs')}
       >
         <Mark />
       </button>
@@ -60,7 +70,40 @@ function TabStrip({ state }: { state: State }) {
         {state.tabs.map((tab) => (
           <div
             key={tab.id}
-            className={'tab ' + (tab.id === state.active ? 'selected' : '')}
+            className={[
+              'tab',
+              tab.id === state.active && 'selected',
+              tab.pinned && 'pinned',
+              state.split?.ids.includes(tab.id) && 'paired',
+              over === tab.id && 'drop',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            draggable
+            onDragStart={(event) => {
+              dragging.current = tab.id
+              event.dataTransfer.effectAllowed = 'move'
+              event.dataTransfer.setData('application/x-elysium-tab', String(tab.id))
+            }}
+            onDragOver={(event) => {
+              if (!dragging.current) return
+              event.preventDefault()
+              setOver(tab.id)
+            }}
+            onDrop={(event) => {
+              event.preventDefault()
+              if (dragging.current) send({ type: 'reorder', from: dragging.current, to: tab.id })
+              dragging.current = null
+              setOver(undefined)
+            }}
+            onDragEnd={() => {
+              dragging.current = null
+              setOver(undefined)
+            }}
+            onContextMenu={(event) => {
+              event.preventDefault()
+              send({ type: 'tabMenu', id: tab.id })
+            }}
             ref={tab.id === state.active ? selected : undefined}
             onAuxClick={(event) => {
               if (event.button === 1) send({ type: 'close', id: tab.id })
@@ -72,11 +115,21 @@ function TabStrip({ state }: { state: State }) {
               onClick={() => send({ type: 'select', id: tab.id })}
             >
               {tab.loading ? <LoaderCircle className="spin" /> : <SiteIcon url={tab.url} />}
-              <span>{tab.title}</span>
+              {tab.pinned ? <Pin className="pin-glyph" /> : <span>{tab.title}</span>}
             </button>
-            <IconButton title="Close tab" onClick={() => send({ type: 'close', id: tab.id })}>
-              <X />
-            </IconButton>
+            {(tab.audible || tab.muted) && (
+              <IconButton
+                title={tab.muted ? 'Unmute tab' : 'Mute tab'}
+                onClick={() => send({ type: 'mute', id: tab.id })}
+              >
+                {tab.muted ? <VolumeX /> : <Volume2 />}
+              </IconButton>
+            )}
+            {!tab.pinned && (
+              <IconButton title="Close tab" onClick={() => send({ type: 'close', id: tab.id })}>
+                <X />
+              </IconButton>
+            )}
           </div>
         ))}
       </div>
@@ -84,6 +137,14 @@ function TabStrip({ state }: { state: State }) {
         <Plus />
       </IconButton>
       <div className="spacer drag" />
+      <button
+        className="command-key"
+        title="Command palette (Ctrl + K)"
+        onClick={() => panel(state.panel === 'commands' ? null : 'commands')}
+      >
+        <Search />
+        <kbd>Ctrl K</kbd>
+      </button>
       <IconButton className="win" title="Minimize" onClick={() => send({ type: 'minimize' })}>
         <Minus />
       </IconButton>
@@ -104,6 +165,8 @@ function TabStrip({ state }: { state: State }) {
 function Address({ tab, state }: { tab: Tab; state: State }) {
   const [value, setValue] = useState(tab.url)
   const input = useRef<HTMLInputElement>(null)
+  const blocking =
+    state.prefs.adBlock && (!tab.url || !state.prefs.allowedSites.includes(new URL(tab.url).hostname))
   const starred = state.prefs.bookmarks.some((item) => item.url === tab.url)
   useEffect(() => {
     setValue(tab.url)
@@ -180,12 +243,33 @@ function Address({ tab, state }: { tab: Tab; state: State }) {
           </button>
         )}
         <IconButton
+          title="Ad blocker"
+          className={'shield' + (blocking ? ' on' : '')}
+          onClick={() => panel(state.panel === 'blocker' ? null : 'blocker')}
+        >
+          {blocking ? <ShieldCheck /> : <ShieldOff />}
+          {blocking && state.protection.blocked > 0 && (
+            <span>{state.protection.blocked > 99 ? '99+' : state.protection.blocked}</span>
+          )}
+        </IconButton>
+        <IconButton
           title={starred ? 'Remove bookmark' : 'Bookmark page (Ctrl + D)'}
           onClick={() => send({ type: 'bookmark' })}
         >
           <Star className={starred ? 'starred' : ''} />
         </IconButton>
       </form>
+      <IconButton
+        title={
+          state.split?.ids.includes(tab.id)
+            ? 'Exit split view (Ctrl + Shift + S)'
+            : 'Split view (Ctrl + Shift + S)'
+        }
+        className={state.split?.ids.includes(tab.id) ? 'split-active' : ''}
+        onClick={() => send({ type: 'toggleSplit' })}
+      >
+        <Columns2 />
+      </IconButton>
       <IconButton title="Passwords (Ctrl + Shift + P)" onClick={() => panel('vault')}>
         <KeyRound />
       </IconButton>
@@ -416,6 +500,7 @@ function Browser() {
   if (!state) return null
   const tab = state.tabs.find((item) => item.id === state.active)!
   const covered = state.panel && state.panel !== 'find'
+  const split = state.split?.ids.includes(tab.id) ? state.split : null
   return (
     <div className={'app' + (state.prefs.glow ? ' glow' : '')} data-theme={state.prefs.theme}>
       <TabStrip state={state} />
@@ -426,7 +511,9 @@ function Browser() {
         </div>
       )}
       <div className="surface">
-        {!tab.url && !covered && (
+        {state.panel === 'find' && <Find matches={state.matches} />}
+        {split && !covered && <SplitView split={split} state={state} />}
+        {!split && !tab.url && !covered && (
           <Home
             key={tab.id}
             prefs={state.prefs}
@@ -436,7 +523,7 @@ function Browser() {
             }}
           />
         )}
-        {tab.error && !covered && (
+        {!split && tab.error && !covered && (
           <div className="error">
             <TriangleAlert />
             <h2>Couldn’t load this page</h2>
@@ -446,7 +533,6 @@ function Browser() {
             </button>
           </div>
         )}
-        {state.panel === 'find' && <Find matches={state.matches} />}
         {covered && <Panels key={state.panel!} state={state} tab={tab} index={index} />}
       </div>
     </div>

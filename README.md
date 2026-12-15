@@ -1,12 +1,37 @@
 # Elysium
 
-A Windows desktop browser built with Electron, React and TypeScript. Start with a color palette, pick a search engine and add shortcuts to the sites you use.
+A Windows desktop browser with a zoomable tab canvas, live split view and local ad blocking. Built with Electron, React and TypeScript.
 
 ![Elysium new tab in Amethyst](docs/elysium.png)
 
-## Elysium 0.1.0
+## Elysium 0.2.0
 
-[Browse the original Windows preview](https://github.com/IGotMikuPoster/Elysium/tree/fc5687ac0f3aedc5d2bbe3cb4c7e32dba72028eb) or [download its source as a ZIP](https://github.com/IGotMikuPoster/Elysium/archive/fc5687ac0f3aedc5d2bbe3cb4c7e32dba72028eb.zip). Both links stay on version 0.1.0 as development continues on `main`.
+**Tab canvas** · Press **Ctrl + Space** to see how tabs connect. Opening a link in another tab connects the new tab to its parent. You can also right-click a tab and choose **New linked tab**. Drag cards to arrange them, drag the background to pan, scroll to zoom, or switch to the searchable list. **Arrange** resets the layout.
+
+![Tab canvas showing six open pages and their connections](docs/canvas.png)
+
+**Split view** · Press **Ctrl + Shift + S** to pair the active tab with an open tab, a search or a new page. Drag the divider to resize. Double-click to center it. Use the pane controls to swap sides or expand one tab. Switching to a third tab temporarily hides the pair. Return to either member to see both again. One pair is supported at a time.
+
+**Command palette** · Press **Ctrl + K** to search actions, tabs, bookmarks and session history locally. Use the arrow keys to select a result and Enter to open it. Use **Ctrl + L** for web searches.
+
+**Tab controls** · Drag tabs along the strip to reorder them. Right-click a tab to pin, mute, duplicate or split it. Pinning keeps the tab at the front for this session. The canvas stores positions in memory and never takes page screenshots.
+
+### Ad blocker
+
+Click the **shield** in the address bar to see blocked requests for the active page and the current session. Blocking is on by default. Turn it off for an exact hostname if a page breaks, or use the global switch. **Reload tab** refreshes already loaded content. Expand **Site exceptions** to remove individual exceptions.
+
+The browser uses the [Ghostery filtering engine](https://github.com/ghostery/adblocker) and bundled [EasyList and EasyPrivacy](https://easylist.to/) snapshots. Filtering runs locally. The counter tracks network cancellations. Hiding an element does not increase that number. This build applies network and basic cosmetic filtering. It skips filter scripts, advanced selectors and top-level page blocking. Some first-party and video ads can still appear. Filter snapshots ship with the build and stay fixed until updated.
+
+<details>
+<summary>Ad blocker and command palette screenshots</summary>
+
+![The ad blocker on a local test page](docs/blocker.png)
+
+![Local command palette](docs/commands.png)
+
+</details>
+
+## Browser essentials
 
 - Browse in Chromium tabs, move through page history, find text, zoom, switch tabs and reopen closed tabs.
 - Search with Google, DuckDuckGo, Bing or Brave. Right-click a shortcut to edit it.
@@ -41,7 +66,13 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 | Focus the address bar | Ctrl + L |
 | Focus new tab search | / |
 | New tab, close tab, reopen tab | Ctrl + T, Ctrl + W, Ctrl + Shift + T |
-| Search open tabs | Ctrl + Space |
+| Open the tab canvas | Ctrl + Space |
+| Open the command palette | Ctrl + K |
+| Start or exit split view | Ctrl + Shift + S |
+| Switch pane | F6 |
+| Resize a focused divider, reset | Left or Right, Home |
+| Mute or unmute | Ctrl + Shift + M |
+| Move a tab | Ctrl + Shift + Page Up or Page Down |
 | Switch tabs | Ctrl + Tab, Ctrl + Shift + Tab |
 | Select a tab | Ctrl + 1 through 8, Ctrl + 9 for last |
 | Navigate back or forward | Alt + Left, Alt + Right |
@@ -65,14 +96,19 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 | Command | Purpose |
 | --- | --- |
 | `pnpm typecheck` | Check the TypeScript sources |
-| `pnpm test` | Test address parsing, preferences, encryption and locking |
-| `pnpm smoke` | Launch an isolated Windows profile and exercise the UI, including a local synthetic HTTPS form |
+| `pnpm test` | Test address parsing, preferences, encryption, locking and tab geometry |
+| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands and ad filtering |
+| `pnpm filters:update` | Refresh and compile both upstream lists. Review the [filter attribution and update notes](filters/README.md) |
 | `pnpm build` | Bundle the renderer and Electron code in `dist` |
 | `pnpm package:win` | Assemble a Windows folder with archive integrity verification |
 
 Set `$env:ELYSIUM_NETWORK_TEST='1'` before `pnpm smoke` to include a request to example.com. The smoke test opens desktop windows and needs an interactive Windows session.
 
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. Site permission requests, including camera, location and microphone, are currently denied. Some sites may require features this version lacks.
+
+## Elysium 0.1.0
+
+[Browse the original Windows preview](https://github.com/IGotMikuPoster/Elysium/tree/fc5687ac0f3aedc5d2bbe3cb4c7e32dba72028eb) or [download its source as a ZIP](https://github.com/IGotMikuPoster/Elysium/archive/fc5687ac0f3aedc5d2bbe3cb4c7e32dba72028eb.zip). Both links stay on version 0.1.0 as development continues on `main`.
 
 ## Design
 
