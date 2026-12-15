@@ -1,0 +1,23 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import type { Bridge } from './shared.ts'
+
+const bridge: Bridge = {
+  state: () => ipcRenderer.invoke('state'),
+  send: (command) => ipcRenderer.send('command', command),
+  vault: (command) => ipcRenderer.invoke('vault', command),
+  onState: (listener) => {
+    const receive = (_event: unknown, state: Parameters<typeof listener>[0]) => listener(state)
+    ipcRenderer.on('state', receive)
+    return () => {
+      ipcRenderer.removeListener('state', receive)
+    }
+  },
+  onSignal: (listener) => {
+    const receive = (_event: unknown, signal: Parameters<typeof listener>[0]) => listener(signal)
+    ipcRenderer.on('signal', receive)
+    return () => {
+      ipcRenderer.removeListener('signal', receive)
+    }
+  },
+}
+contextBridge.exposeInMainWorld('elysium', bridge)

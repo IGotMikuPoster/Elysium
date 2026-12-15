@@ -1,0 +1,36 @@
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { defaults, engines, themes, webURL, type Preferences, type Link } from './shared.ts'
+
+export function writeAtomic(file: string, data: string | Buffer) {
+  const temp = file + '.' + randomUUID() + '.tmp'
+  writeFileSync(temp, data, { mode: 0o600, flag: 'wx', flush: true })
+  renameSync(temp, file)
+}
+
+export function isLink(link: Link) {
+  return (
+    typeof link?.title === 'string' &&
+    link.title.trim().length > 0 &&
+    link.title.length <= 256 &&
+    typeof link.url === 'string' &&
+    !!webURL(link.url)
+  )
+}
+
+export function loadPrefs(file: string): Preferences {
+  const prefs = structuredClone(defaults)
+  if (!existsSync(file)) return prefs
+  try {
+    const data = JSON.parse(readFileSync(file, 'utf8'))
+    if (themes.includes(data.theme)) prefs.theme = data.theme
+    if (Object.hasOwn(engines, data.engine)) prefs.engine = data.engine
+    for (const key of ['glow', 'clock', 'links'] as const)
+      if (typeof data[key] === 'boolean') prefs[key] = data[key]
+    if (Array.isArray(data.shortcuts)) prefs.shortcuts = data.shortcuts.filter(isLink).slice(0, 7)
+    if (Array.isArray(data.bookmarks)) prefs.bookmarks = data.bookmarks.filter(isLink)
+  } catch {
+    /* Start with usable defaults for a damaged preferences file. */
+  }
+  return prefs
+}

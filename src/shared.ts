@@ -1,0 +1,136 @@
+export const engines = {
+  Google: 'https://www.google.com/search?q=',
+  DuckDuckGo: 'https://duckduckgo.com/?q=',
+  Bing: 'https://www.bing.com/search?q=',
+  Brave: 'https://search.brave.com/search?q=',
+}
+export type Engine = keyof typeof engines
+export const themes = ['Amethyst', 'Graphite', 'Ocean', 'Forest', 'Rose', 'Pearl'] as const
+export type Theme = (typeof themes)[number]
+export type Link = { title: string; url: string }
+export type Preferences = {
+  theme: Theme
+  engine: Engine
+  glow: boolean
+  clock: boolean
+  links: boolean
+  shortcuts: Link[]
+  bookmarks: Link[]
+}
+export const defaults: Preferences = {
+  theme: 'Amethyst',
+  engine: 'Google',
+  glow: true,
+  clock: true,
+  links: true,
+  bookmarks: [],
+  shortcuts: [
+    { title: 'YouTube', url: 'https://www.youtube.com/' },
+    { title: 'GitHub', url: 'https://github.com/' },
+    { title: 'Discord', url: 'https://discord.com/app' },
+    { title: 'Reddit', url: 'https://www.reddit.com/' },
+    { title: 'Spotify', url: 'https://open.spotify.com/' },
+    { title: 'Twitch', url: 'https://www.twitch.tv/' },
+  ],
+}
+
+export function webURL(raw: string): URL | null {
+  if (!raw || raw.length > 16384 || /[\x00-\x1f\\]/.test(raw)) return null
+  try {
+    const url = new URL(raw)
+    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return null
+    return url
+  } catch {
+    return null
+  }
+}
+
+export function siteURL(raw: string) {
+  const value = raw.trim()
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?([/?#]|$)/i.test(value)
+  if (/^https?:\/\//i.test(value)) return webURL(value)
+  const host = value.split(/[/?#]/, 1)[0].replace(/:\d+$/, '')
+  if (!local && (!host.includes('.') || host.startsWith('.') || /[\s:@\\]/.test(host))) return null
+  return webURL((local ? 'http://' : 'https://') + value)
+}
+
+export function navigateTo(raw: string, engine: Engine): string | null {
+  const value = raw.trim()
+  if (!value || value.length > 16384) return null
+  const website = siteURL(value)
+  if (website) return website.href
+  if (/^[\w+.-]+:|^[/\\]{2}|^\S+@\S+\.[^\s]+$/.test(value)) return null
+  return engines[engine] + encodeURIComponent(value.toWellFormed())
+}
+
+export function httpsOrigin(raw: string) {
+  const url = webURL(raw)
+  return url?.protocol === 'https:' ? url.origin : null
+}
+
+export type Tab = Link & {
+  id: number
+  forward: boolean
+  loading: boolean
+  error?: string
+  zoom: number
+}
+export type Download = { id: string; file: string; state: string; progress: number }
+export type Panel =
+  'themes' | 'vault' | 'history' | 'bookmarks' | 'downloads' | 'tabs' | 'menu' | 'shortcut' | 'find'
+export type VaultStatus = 'unavailable' | 'new' | 'locked' | 'open'
+export type State = {
+  tabs: Tab[]
+  active: number
+  panel: Panel | null
+  maximized: boolean
+  prefs: Preferences
+  history: Link[]
+  downloads: Download[]
+  vault: VaultStatus
+  matches: string
+}
+export type Command =
+  | {
+      type:
+        | 'new'
+        | 'reopen'
+        | 'back'
+        | 'forward'
+        | 'reload'
+        | 'home'
+        | 'bookmark'
+        | 'minimize'
+        | 'maximize'
+        | 'quit'
+        | 'clearHistory'
+        | 'clearData'
+        | 'clearDownloads'
+        | 'focusPage'
+    }
+  | { type: 'select' | 'close' | 'zoom'; id: number }
+  | { type: 'navigate' | 'unbookmark' | 'cancelDownload'; value: string }
+  | { type: 'panel'; panel: Panel | null }
+  | { type: 'pref'; key: keyof Omit<Preferences, 'bookmarks' | 'shortcuts'>; value: string | boolean }
+  | { type: 'shortcut'; index: number; link?: Link }
+  | { type: 'find'; value: string; next?: boolean }
+export type Login = { id: string; origin: string; username: string }
+export type VaultCommand =
+  | { type: 'create' | 'unlock'; passphrase: string }
+  | { type: 'list' | 'lock' }
+  | { type: 'save'; id?: string; origin: string; username: string; password: string }
+  | { type: 'delete' | 'reveal' | 'fill'; id: string }
+export type VaultResult = { error?: string; entries?: Login[]; password?: string; filled?: boolean }
+export type Signal = { type: 'location' } | { type: 'message'; text: string }
+export interface Bridge {
+  state(): Promise<State>
+  send(command: Command): void
+  vault(command: VaultCommand): Promise<VaultResult>
+  onState(listener: (state: State) => void): () => void
+  onSignal(listener: (event: Signal) => void): () => void
+}
+declare global {
+  interface Window {
+    elysium: Bridge
+  }
+}
