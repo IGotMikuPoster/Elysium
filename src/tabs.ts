@@ -34,6 +34,11 @@ import { groupName, reorderGrouped, tidyGroups } from './tab-groups.ts'
 
 type Environment = { web: Session; blocker: AdBlocker; sites: SiteSettings; prefs: Preferences }
 
+type LinkHooks = {
+  target: (tab: number, url: string) => void
+  preview: (url: string, page: Page) => void
+}
+
 type PageHistory = NonNullable<ReturnType<typeof duplicateHistory>>
 
 type SpaceLayout = Pick<SessionLayout, 'active' | 'tabGroups' | 'split'> & {
@@ -80,6 +85,8 @@ export class Tabs {
   private clipping = false
   private focusChanged: () => void
   private openOutput: (panel: 'print' | 'capture' | 'across' | 'media', selection?: string) => void
+  private links: LinkHooks
+  private target?: { page: Page; url: string }
   private staged = new Map<WebContentsView, { focus: boolean }>()
   private fullscreen: Fullscreen
   private history: BrowsingHistory
@@ -138,8 +145,10 @@ export class Tabs {
     input: (event: Electron.Event, input: Input) => void,
     focusChanged: () => void,
     fullscreen: Fullscreen,
+    links: LinkHooks,
     openOutput: (panel: 'print' | 'capture' | 'across' | 'media', selection?: string) => void,
   ) {
+    this.links = links
     this.openOutput = openOutput
     this.fullscreen = fullscreen
     this.history = history
@@ -471,6 +480,22 @@ export class Tabs {
     for (const view of this.attached) if (!next.has(view)) container.removeChildView(view)
     for (const view of next) if (!this.attached.has(view)) container.addChildView(view)
     this.attached = next
+    if (this.target && !this.onScreen(this.target.page)) this.clearTarget()
+  }
+
+  private onScreen(page: Page) {
+    return page === this.active && !!page.view && this.attached.has(page.view) && !page.home && !page.error
+  }
+
+  clearTarget() {
+    const prior = this.target
+    this.target = undefined
+    if (prior) this.links.target(prior.page.id, '')
+  }
+
+  previewTarget() {
+    const over = this.target
+    if (over && this.onScreen(over.page)) this.links.preview(over.url, over.page)
   }
 
   get(id: number) {
@@ -578,6 +603,29 @@ export class Tabs {
     })
     wc.on('will-attach-webview', (event) => event.preventDefault())
     wc.on('before-input-event', this.input)
+    wc.on('update-target-url', (_event, target) => {
+      if (!this.onScreen(page) || !this.host.isFocused()) return
+      const url = webURL(target)?.href
+      if (!url) return this.clearTarget()
+      if (this.target?.page === page && this.target.url === url) return
+      this.target = { page, url }
+      this.links.target(page.id, url)
+    })
+    wc.on('did-start-navigation', (details) => {
+      if (details.isMainFrame && this.target?.page === page) this.clearTarget()
+    })
+    wc.ipc.on('peek-link', (event, url: unknown) => {
+      if (
+        wc.isDestroyed() ||
+        event.senderFrame !== wc.mainFrame ||
+        !this.host.isFocused() ||
+        typeof url !== 'string' ||
+        !webURL(url) ||
+        wc.getURL() !== page.url
+      )
+        return
+      if (this.onScreen(page) || !this.owner(page)) this.links.preview(url, page)
+    })
     wc.on('did-start-loading', this.changed)
     wc.on('did-stop-loading', this.changed)
     wc.on('did-navigate', (_event, url) => {
@@ -622,6 +670,7 @@ export class Tabs {
       const url = params.linkURL
       const clean = cleanLink(url)
       const source = wc.getURL()
+      const sourceRevision = this.sleeper.revision(page)
       const save = (target: string) => {
         if (
           page !== this.active ||
@@ -636,6 +685,19 @@ export class Tabs {
       }
       if (clean)
         menu.push(
+          {
+            label: 'Preview link',
+            accelerator: 'Alt+P',
+            click: () => {
+              if (
+                this.onScreen(page) &&
+                !wc.isDestroyed() &&
+                wc.getURL() === source &&
+                this.sleeper.revision(page) === sourceRevision
+              )
+                this.links.preview(url, page)
+            },
+          },
           { label: 'Open link in new tab', click: () => this.add(url, true, page.id) },
           { label: 'Open link in split view', click: () => this.pair(undefined, url) },
           { label: 'Save link as…', click: () => save(url) },
@@ -749,18 +811,19 @@ export class Tabs {
     muted = false,
     group: string | undefined = parent ? this.get(parent)?.group : undefined,
   ) {
+    const page = { ...this.blank(), pinned, muted }
+    this.insertPage(page, parent, group, foreground)
+    if (typeof url !== 'string') this.restoreHistory(page, url)
+    else if (url) this.navigate(url, page)
+    else this.changed()
+    return page
+  }
+
+  private insertPage(page: Page, parent: number | undefined, group: string | undefined, foreground: boolean) {
     this.current.groupUndo = undefined
-    const page: Page = {
-      id: this.nextId++,
-      url: '',
-      title: '',
-      home: true,
-      pinned,
-      muted,
-      group: !pinned && this.tabGroups.some((item) => item.id === group) ? group : undefined,
-      parent: parent && this.get(parent) ? parent : undefined,
-    }
-    const position = pinned
+    page.group = !page.pinned && this.tabGroups.some((item) => item.id === group) ? group : undefined
+    page.parent = parent && this.get(parent) ? parent : undefined
+    const position = page.pinned
       ? this.pages.filter((p) => p.pinned).length
       : page.group && this.pages.some((item) => item.group === page.group)
         ? this.pages.findLastIndex((item) => item.group === page.group) + 1
@@ -770,10 +833,23 @@ export class Tabs {
       this.focusChanged()
       this.active = page
     }
-    if (typeof url !== 'string') this.restoreHistory(page, url)
-    else if (url) this.navigate(url, page)
-    else this.changed()
+  }
+
+  // This page uses normal site settings and sandboxing. Without an owner it
+  // stays out of history, tab searches, saved layouts and the closed list.
+  previewPage(url: string) {
+    const page = { ...this.blank(), url, title: new URL(url).host, home: false, muted: true }
+    this.createView(page)
     return page
+  }
+
+  keepPreview(page: Page, target: 'new' | 'background' | 'split') {
+    const parent = this.active
+    // Dismissing the panel commits this layout once. Attaching the old page
+    // between removal and insertion would briefly paint it over the kept tab.
+    this.insertPage(page, parent.id, parent.group, target !== 'background')
+    if (target === 'split') this.split = { ids: [parent.id, page.id], ratio: 0.5 }
+    page.visit = this.history.visit(this.space.id, page.url, page.title)
   }
 
   openFolder(title: string, links: Link[]): GroupResult {

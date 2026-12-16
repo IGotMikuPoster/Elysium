@@ -1,4 +1,5 @@
 import './activity.ts'
+import './peek-preload.ts'
 import './across-preload.ts'
 import './media-preload.ts'
 import './extract.ts'

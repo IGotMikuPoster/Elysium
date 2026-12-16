@@ -28,6 +28,8 @@ import {
 import { splitToolbar } from './toolbar-model.ts'
 import { BookmarkBar } from './bookmark-bar.tsx'
 import { ToolbarButtons } from './toolbar-buttons.tsx'
+import { PeekPanel } from './peek-panel.tsx'
+import { LinkTarget } from './link-target.tsx'
 import { NavigationButton } from './navigation-button.tsx'
 import { FullscreenBar } from './fullscreen-bar.tsx'
 import { themeProps } from './theme-style.tsx'
@@ -105,6 +107,7 @@ function Address({ tab, state, tools }: { tab: Tab; state: State; tools: ReturnT
           </IconButton>
         )}
         <Omnibox key={tab.id} field={input} state={state} />
+        <LinkTarget tab={tab} state={state} />
         {!tools.visible.includes('copyLink') && !tab.error && !!cleanLink(tab.url)?.removed && (
           <IconButton
             className="copy-clean"
@@ -534,54 +537,65 @@ function Browser() {
       {...themeProps(state.prefs.theme, state.customThemes)}
     >
       <TabStrip key={'tabs-' + state.space} state={state} />
-      <Address tools={tools} key={'address-' + state.space} tab={tab} state={state} />
-      {state.bar && <BookmarkBar key={state.space} tab={tab} state={state} />}
-      {message && !state.fullscreen && (
-        <div className="toast" role="status">
-          {message}
-        </div>
-      )}
-      <div className="workspace" data-side={showRail ? layout.side : undefined}>
-        {showRail && <TabRail key={'rail-' + state.space} state={state} width={rail.width} max={rail.max} />}
-        <div className="surface">
-          {state.panel === 'find' && <Find state={state} key={state.active} />}
-          {split && !covered && <SplitView width={rail.content} split={split} state={state} />}
-          {!split &&
-            !tab.url &&
-            (!covered || state.panel === 'engines' || state.panel === 'bar' || state.panel === 'trail') && (
-              <Home
-                state={state}
-                privateMode={state.space === 'private'}
-                key={tab.id}
-                prefs={state.prefs}
-                shortcut={(id) => {
-                  setIndex(id)
-                  panel('shortcut')
-                }}
-              />
-            )}
-          {!split && tab.error && !covered && (
-            <div className="error">
-              <TriangleAlert />
-              <h2>Couldn’t load this page</h2>
-              <p>{tab.error}</p>
-              <button className="primary" onClick={() => send({ type: 'reload' })}>
-                Try again
-              </button>
+      {state.peek ? (
+        <PeekPanel state={state} />
+      ) : (
+        <>
+          <Address tools={tools} key={'address-' + state.space} tab={tab} state={state} />
+          {state.bar && <BookmarkBar key={state.space} tab={tab} state={state} />}
+          {message && !state.fullscreen && (
+            <div className="toast" role="status">
+              {message}
             </div>
           )}
-          {covered && (
-            <Panels
-              overflow={tools.overflow}
-              key={state.space + state.panel!}
-              state={state}
-              tab={tab}
-              index={index}
-            />
-          )}
-        </div>
-      </div>
-      <FullscreenBar state={state} message={message} />
+          <div className="workspace" data-side={showRail ? layout.side : undefined}>
+            {showRail && (
+              <TabRail key={'rail-' + state.space} state={state} width={rail.width} max={rail.max} />
+            )}
+            <div className="surface">
+              {state.panel === 'find' && <Find state={state} key={state.active} />}
+              {split && !covered && <SplitView width={rail.content} split={split} state={state} />}
+              {!split &&
+                !tab.url &&
+                (!covered ||
+                  state.panel === 'engines' ||
+                  state.panel === 'bar' ||
+                  state.panel === 'trail') && (
+                  <Home
+                    state={state}
+                    privateMode={state.space === 'private'}
+                    key={tab.id}
+                    prefs={state.prefs}
+                    shortcut={(id) => {
+                      setIndex(id)
+                      panel('shortcut')
+                    }}
+                  />
+                )}
+              {!split && tab.error && !covered && (
+                <div className="error">
+                  <TriangleAlert />
+                  <h2>Couldn’t load this page</h2>
+                  <p>{tab.error}</p>
+                  <button className="primary" onClick={() => send({ type: 'reload' })}>
+                    Try again
+                  </button>
+                </div>
+              )}
+              {covered && (
+                <Panels
+                  overflow={tools.overflow}
+                  key={state.space + state.panel!}
+                  state={state}
+                  tab={tab}
+                  index={index}
+                />
+              )}
+            </div>
+          </div>
+          <FullscreenBar state={state} message={message} />
+        </>
+      )}
     </div>
   )
 }

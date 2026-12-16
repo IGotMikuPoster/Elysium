@@ -222,7 +222,7 @@ export function Panels({
   overflow: ToolbarItem[]
 }) {
   const type = state.panel
-  if (!type || type === 'find') return null
+  if (!type || type === 'peek' || type === 'find') return null
   if (type === 'trail') return state.trail ? <TrailPanel key={state.trail.id} state={state} /> : null
   if (type === 'toolbar') return <ToolbarPanel state={state} key={state.toolbarId} />
   if (type === 'overflow') return <OverflowMenu state={state} tab={tab} overflow={overflow} />

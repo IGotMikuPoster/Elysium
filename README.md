@@ -12,15 +12,27 @@ A Windows desktop browser built with Electron, React and TypeScript. Organize ta
 <summary>Explore Elysium</summary>
 
 - **Workspaces** · [Saved sessions](#saved-sessions) · [Spaces and Private](#spaces-and-privacy) · [Tab canvas and split view](#working-with-tabs) · [Tab groups](#tab-groups) · [Vertical tabs](#vertical-tabs)
-- **Browsing** · [Tab history](#tab-history) · [Bookmarks bar](#bookmarks-bar) · [Search engines](#search-engines) · [Find across tabs](#find-across-tabs) · [Address bar and search](#address-bar-and-local-search) · [Bookmarks](#bookmarks) · [History](#history-and-recently-closed-tabs) · [Downloads](#downloads)
+- **Browsing** · [Link preview](#link-preview) · [Tab history](#tab-history) · [Bookmarks bar](#bookmarks-bar) · [Search engines](#search-engines) · [Find across tabs](#find-across-tabs) · [Address bar and search](#address-bar-and-local-search) · [Bookmarks](#bookmarks) · [History](#history-and-recently-closed-tabs) · [Downloads](#downloads)
 - **Reading and viewing** · [Media controls](#media-controls) · [Reader and offline articles](#reader-and-offline-articles) · [Highlights and notes](#highlights-and-notes) · [Page capture](#page-capture) · [Print and PDF](#print-and-save-as-pdf) · [Full screen](#full-screen)
 - **Preferences** · [Customize the toolbar](#customize-the-toolbar) · [Site controls](#site-controls) · [Color themes](#color-themes) · [New tab backgrounds](#new-tab-backgrounds) · [Memory saver](#memory-saver) · [Ad blocker](#ad-blocker) · [Passwords](#passwords)
 
 </details>
 
-## New in Elysium 0.25.0
+## New in Elysium 0.26.0
 
-### Tab history
+### Link preview
+
+Follow a reference without losing your place. **Alt + click** a web link or right-click it and choose **Preview link**. You can also hover over a link or focus it with **Tab**, then press **Alt + P**. Elysium shows a destination hint in the address bar without fetching the page.
+
+![A live link preview of a local Saturn article with its own address, navigation controls and buttons for Background, Split view and Keep tab](docs/peek.png)
+
+- **Explore the page.** Scroll, follow links and use **Alt + Left** or **Alt + Right** inside the preview. It starts muted. Press **Ctrl + Shift + M** to toggle sound, **Ctrl + L** to select the full preview address or **Ctrl + Shift + C** to copy a clean link.
+- **Go back to your work.** Press **Esc** or **Ctrl + W** to discard the preview. Your original tab or split stays open. Discarding a preview loses anything you typed in it.
+- **Keep the live page.** Choose **Keep tab** with **Ctrl + Enter**, **Split view** with **Ctrl + Shift + Enter** or **Background** with **Ctrl + Alt + Enter**. The tab keeps its navigation history, scroll position, form contents and mute setting without reloading. It connects to the source on the [tab canvas](#working-with-tabs).
+
+Previews use the current Space’s site storage, settings and ad blocker. Opening one contacts the site and can use existing sign-ins. Downloads and full screen are unavailable in preview. Keep the tab to use those features. Discarded previews stay out of History and Recently closed. See [Link preview and site data](SECURITY.md#link-preview-and-site-data).
+
+## Tab history
 
 Want to follow a different link from the results page you visited five clicks ago? Hold or right-click **Back** or **Forward**, or press **Ctrl + Alt + H**. Search this tab’s page titles and addresses. Each visit has its own row, even when you visited the same address twice.
 
@@ -442,6 +454,10 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 | Action | Keys |
 | --- | --- |
 | Open the browser menu | Alt + F |
+| Preview a hovered or focused link | Alt + P |
+| Switch between preview controls and page | F6 |
+| Keep preview as a tab, split or background tab | Ctrl + Enter, Ctrl + Shift + Enter, Ctrl + Alt + Enter |
+| Discard link preview | Esc or Ctrl + W |
 | Show or hide the bookmarks bar | Ctrl + Shift + B |
 | Add or remove the current page from favorites | Ctrl + Shift + D |
 | Focus the bookmarks bar or open the bookmark menu | Alt + Shift + B |
@@ -539,6 +555,8 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 
 Set `$env:ELYSIUM_NETWORK_TEST='1'` before `pnpm smoke` to include a request to example.com. The Windows smoke suite first verifies a hidden window on a temporary [Win32 desktop](https://learn.microsoft.com/en-us/windows/win32/winstation/desktops). Each test launch uses a separate desktop and disposable browser profile. Windows checks each test window’s desktop before the window is shown. If isolation is unavailable, the run stops. The suite never switches your active desktop.
 
+Link preview tests use local pages to check hover requests, ad blocking, failed loads, download cancellation and Private storage. They compare the live browser views, drafts, scroll positions, page requests and Back history before and after keeping a preview. They also check the native page bounds at 100% and 150% display scaling and with an existing split.
+
 Tab history tests use local pages with repeated addresses. They check the native Back and Forward lists after jumping, branching, duplicating and reopening tabs. They also check request counts, draft isolation, sleeping tabs, Private and stale selections. Tests simulate the Windows Back and Forward commands in the app.
 
 Bookmarks bar tests cover nested folders, search, overflow, link gestures, keyboard and drag reordering, undo and Private. They compare native page bounds with the visible browser controls during split view, Find, address suggestions and full screen. Local pages track visits so browsing the library can be checked for unexpected requests.
@@ -568,6 +586,8 @@ The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framew
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. The focused site can request full screen after a user action. Elysium denies other site permission requests, including camera, location and microphone. See [Site access](SECURITY.md#site-access) for details. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.25.0 source](https://github.com/IGotMikuPoster/Elysium/tree/1a5066c289dce1e2748eefffafd87bdbe936bc2b) for searchable tab history, branching and navigation recovery.
 
 [View the 0.24.0 source](https://github.com/IGotMikuPoster/Elysium/tree/b439f9668f8a1e2dab66598a50b26491ffab23aa) for the bookmarks bar, favorite shortcuts and folder menus.
 

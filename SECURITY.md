@@ -22,6 +22,16 @@ Only a user-initiated fill sends the chosen login to the site. Elysium checks th
 
 In split view, the toolbar and password vault follow the active pane. Opening a vault or a full panel hides both page views. Page capture briefly keeps the active page attached outside the visible window while rendering. The site in the other pane keeps running. Both panes use the site partition for their Space.
 
+## Link preview and site data
+
+Elysium reads the [link destination reported by Chromium](https://www.electronjs.org/docs/latest/api/web-contents#event-update-target-url) on hover or keyboard focus. The hint omits query strings and fragments and may shorten long destinations. Showing it does not initiate a request. Sites can still load resources on their own or redirect you after opening a link.
+
+Opening a preview loads the destination in a separate [WebContentsView](https://www.electronjs.org/docs/latest/api/web-contents-view) using this Space’s site partition, ad blocker and site settings. The page runs scripts, can read its own cookies and can make changes on the server. Closing a preview leaves those changes, site data and anything copied to the clipboard in place. Check the preview address before interacting with the site. Private uses its separate temporary partition.
+
+A preview starts muted. Elysium blocks pop-ups, downloads and full screen in the preview. The original page remains open behind it. Closing the preview, switching tabs or Spaces, or navigating the source page discards the preview and any unsaved edits there. It stays out of the Space’s timeline, Recently closed, startup restore and named sessions until kept.
+
+Keeping a preview moves its live page into a linked tab. In a regular Space, only the address shown when you keep it joins the History timeline at that point. The new tab retains its earlier Back and Forward entries. Going back can add those visits to History, and closing the kept tab can put those addresses in [Recently closed](#history-and-recently-closed-tabs).
+
 ## Site controls
 
 Regular Spaces share a default zoom and site preferences in `preferences.json`. This file stores configured hostnames in plain text, including ad blocker exceptions, even with session-only history. Opening the panel alone creates no entry. The site list omits paths, ports, queries and fragments. **Reset site** removes the selected hostname’s settings and exception. Clearing browsing data leaves these preferences in place.

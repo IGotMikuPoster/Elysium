@@ -1,3 +1,4 @@
+import type { PeekAction, PeekState } from './peek-model.ts'
 import type { TrailDirection, TrailRequest, TrailSnapshot } from './trail-model.ts'
 import { defaultToolbar, type ToolbarItem } from './toolbar-model.ts'
 import {
@@ -414,6 +415,7 @@ export type Download = {
 export type DownloadAction =
   'pause' | 'resume' | 'cancel' | 'remove' | 'show' | 'clear' | 'pauseAll' | 'resumeAll'
 export type Panel =
+  | 'peek'
   | 'media'
   | 'across'
   | 'capture'
@@ -468,6 +470,7 @@ export type AcrossResult = {
 }
 export type FindOptions = { query: string; matchCase: boolean }
 export type State = {
+  peek?: PeekState
   across?: FindOptions & { id: string; revision: number }
   find?: FindOptions
   mediaTab?: number
@@ -607,11 +610,14 @@ export type VaultCommand =
   | { type: 'delete' | 'reveal' | 'fill'; id: string }
 export type VaultResult = { error?: string; entries?: Login[]; password?: string; filled?: boolean }
 export type Signal =
+  | { type: 'linkTarget'; tab: number; url: string }
+  | { type: 'peekAddress' | 'peekControls' }
   | { type: 'location'; tab: number }
   | { type: 'focusFind' | 'focusBar' }
   | { type: 'filterTabs' }
   | { type: 'message'; text: string }
 export interface Bridge {
+  peek(id: string, action: PeekAction): Promise<void>
   media(id: string, request: MediaRequest): Promise<MediaResult>
   across(id: string, request: AcrossRequest): Promise<AcrossResult>
   saved(id: string, request: SavedRequest): Promise<SavedResult>

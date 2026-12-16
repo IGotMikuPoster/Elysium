@@ -21,6 +21,8 @@ import type { CaptureRequest, CaptureResult } from './capture-model.ts'
 import { CaptureSession } from './capturing.ts'
 import { PrintSession } from './printing.ts'
 import { Fullscreen } from './fullscreen.ts'
+import { LinkPreview } from './link-preview.ts'
+import { isPeekAction, peekShortcut, type PeekAction } from './peek-model.ts'
 import { createTrail } from './tab-trail.ts'
 import type { TrailDirection } from './trail-model.ts'
 import { BrowsingHistory } from './history.ts'
@@ -235,6 +237,7 @@ async function start() {
       'Restore paused. Your saved tabs could not be opened. Restart to retry, or turn off restore to delete that session.'
   }
   let panel: Panel | null = null
+  let peek: LinkPreview | undefined
   let trail: ReturnType<typeof createTrail> | undefined
   let barView: BookmarkBarView = 'all'
   let siteSource:
@@ -326,6 +329,26 @@ async function start() {
       }
     },
     fullscreen,
+    {
+      target: (tab, url) => signal({ type: 'linkTarget', tab, url }),
+      preview: (url, page) => {
+        if (!ready || closing || !win.isFocused() || !webURL(url)) return
+        if (peek?.page === page) return peek.navigate(url)
+        if (
+          (panel && panel !== 'find') ||
+          suggestions ||
+          page !== tabs.active ||
+          page.home ||
+          page.error ||
+          tabs.contents?.getURL() !== page.url
+        )
+          return
+        fullscreen.exit({ focus: false })
+        peek = new LinkPreview(win, tabs, url, current(), refreshPreview)
+        changePanel('peek')
+        peek?.navigate(url)
+      },
+    },
     (panel, selection) =>
       changePanel(
         panel,
@@ -348,6 +371,10 @@ async function start() {
   win.on('app-command', (event, key) => {
     if (!ready || closing || (key !== 'browser-backward' && key !== 'browser-forward')) return
     event.preventDefault()
+    if (peek) {
+      if (key === 'browser-forward') return previewAction('forward')
+      return previewAction(peek.snapshot.back ? 'back' : 'close')
+    }
     if (panel) {
       if (key === 'browser-backward') changePanel(null)
       return
@@ -360,6 +387,7 @@ async function start() {
   win.on('maximize', update)
   win.on('unmaximize', update)
   win.on('blur', () => {
+    tabs.clearTarget()
     vault.lock()
     if (previewWidth) {
       previewWidth = undefined
@@ -403,6 +431,7 @@ async function start() {
     ready = false
     wallpapers.dismiss()
     printing?.dispose()
+    peek?.dispose()
     capture?.dispose()
     across?.dispose()
     media?.dispose()
@@ -474,6 +503,7 @@ async function start() {
       mediaTab: media?.preferredTab,
       mediaPlaying: tabs.mediaPlaying,
       find: panel === 'find' ? tabs.findOptions : undefined,
+      peek: peek?.snapshot,
       trail: trail?.snapshot,
       toolbarId: toolbarPanel?.id,
       enginesId: enginePanel?.id,
@@ -519,6 +549,7 @@ async function start() {
     const covered = panel !== null && panel !== 'find'
     if (covered || previewWidth?.space !== tabs.space.id) previewWidth = undefined
     tabs.layout(covered, panel === 'find', suggestions?.height, tabLayout(), barVisible())
+    peek?.layout()
   }
   function activeSite() {
     return !tabs.active.home && !tabs.active.error ? siteHost(tabs.active.url) : undefined
@@ -547,6 +578,7 @@ async function start() {
     if (media && media.space !== tabs.space.id) return changePanel(null)
     if (across && across.space !== tabs.space.id) return changePanel(null)
     if (panel === 'find' && (tabs.active.home || tabs.active.error)) return changePanel(null)
+    if (peek && !peek.valid()) return changePanel(null)
     if (trail && !trail.valid()) return changePanel(null)
     if (toolbarPanel && toolbarPanel.space !== tabs.space.id) return changePanel(null)
     if (enginePanel && enginePanel.space !== tabs.space.id) return changePanel(null)
@@ -644,6 +676,11 @@ async function start() {
         const dismiss = () => changePanel(null)
         if (next === 'print') printing = new PrintSession(win, wc, page.title, currentPage, dismiss)
         else capture = new CaptureSession(win, wc, page.title, currentPage, dismiss)
+      }
+      if (previous === 'peek') {
+        const previousPreview = peek
+        peek = undefined
+        previousPreview?.dispose()
       }
       if (previous === 'capture') {
         capture?.dispose()
@@ -995,6 +1032,25 @@ async function start() {
     update()
     return { id: result.id }
   }
+  function refreshPreview() {
+    if (!ready || closing || !peek || panel !== 'peek') return
+    if (!peek.valid()) return changePanel(null)
+    peek.layout()
+    sendState()
+  }
+  function previewAction(action: PeekAction) {
+    const live = peek
+    if (!ready || closing || panel !== 'peek' || !live?.valid()) return
+    return live
+      .action(action, () => changePanel(null))
+      .catch(() => {
+        if (peek === live) live.message('Unable to complete that action.')
+      })
+  }
+  ipcMain.handle('peek', (event, id: unknown, action: unknown) => {
+    if (!trusted(event) || !peek || peek.id !== id || !isPeekAction(action)) return
+    return previewAction(action)
+  })
   ipcMain.handle('trail', (event, id: string, request: unknown) => {
     if (!trusted(event) || !ready || closing || panel !== 'trail' || !trail || trail.snapshot.id !== id)
       return { error: 'Reopen Tab history to choose a page.' }
@@ -1932,6 +1988,42 @@ async function start() {
     const key = input.key.toLowerCase()
     const control = input.control || input.meta
     let cmd: Command | undefined
+    if (peek) {
+      const action = peekShortcut(key, control, input.alt, input.shift)
+      if (action) {
+        event.preventDefault()
+        if (input.isAutoRepeat) return
+        if (action === 'address' || action === 'controls') {
+          if (action === 'controls' && chrome.isFocused()) return peek.focus()
+          peek.focusControls()
+          signal({ type: action === 'address' ? 'peekAddress' : 'peekControls' })
+        } else void previewAction(action)
+        return
+      }
+      if (control && !input.alt && ['=', '+', '-', '0'].includes(key)) {
+        event.preventDefault()
+        return peek.zoom(key === '0' ? 0 : key === '-' ? -1 : 1)
+      }
+      // Never send page-specific shortcuts to the obscured source document.
+      if (
+        (control &&
+          !input.alt &&
+          (!input.shift ? ['d', 'p', 'f', 'g'] : ['d', 'p', 'x', 'y', 's', 'b']).includes(key)) ||
+        (control && input.alt && key === 'h') ||
+        key === 'f9' ||
+        key === 'f11' ||
+        key === 'f3'
+      ) {
+        event.preventDefault()
+        if (!input.isAutoRepeat) peek.message('Keep this tab to use more page tools.')
+        return
+      }
+    }
+    if (key === 'p' && input.alt && !control && !input.shift && (!panel || panel === 'find')) {
+      event.preventDefault()
+      if (!input.isAutoRepeat && !chrome.isFocused()) tabs.previewTarget()
+      return
+    }
     if (
       (key === 'f11' && !control && !input.alt && !input.shift) ||
       (key === 'escape' && fullscreen.snapshot)
@@ -2138,6 +2230,11 @@ async function start() {
   }
   function watchDownloads(partition: Electron.Session, downloads: DownloadManager) {
     partition.on('will-download', (event, item, source) => {
+      if (peek && source === peek.contents) {
+        event.preventDefault()
+        peek.message('Downloads are unavailable in preview.')
+        return
+      }
       if (
         !ready ||
         closing ||
