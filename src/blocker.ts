@@ -2,6 +2,7 @@ import type { Session, WebContents } from 'electron'
 import { FiltersEngine, Request, type ElectronRequestType } from '@ghostery/adblocker'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { hideCSS } from './hide-model.ts'
 import { webURL, type Preferences, type Protection } from './shared.ts'
 
 export function matches(engine: FiltersEngine, url: string, sourceUrl: string, type: ElectronRequestType) {
@@ -108,8 +109,15 @@ export class AdBlocker {
         getExtendedRules: false,
       })
       // Apply declarative hiding CSS only. Never run filter scripts or redirect a request.
-      if (!styles || /@import|url\s*\(/i.test(styles)) return
-      const key = await wc.insertCSS(styles, { cssOrigin: 'user' })
+      const bundled = styles && !/@import|url\s*\(/i.test(styles) ? styles : ''
+      const host = new URL(url).hostname
+      const personal = hideCSS(
+        this.prefs.hiddenElements
+          .filter((rule) => rule.enabled && rule.host === host)
+          .map((rule) => rule.selector),
+      )
+      if (!bundled && !personal) return
+      const key = await wc.insertCSS([personal, bundled].filter(Boolean).join('\n'), { cssOrigin: 'user' })
       if (wc.isDestroyed()) return
       if (stats.revision === revision) stats.cssKey = key
       else await wc.removeInsertedCSS(key)

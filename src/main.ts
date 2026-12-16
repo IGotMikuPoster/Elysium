@@ -36,6 +36,8 @@ import { bookmarkBarMenu } from './bookmark-bar-menu.ts'
 import { BookmarkManager } from './bookmark-manager.ts'
 import { Tabs } from './tabs.ts'
 import { readTabLayout, showsBookmarks } from './workspace.ts'
+import { ElementPicker } from './element-picker.ts'
+import { addHidden, editHidden, type HiddenRule, type HiddenResult } from './hide-model.ts'
 import { AdBlocker } from './blocker.ts'
 import { readCatalog, SessionStore, spaceName, validPosition, type SessionLayout } from './sessions.ts'
 import { MediaControls } from './media-controls.ts'
@@ -131,6 +133,8 @@ const panels: Panel[] = [
   'groups',
   'commands',
   'blocker',
+  'picker',
+  'hidden',
   'sites',
   'split',
   'bookmarks',
@@ -214,6 +218,8 @@ async function start() {
   })
   await history.load(catalog.spaces)
   const savedStore = protector ? new SavedStore(dir, protector) : null
+  let picker: ElementPicker | undefined
+  let hiddenPanel: { id: string; space: string } | undefined
   let hotkeyPanel: { id: string; space: string } | undefined
   let toolbarPanel: { id: string; space: string } | undefined
   let enginePanel: { id: string; space: string; resumeSearch?: number } | undefined
@@ -289,6 +295,7 @@ async function start() {
     web: Electron.Session
     prefs: Preferences
     blocker: AdBlocker
+    hiddenUndo?: HiddenRule[]
     sites: SiteSettings
     downloads: DownloadManager
   }
@@ -338,6 +345,11 @@ async function start() {
     },
     fullscreen,
     {
+      pick: (point) => {
+        if (ready && !closing && win.isFocused() && (!panel || panel === 'find')) {
+          changePanel('picker', true, { point })
+        }
+      },
       target: (tab, url) => signal({ type: 'linkTarget', tab, url }),
       preview: (url, page) => {
         if (!ready || closing || !win.isFocused() || !webURL(url)) return
@@ -439,6 +451,7 @@ async function start() {
     ready = false
     wallpapers.dismiss()
     printing?.dispose()
+    picker?.dispose()
     peek?.dispose()
     capture?.dispose()
     across?.dispose()
@@ -515,6 +528,9 @@ async function start() {
       trail: trail?.snapshot,
       toolbarId: toolbarPanel?.id,
       hotkeyId: hotkeyPanel?.id,
+      picker: picker?.snapshot,
+      hiddenId: hiddenPanel?.id,
+      hiddenUndo: panel === 'hidden' && !!current().hiddenUndo,
       enginesId: enginePanel?.id,
       savedId: savedLibrary?.id,
       siteId: siteSource?.id,
@@ -531,6 +547,7 @@ async function start() {
       fullscreen: fullscreen.snapshot,
       prefs: {
         ...prefs,
+        hiddenElements: full || panel === 'hidden' || panel === 'blocker' ? prefs.hiddenElements : [],
         siteRules: full || panel === 'sites' ? prefs.siteRules : [],
         theme: tabs.space.theme,
         tabLayout: tabLayout(),
@@ -556,7 +573,7 @@ async function start() {
   function layout() {
     if (!ready || win.isDestroyed()) return
     if (suggestions?.id !== tabs.active.id || panel) suggestions = undefined
-    const covered = panel !== null && panel !== 'find'
+    const covered = panel !== null && panel !== 'find' && panel !== 'picker'
     if (covered || previewWidth?.space !== tabs.space.id) previewWidth = undefined
     tabs.layout(covered, panel === 'find', suggestions?.height, tabLayout(), barVisible())
     peek?.layout()
@@ -588,6 +605,8 @@ async function start() {
     if (media && media.space !== tabs.space.id) return changePanel(null)
     if (across && across.space !== tabs.space.id) return changePanel(null)
     if (panel === 'find' && (tabs.active.home || tabs.active.error)) return changePanel(null)
+    if (picker && !picker.valid()) return changePanel(null)
+    if (hiddenPanel && hiddenPanel.space !== tabs.space.id) return changePanel(null)
     if (peek && !peek.valid()) return changePanel(null)
     if (trail && !trail.valid()) return changePanel(null)
     if (cleanup && !cleanup.valid()) return changePanel(null)
@@ -650,7 +669,7 @@ async function start() {
   function changePanel(
     next: Panel | null,
     focusPage = true,
-    intent?: GroupIntent | CleanupIntent | number,
+    intent?: GroupIntent | CleanupIntent | { point: { x: number; y: number } } | number,
     seed?: FindOptions,
     direction: TrailDirection = 'all',
   ) {
@@ -665,6 +684,39 @@ async function start() {
     if (enginePanel?.resumeSearch === tabs.active.id && enginePanel?.space === tabs.space.id && !next)
       focusPage = false
     if (previous !== next) {
+      if (next === 'picker') {
+        const wc = tabs.contents
+        const url = tabs.active.url
+        const host = activeSite()
+        const source = tabs.active
+        const space = tabs.space.id
+        const revision = tabs.siteRevision
+        const { prefs } = current()
+        if (!wc || wc.isDestroyed() || !host || wc.getURL() !== url || wc.isLoadingMainFrame())
+          return message('Wait for a web page to finish loading first.')
+        if (!prefs.adBlock || prefs.allowedSites.includes(host))
+          return message('Turn on blocking for this site first.')
+        picker = new ElementPicker(
+          wc,
+          host,
+          () =>
+            ready &&
+            !closing &&
+            panel === 'picker' &&
+            tabs.space.id === space &&
+            tabs.active === source &&
+            tabs.contents === wc &&
+            !source.home &&
+            !source.error &&
+            source.url === url &&
+            wc.getURL() === url &&
+            !wc.isLoadingMainFrame() &&
+            tabs.siteRevision === revision &&
+            prefs.adBlock &&
+            !prefs.allowedSites.includes(host),
+          sendState,
+        )
+      }
       if (next === 'print' || next === 'capture') {
         const page = tabs.active
         const url = page.url
@@ -689,6 +741,11 @@ async function start() {
         if (next === 'print') printing = new PrintSession(win, wc, page.title, currentPage, dismiss)
         else capture = new CaptureSession(win, wc, page.title, currentPage, dismiss)
       }
+      if (previous === 'picker') {
+        picker?.dispose()
+        picker = undefined
+      }
+      hiddenPanel = next === 'hidden' ? { id: randomUUID(), space: tabs.space.id } : undefined
       if (previous === 'peek') {
         const previousPreview = peek
         peek = undefined
@@ -746,7 +803,10 @@ async function start() {
     }
     trail = next === 'trail' ? createTrail(tabs, direction) : undefined
     const intentObject = typeof intent === 'object' ? intent : undefined
-    groupIntent = next === 'groups' && intentObject && !('anchor' in intentObject) ? intentObject : undefined
+    groupIntent =
+      next === 'groups' && intentObject && !('anchor' in intentObject) && !('point' in intentObject)
+        ? intentObject
+        : undefined
     cleanup =
       next === 'cleanup'
         ? new TabCleanup(tabs, intentObject && 'anchor' in intentObject ? intentObject : undefined)
@@ -757,6 +817,8 @@ async function start() {
     if (previous === 'find' && next !== 'find') tabs.find('')
     if (next) chrome.focus()
     update()
+    if (next === 'picker' && previous !== next)
+      picker?.begin(intentObject && 'point' in intentObject ? intentObject.point : undefined)
     if (next === 'find' && seed) tabs.find(seed.query, undefined, seed.matchCase)
     if (!next && focusPage) tabs.focus()
   }
@@ -794,6 +856,7 @@ async function start() {
           bookmarkFolders: [],
           siteRules: [],
           allowedSites: [],
+          hiddenElements: [],
         }),
         adBlock: true,
         theme: 'Graphite' as const,
@@ -874,6 +937,56 @@ async function start() {
     update()
     return {}
   }
+
+  function storeHidden(rules: HiddenRule[], undo = false): HiddenResult {
+    const environment = current()
+    const { prefs, blocker } = environment
+    if (!tabs.privateMode) {
+      try {
+        writeAtomic(prefsPath, JSON.stringify({ ...prefs, hiddenElements: rules }, null, 2))
+      } catch {
+        return { error: 'Could not save your rules. Check available disk space and try again.' }
+      }
+    }
+    environment.hiddenUndo = undo ? undefined : prefs.hiddenElements
+    prefs.hiddenElements = rules
+    blocker.refresh()
+    sendState()
+    return {}
+  }
+  ipcMain.handle('hidden', (event, id: unknown, request: unknown): HiddenResult => {
+    if (
+      !trusted(event) ||
+      !ready ||
+      closing ||
+      panel !== 'hidden' ||
+      !hiddenPanel ||
+      id !== hiddenPanel.id ||
+      hiddenPanel.space !== tabs.space.id
+    )
+      return { error: 'Reopen Hidden elements in this Space.' }
+    const { prefs, hiddenUndo } = current()
+    const next = editHidden(prefs.hiddenElements, hiddenUndo, request)
+    if ('error' in next) return next
+    const saved = storeHidden(next.rules, next.undo)
+    return saved.error ? saved : { message: next.message }
+  })
+  ipcMain.handle('pick', async (event, id: unknown, request: unknown): Promise<HiddenResult> => {
+    const view = picker
+    if (!trusted(event) || !view || view.snapshot.id !== id || !view.valid())
+      return { error: 'Open the element picker on this page first.' }
+    return view.run(request, (host, selector) => {
+      if (picker !== view || !view.valid()) return { error: 'The page changed. Try again.' }
+      const rules = addHidden(current().prefs.hiddenElements, host, selector)
+      if (!Array.isArray(rules)) return rules
+      const result = storeHidden(rules)
+      if (!result.error) {
+        changePanel(null)
+        message('Element hidden. Manage rules from the shield.')
+      }
+      return result
+    })
+  })
 
   ipcMain.handle('media', async (event, id: string, request: MediaRequest): Promise<MediaResult> => {
     const controls = media
@@ -2136,7 +2249,11 @@ async function start() {
     )
       return
     if (
-      (panel === 'bookmarks' || panel === 'groups' || panel === 'history' || panel === 'cleanup') &&
+      (panel === 'bookmarks' ||
+        panel === 'groups' ||
+        panel === 'history' ||
+        panel === 'cleanup' ||
+        panel === 'hidden') &&
       (key === 'escape' || (control && ['f', 'z'].includes(key)))
     )
       return

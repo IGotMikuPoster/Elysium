@@ -12,15 +12,31 @@ A Windows desktop browser built with Electron, React and TypeScript. Organize ta
 <summary>Explore Elysium</summary>
 
 - **Workspaces** · [Tab cleanup](#tab-cleanup) · [Saved sessions](#saved-sessions) · [Spaces and Private](#spaces-and-privacy) · [Tab canvas and split view](#working-with-tabs) · [Tab groups](#tab-groups) · [Vertical tabs](#vertical-tabs)
-- **Browsing** · [Link preview](#link-preview) · [Tab history](#tab-history) · [Bookmarks bar](#bookmarks-bar) · [Search engines](#search-engines) · [Find across tabs](#find-across-tabs) · [Address bar and search](#address-bar-and-local-search) · [Bookmarks](#bookmarks) · [History](#history-and-recently-closed-tabs) · [Downloads](#downloads)
+- **Browsing** · [Hide page elements](#hide-page-elements) · [Link preview](#link-preview) · [Tab history](#tab-history) · [Bookmarks bar](#bookmarks-bar) · [Search engines](#search-engines) · [Find across tabs](#find-across-tabs) · [Address bar and search](#address-bar-and-local-search) · [Bookmarks](#bookmarks) · [History](#history-and-recently-closed-tabs) · [Downloads](#downloads)
 - **Reading and viewing** · [Media controls](#media-controls) · [Reader and offline articles](#reader-and-offline-articles) · [Highlights and notes](#highlights-and-notes) · [Page capture](#page-capture) · [Print and PDF](#print-and-save-as-pdf) · [Full screen](#full-screen)
 - **Preferences** · [Customize keyboard shortcuts](#customize-keyboard-shortcuts) · [Customize the toolbar](#customize-the-toolbar) · [Site controls](#site-controls) · [Color themes](#color-themes) · [New tab backgrounds](#new-tab-backgrounds) · [Memory saver](#memory-saver) · [Ad blocker](#ad-blocker) · [Passwords](#passwords)
 
 </details>
 
-## New in Elysium 0.28.0
+## New in Elysium 0.29.0
 
-### Customize keyboard shortcuts
+### Hide page elements
+
+Hide a recurring newsletter box or a distracting sidebar on a site you visit often. Right-click it and choose **Hide this element…**, or open the **shield → Hide an element** and click the part of the page you want to hide.
+
+![The element picker outlines the newsletter box on a local travel article](docs/picker.png)
+
+1. **Check the outline.** If you selected just the signup button, use **Select parent** to expand the selection to the whole box. **Select child** narrows it again.
+2. **Preview the page.** Toggle **Preview** to compare the layouts, choose **Pick again** for a different selection or press **Esc** to cancel.
+3. **Choose Hide element.** Elysium applies the rule to open tabs and future visits on that exact hostname. A rule for `news.example.com` leaves `example.com` alone.
+
+Open **shield → Hidden elements** to search rules, pause or resume one, or remove all rules for a site. **Undo** reverses the most recent change in this session. Both the picker and the rule list are also available through **Ctrl + K**.
+
+![Hidden elements with searchable rules for two sites and one rule paused](docs/hidden-elements.png)
+
+Regular Spaces share up to 250 rules, with a limit of 32 per site. Private starts with an empty list and forgets its rules when the session ends. Turning off ad blocking globally or for a site suspends the corresponding rules. Hiding changes the layout only. The site can still load the content. See [how rules are stored](SECURITY.md#hidden-page-elements).
+
+## Customize keyboard shortcuts
 
 Press **Ctrl + Alt + K** or open **Menu → Keyboard shortcuts** to change the keys for 28 browser tools. For example, give **Duplicate tab** an **F8** shortcut and use it to open a second copy of the current page with its Back and Forward history.
 
@@ -447,6 +463,8 @@ Type **!** or click **! Sites** to pick Google (`!g`), DuckDuckGo (`!d`), Bing (
 
 Click the **shield** in the address bar to see blocked requests for the active page and the current session. Blocking is on by default. Turn it off for an exact hostname if a page breaks, or use the global switch. **Reload tab** refreshes already loaded content. Expand **Site exceptions** to remove individual exceptions.
 
+Use the [element picker](#hide-page-elements) to add your own hiding rules to a site. Changes take effect without reloading the page.
+
 The browser uses the [Ghostery filtering engine](https://github.com/ghostery/adblocker) and bundled [EasyList and EasyPrivacy](https://easylist.to/) snapshots. Filtering runs locally. The counter tracks network cancellations. Hiding an element does not increase that number. This build applies network and basic cosmetic filtering. It skips filter scripts, advanced selectors and top-level page blocking. Some first-party and video ads can still appear. Filter snapshots ship with the build and stay fixed until updated.
 
 <details>
@@ -492,6 +510,9 @@ This guide uses the defaults. Open [Keyboard shortcuts](#customize-keyboard-shor
 | Action | Keys |
 | --- | --- |
 | Open the browser menu | Alt + F |
+| Cancel the element picker or its preview | Esc |
+| Search in Hidden elements | Ctrl + F |
+| Undo the last rule change in Hidden elements | Ctrl + Z outside the search field |
 | Customize keyboard shortcuts | Ctrl + Alt + K |
 | Search for an action or key in the shortcut editor | Ctrl + F |
 | Record a shortcut for the first search result | Enter in the search field |
@@ -599,6 +620,8 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 
 Set `$env:ELYSIUM_NETWORK_TEST='1'` before `pnpm smoke` to include a request to example.com. The Windows smoke suite first verifies a hidden window on a temporary [Win32 desktop](https://learn.microsoft.com/en-us/windows/win32/winstation/desktops). Each test launch uses a separate desktop and disposable browser profile. Windows checks each test window’s desktop before the window is shown. If isolation is unavailable, the run stops. The suite never switches your active desktop.
 
+Element picker tests use local pages to check selection, scrolling, preview and cancellation, including at 150% display scaling and 150% page zoom. Split view tests check that preview stays in one pane and that switching panes cancels it. Other tests cover pages replacing a selection, password fields appearing later, saved rule changes in other tabs, site exceptions, failed writes, restart and Private cleanup.
+
 Keyboard tests record and launch all 54 supported combinations on an isolated Windows desktop. They also check conflicts, simulate a failed save and restart with a disposable profile. Local sites check that unassigned keys reach the page, remapped actions work on live tabs and a link preview keeps page tools away from the original tab.
 
 Tab cleanup tests check duplicate selection, idle thresholds, context menus, filtering, keyboard focus and the compact layout. Local pages navigate, receive edits after review and ask to stay open. The tests verify tab order, native view counts, Private isolation and restoration of the reading position and navigation history after undo.
@@ -634,6 +657,8 @@ The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framew
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. The focused site can request full screen after a user action. Elysium denies other site permission requests, including camera, location and microphone. See [Site access](SECURITY.md#site-access) for details. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.28.0 source](https://github.com/IGotMikuPoster/Elysium/tree/623216e6e0a6bc3ddaf84eedd0a6ccdc38fe3a37) for customizable keyboard shortcuts and conflict handling.
 
 [View the 0.27.0 source](https://github.com/IGotMikuPoster/Elysium/tree/1bbbad173faf19df78708a737670ec5acbe42c5a) for duplicate detection, tab cleanup and batch undo.
 

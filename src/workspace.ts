@@ -18,7 +18,7 @@ export function showsBookmarks(
 ) {
   if (fullscreen) return false
   if (panel === 'bar') return true
-  if (panel && panel !== 'find') return false
+  if (panel && panel !== 'find' && panel !== 'picker') return false
   return mode === 'always' || (mode === 'home' && home && !split)
 }
 export const FIND_HEIGHT = 42

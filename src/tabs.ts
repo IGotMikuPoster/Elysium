@@ -38,6 +38,7 @@ import { groupName, reorderGrouped, tidyGroups } from './tab-groups.ts'
 type Environment = { web: Session; blocker: AdBlocker; sites: SiteSettings; prefs: Preferences }
 
 type LinkHooks = {
+  pick: (point: { x: number; y: number }) => void
   target: (tab: number, url: string) => void
   preview: (url: string, page: Page) => void
 }
@@ -793,6 +794,25 @@ export class Tabs {
             this.sleeper.revision(page) === menuRevision
           )
             this.openOutput(panel)
+        }
+        const { adBlock, allowedSites } = this.environment().prefs
+        const host = webURL(source)?.hostname
+        if (host && adBlock && !allowedSites.includes(host) && !params.isEditable) {
+          const zoom = wc.getZoomFactor()
+          const point = { x: params.x / zoom, y: params.y / zoom }
+          menu.push({
+            label: 'Hide this element…',
+            click: () => {
+              if (
+                this.onScreen(page) &&
+                !wc.isDestroyed() &&
+                wc.getURL() === source &&
+                this.sleeper.revision(page) === menuRevision &&
+                wc.getZoomFactor() === zoom
+              )
+                this.links.pick(point)
+            },
+          })
         }
         if (media === 'audio' || media === 'video')
           menu.push({

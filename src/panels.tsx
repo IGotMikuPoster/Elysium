@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Check, Pencil, Plus, RotateCw, Search, Trash2, X } from 'lucide-react'
+import { HiddenPanel } from './hidden-panel.tsx'
+import { Check, EyeOff, MousePointer2, Pencil, Plus, RotateCw, Search, Trash2, X } from 'lucide-react'
 import type { ToolbarItem } from './toolbar-model.ts'
 import { items } from './toolbar-items.tsx'
 import { BrowserMenu, OverflowMenu } from './browser-menu.tsx'
@@ -81,6 +82,23 @@ function Blocker({ state, tab }: { state: State; tab: Tab }) {
           Reload tab
         </button>
       )}
+      <div className="line hide-tools">
+        {host && !tab.error && (
+          <button
+            className="secondary"
+            disabled={!enabled || tab.loading}
+            title={enabled ? 'Select an element on the page' : 'Enable blocking on this site first'}
+            aria-label="Hide an element"
+            onClick={() => panel('picker')}
+          >
+            <MousePointer2 /> Hide an element
+          </button>
+        )}
+        <button className="secondary" aria-label="Hidden elements" onClick={() => panel('hidden')}>
+          <EyeOff /> Hidden elements{' '}
+          {prefs.hiddenElements.length > 0 && <small>{prefs.hiddenElements.length}</small>}
+        </button>
+      </div>
       {protection.hosts.length > 0 && (
         <div>
           <strong>Blocked requests by host</strong>
@@ -224,7 +242,8 @@ export function Panels({
   overflow: ToolbarItem[]
 }) {
   const type = state.panel
-  if (!type || type === 'peek' || type === 'find') return null
+  if (!type || type === 'peek' || type === 'find' || type === 'picker') return null
+  if (type === 'hidden') return <HiddenPanel state={state} key={state.hiddenId} />
   if (type === 'trail') return state.trail ? <TrailPanel key={state.trail.id} state={state} /> : null
   if (type === 'hotkeys') return <HotkeyPanel state={state} key={state.hotkeyId} />
   if (type === 'toolbar') return <ToolbarPanel state={state} key={state.toolbarId} />

@@ -1,3 +1,4 @@
+import { readHidden } from './hide-model.ts'
 import { readHotkeys } from './hotkey-model.ts'
 import { readToolbar } from './toolbar-model.ts'
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -38,6 +39,7 @@ export function loadPrefs(file: string): Preferences {
     if (data.bookmarkBar === 'home' || data.bookmarkBar === 'always') prefs.bookmarkBar = data.bookmarkBar
     prefs.toolbar = readToolbar(data.toolbar)
     prefs.hotkeys = readHotkeys(data.hotkeys)
+    prefs.hiddenElements = readHidden(data.hiddenElements)
     prefs.tabLayout = readTabLayout(data.tabLayout)
     prefs.reader = readerSettings(data.reader) ?? prefs.reader
     if (themes.includes(data.theme)) prefs.theme = data.theme

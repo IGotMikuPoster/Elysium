@@ -1,0 +1,358 @@
+/* This strip takes the address bar's 50 DIP slot so selecting a target
+   leaves the document at the same viewport and scroll offset. */
+.picker-bar {
+  flex: none;
+  height: 50px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 13px;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--edge);
+  font-size: 13px;
+}
+.picker-mark,
+.hidden-mark {
+  display: grid;
+  place-items: center;
+  background: var(--highlight);
+  color: var(--accent);
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+.picker-info {
+  flex: 1;
+  min-width: 0;
+  padding-right: 7px;
+}
+.picker-info strong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.picker-info bdi {
+  color: var(--accent);
+  font-size: 12px;
+}
+.picker-info span {
+  display: block;
+  font-size: 12px;
+}
+.picker-info span:not(.warning) {
+  color: var(--muted);
+}
+.picker-info bdi,
+.picker-info span,
+.hidden-heading bdi,
+.hidden-controls bdi {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.picker-selector,
+.hidden-rule code {
+  user-select: text;
+  font-family: Consolas, monospace;
+}
+.picker-level {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--base);
+}
+.picker-level small {
+  font-variant-numeric: tabular-nums;
+}
+.picker-level svg,
+.hidden-search svg,
+.hidden-rule svg {
+  width: 16px;
+  height: 16px;
+}
+.picker-bar .secondary,
+.picker-bar .primary {
+  height: 35px;
+  padding: 0 12px;
+  border-radius: 10px;
+  gap: 7px;
+}
+.picker-bar .secondary[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--highlight);
+  border-color: var(--accent);
+}
+.shade:has(> .hidden-panel) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dialog.hidden-panel {
+  --pad: 22px;
+  width: min(870px, 100%);
+  height: min(648px, calc(100vh - 128px));
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.hidden-panel header {
+  gap: 14px;
+  padding: 18px var(--pad) 14px;
+  margin: 0;
+}
+.hidden-mark {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
+.hidden-mark svg {
+  width: 23px;
+  height: 23px;
+}
+.hidden-title {
+  flex: 1;
+}
+.hidden-title h2 {
+  font-size: 21px;
+  line-height: 1.3;
+}
+.hidden-search {
+  height: 40px;
+  width: min(42%, 340px);
+  padding: 0 9px 0 12px;
+  border-radius: 12px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  background: var(--base);
+}
+.hidden-search:focus-within {
+  border-color: var(--accent);
+}
+.hidden-search input {
+  flex: 1;
+  height: 100%;
+  color: var(--ink);
+}
+.hidden-search .icon {
+  width: 26px;
+  height: 26px;
+}
+.hidden-panel kbd {
+  font-size: 11px;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.hidden-controls {
+  gap: 14px;
+  padding: 0 var(--pad) 15px;
+}
+.hidden-controls [role='group'] {
+  display: flex;
+  padding: 3px;
+  background: var(--base);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.hidden-controls button {
+  height: 32px;
+  padding: 0 13px;
+}
+.hidden-controls [aria-pressed='true'] {
+  background: var(--highlight);
+  color: var(--accent);
+}
+.hidden-controls span {
+  opacity: 0.85;
+  font-size: 12px;
+}
+.hidden-controls bdi {
+  color: var(--muted);
+  font-size: 12px;
+  flex: 0 1 auto;
+}
+.hidden-controls .primary {
+  height: 38px;
+}
+.hidden-list {
+  border-block: 1px solid var(--line);
+  background: var(--chrome);
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--pad);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.hidden-site {
+  margin: 16px 0;
+  background: var(--card);
+  border-radius: 14px;
+  border: 1px solid var(--line);
+}
+.hidden-heading,
+.hidden-rule {
+  min-height: 49px;
+  padding: 6px 12px 6px 17px;
+  gap: 12px;
+}
+.hidden-heading {
+  background: color-mix(in srgb, var(--ink) 2%, transparent);
+  border-radius: 13px 13px 0 0;
+}
+.hidden-heading svg {
+  color: var(--muted);
+}
+.hidden-heading bdi {
+  font-size: 14px;
+  font-weight: 750;
+}
+.hidden-heading small {
+  white-space: nowrap;
+}
+.hidden-heading .hidden-paused {
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+.hidden-heading button {
+  margin-left: auto;
+  padding: 7px 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.hidden-rule {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--line);
+}
+.hidden-rule code {
+  flex: 1;
+  margin: 0;
+  padding: 4px 0;
+  background: none;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.hidden-rule span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 80px;
+  flex: none;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+}
+.hidden-rule[data-paused='true'] :is(code, span) {
+  color: var(--muted);
+}
+.hidden-rule .hidden-toggle {
+  width: 92px;
+  height: 31px;
+  gap: 6px;
+  border: 1px solid var(--edge);
+  font-size: 12px;
+}
+.hidden-rule .hidden-toggle svg {
+  width: 13px;
+  height: 13px;
+}
+.hidden-rule .icon {
+  color: var(--muted);
+}
+.hidden-rule .icon:hover:not(:disabled),
+.hidden-heading button:hover:not(:disabled) {
+  color: #ff91a4;
+  background: #fa56741c;
+}
+[data-tone='light'] .hidden-rule .icon:hover:not(:disabled),
+[data-tone='light'] .hidden-heading button:hover:not(:disabled) {
+  color: #ba1745;
+}
+.hidden-footer {
+  gap: 15px;
+  padding: 13px var(--pad);
+}
+.hidden-footer .secondary {
+  height: 36px;
+  padding: 0 12px;
+}
+.hidden-footer small {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.hidden-empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--muted);
+  gap: 9px;
+}
+.hidden-empty strong {
+  font-size: 16px;
+  color: var(--ink);
+}
+.hidden-empty svg {
+  color: var(--accent);
+  width: 38px;
+  height: 38px;
+  stroke-width: 1.45;
+}
+.bm-dialog.hidden-confirm {
+  padding: 22px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.hidden-confirm p {
+  margin: 12px 0 22px;
+}
+.hidden-confirm .line {
+  justify-content: flex-end;
+}
+@media (max-width: 950px), (max-height: 700px) {
+  .dialog.hidden-panel {
+    --pad: 15px;
+  }
+  .hidden-panel header {
+    padding-block: 10px;
+  }
+  .hidden-mark {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+  }
+  .hidden-title h2 {
+    font-size: 19px;
+  }
+  .hidden-controls {
+    padding-bottom: 10px;
+  }
+  .hidden-site {
+    margin: 10px 0;
+  }
+  .hidden-heading,
+  .hidden-rule {
+    min-height: 42px;
+    padding-block: 4px;
+  }
+  .hidden-footer {
+    padding-block: 9px;
+  }
+  .picker-bar {
+    padding-inline: 8px;
+    gap: 5px;
+  }
+  .picker-bar .secondary,
+  .picker-bar .primary {
+    padding-inline: 9px;
+  }
+}

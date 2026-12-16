@@ -174,6 +174,16 @@ The active page can start a download while the browser is focused and its panels
 
 Regular Spaces share one in-memory list. Private has a separate list and separate controls. The download panel receives filenames, source hosts, timestamps and transfer statistics. The main process keeps the save paths and native handles. **Show in folder** checks for a file at the recorded path and asks [File Explorer to select it](https://www.electronjs.org/docs/latest/api/shell#shellshowiteminfolderfullpath). If another file replaced the original at that path, Explorer can select the replacement. Removing a record or ending Private leaves completed files on disk.
 
+## Hidden page elements
+
+When you choose **Hide element** in a regular Space, Elysium saves the exact hostname, a short CSS selector and its enabled state in plain text in `preferences.json`. Rules can include page-defined IDs and class names, which may contain personal identifiers. The picker does not save page text, URL paths or form values. Review the selector in the toolbar before saving.
+
+All regular Spaces share these rules. Clearing site data or removing a site exception leaves them in place. Use **shield → Hidden elements** to remove individual rules or all rules for a site. Undo keeps one previous list in memory until the next change, undo or restart. Private starts with an empty list and discards both rules and undo history when Private ends.
+
+A rule hides matching elements in the top-level document across pages on the same hostname, including other ports and both HTTP and HTTPS. It does not stop requests, erase content or prevent a site from detecting layout changes. The picker can select an embedded frame as a whole. It cannot pick individual elements inside that frame or a shadow tree.
+
+Elysium checks that the selection still identifies the same element before saving. It skips common editing controls and avoids hiding containers with password fields in the main document. Site redesigns and different layouts on the same host can still cause rules to hide something unintended. Pause the rule or disable blocking for that site to restore the page.
+
 ## Filtering and local search
 
 Elysium uses bundled network and cosmetic rules. It matches requests in the browser process, without uploading browsing details to a filter service. It applies ordinary hiding CSS in the main document and does not execute filter scriptlets. The main-frame URL restriction stays in effect with filtering disabled.

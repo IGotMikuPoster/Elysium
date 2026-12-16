@@ -2007,3 +2007,23 @@ code {
   opacity: 0.33;
   cursor: default;
 }
+
+.protection .hide-tools {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.protection .hide-tools .secondary {
+  flex: 1;
+  white-space: nowrap;
+  font-size: 13px;
+  gap: 6px;
+  padding-inline: 8px;
+}
+.protection .hide-tools .secondary svg {
+  color: var(--accent);
+  width: 16px;
+}
+.protection .hide-tools small {
+  color: var(--accent);
+  font-weight: 700;
+}

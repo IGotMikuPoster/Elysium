@@ -29,6 +29,7 @@ import { splitToolbar } from './toolbar-model.ts'
 import { BookmarkBar } from './bookmark-bar.tsx'
 import { ToolbarButtons } from './toolbar-buttons.tsx'
 import { ariaShortcut, toolTitle } from './toolbar-items.tsx'
+import { PickerBar } from './hidden-panel.tsx'
 import { PeekPanel } from './peek-panel.tsx'
 import { LinkTarget } from './link-target.tsx'
 import { NavigationButton } from './navigation-button.tsx'
@@ -530,7 +531,7 @@ function Browser() {
   }, [])
   if (!state) return null
   const tab = state.tabs.find((item) => item.id === state.active)!
-  const covered = state.panel && state.panel !== 'find'
+  const covered = state.panel && state.panel !== 'find' && state.panel !== 'picker'
   const split = !state.fullscreen && state.split?.ids.includes(tab.id) ? state.split : null
   const layout = state.prefs.tabLayout
   const tools = splitToolbar(state.prefs.toolbar, width)
@@ -547,7 +548,11 @@ function Browser() {
         <PeekPanel state={state} />
       ) : (
         <>
-          <Address tools={tools} key={'address-' + state.space} tab={tab} state={state} />
+          {state.picker ? (
+            <PickerBar state={state} key={state.picker.id} />
+          ) : (
+            <Address tools={tools} key={'address-' + state.space} tab={tab} state={state} />
+          )}
           {state.bar && <BookmarkBar key={state.space} tab={tab} state={state} />}
           {message && !state.fullscreen && (
             <div className="toast" role="status">

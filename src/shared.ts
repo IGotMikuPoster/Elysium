@@ -1,3 +1,4 @@
+import type { HiddenRule, HiddenAction, HiddenResult, PickerState, PickerAction } from './hide-model.ts'
 import type { Hotkeys } from './hotkey-model.ts'
 import type { CleanupState, CleanupRequest, CleanupResult } from './cleanup-model.ts'
 import type { PeekAction, PeekState } from './peek-model.ts'
@@ -228,6 +229,7 @@ export type Preferences = BookmarkLibrary &
     tabLayout: TabLayout
     reader: ReaderSettings
     adBlock: boolean
+    hiddenElements: HiddenRule[]
     theme: Theme
     engine: Engine
     customEngines: SearchEngine[]
@@ -244,6 +246,7 @@ export const defaults: Preferences = {
   tabLayout: defaultTabLayout,
   reader: defaultReader,
   adBlock: true,
+  hiddenElements: [],
   siteRules: [],
   defaultZoom: 100,
   allowedSites: [],
@@ -433,6 +436,8 @@ export type Panel =
   | 'groups'
   | 'commands'
   | 'blocker'
+  | 'picker'
+  | 'hidden'
   | 'sites'
   | 'split'
   | 'engines'
@@ -486,6 +491,9 @@ export type State = {
   trail?: TrailSnapshot
   toolbarId?: string
   hotkeyId?: string
+  picker?: PickerState
+  hiddenId?: string
+  hiddenUndo: boolean
   enginesId?: string
   savedId?: string
   wallpaper?: Wallpaper
@@ -604,6 +612,7 @@ export type Command =
         | 'reader'
         | 'toolbar'
         | 'hotkeys'
+        | 'hiddenElements'
         | 'bookmarkBar'
         | 'tabLayout'
       >
@@ -639,6 +648,8 @@ export interface Bridge {
   memoryUsage(): Promise<number | null>
   wallpaper(id: string, request: WallpaperRequest): Promise<WallpaperResult>
   trail(id: string, request: TrailRequest): Promise<{ error?: string }>
+  hidden(id: string, action: HiddenAction): Promise<HiddenResult>
+  pick(id: string, action: PickerAction): Promise<HiddenResult>
   hotkeys(id: string, value: Hotkeys): Promise<{ error?: string }>
   toolbar(id: string, value: ToolbarItem[] | ToolbarItem): Promise<{ error?: string }>
   engines(id: string, request: EngineRequest): Promise<EngineResult>

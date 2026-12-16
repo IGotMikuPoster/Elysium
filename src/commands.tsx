@@ -1,5 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
+  EyeOff,
+  MousePointer2,
   ArrowDown,
   ArrowLeftRight,
   PanelLeft,
@@ -151,6 +153,25 @@ function choices(state: State, active: Tab, items: Record<string, ToolEntry>, qu
     },
     { title: 'New linked tab', icon: GitFork, command: { type: 'branch', id: active.id } },
   ]
+  actions.push({
+    title: 'Hidden elements',
+    icon: EyeOff,
+    hint: 'ad blocker hide show restore custom site rules',
+    command: { type: 'panel', panel: 'hidden' },
+  })
+  if (
+    active.url &&
+    !active.error &&
+    state.prefs.adBlock &&
+    !active.loading &&
+    !state.prefs.allowedSites.includes(new URL(active.url).hostname)
+  )
+    actions.push({
+      title: 'Hide an element',
+      icon: MousePointer2,
+      hint: 'ad blocker picker distraction cosmetic',
+      command: { type: 'panel', panel: 'picker' },
+    })
   if (active.url && !active.error)
     actions.push({
       title: state.prefs.bookmarks.some((item) => item.url === active.url && item.favorite)
