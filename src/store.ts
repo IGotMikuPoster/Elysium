@@ -34,6 +34,7 @@ export function loadPrefs(file: string): Preferences {
   if (!existsSync(file)) return prefs
   try {
     const data = JSON.parse(readFileSync(file, 'utf8'))
+    if (data.bookmarkBar === 'home' || data.bookmarkBar === 'always') prefs.bookmarkBar = data.bookmarkBar
     prefs.toolbar = readToolbar(data.toolbar)
     prefs.tabLayout = readTabLayout(data.tabLayout)
     prefs.reader = readerSettings(data.reader) ?? prefs.reader

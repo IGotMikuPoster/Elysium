@@ -37,7 +37,7 @@ import { ColorPicker } from './color-picker.tsx'
 import { MAX_THEMES, MAX_THEME_NAME, paletteFor, themeColors, validateTheme } from './theme-model.ts'
 import { ThemeGrid, colorProps, themeName } from './theme-style.tsx'
 
-function Settings({ prefs, space }: Pick<State, 'prefs' | 'space'>) {
+function Settings({ prefs, space, active }: Pick<State, 'prefs' | 'space' | 'active'>) {
   const layout = prefs.tabLayout
   return (
     <div className="theme-settings">
@@ -75,6 +75,22 @@ function Settings({ prefs, space }: Pick<State, 'prefs' | 'space'>) {
           />
         </label>
       )}
+      <label className="line">
+        Bookmarks bar
+        <select
+          aria-label="Bookmarks bar"
+          value={prefs.bookmarkBar}
+          onChange={(event) => {
+            const mode = event.target.value
+            if (mode === 'always' || mode === 'home' || mode === 'off')
+              void window.elysium.bookmarkBar(space, active, { type: 'mode', mode })
+          }}
+        >
+          <option value="off">Hidden</option>
+          <option value="home">New tabs only</option>
+          <option value="always">Always</option>
+        </select>
+      </label>
       <div className="line engine-setting">
         <label htmlFor="search-default">Search engine</label>
         <select
@@ -507,7 +523,7 @@ export function Customize({ state }: { state: State }) {
             {editing ? (
               <PaletteDetails draft={editing.draft} colors={colors} glow={prefs.glow} />
             ) : (
-              <Settings space={space} prefs={prefs} />
+              <Settings space={space} prefs={prefs} active={state.active} />
             )}
           </div>
         </div>

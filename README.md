@@ -12,15 +12,29 @@ A Windows desktop browser built with Electron, React and TypeScript. Organize ta
 <summary>Explore Elysium</summary>
 
 - **Workspaces** · [Saved sessions](#saved-sessions) · [Spaces and Private](#spaces-and-privacy) · [Tab canvas and split view](#working-with-tabs) · [Tab groups](#tab-groups) · [Vertical tabs](#vertical-tabs)
-- **Browsing** · [Search engines](#search-engines) · [Find across tabs](#find-across-tabs) · [Address bar and search](#address-bar-and-local-search) · [Bookmarks](#bookmarks) · [History](#history-and-recently-closed-tabs) · [Downloads](#downloads)
+- **Browsing** · [Bookmarks bar](#bookmarks-bar) · [Search engines](#search-engines) · [Find across tabs](#find-across-tabs) · [Address bar and search](#address-bar-and-local-search) · [Bookmarks](#bookmarks) · [History](#history-and-recently-closed-tabs) · [Downloads](#downloads)
 - **Reading and viewing** · [Media controls](#media-controls) · [Reader and offline articles](#reader-and-offline-articles) · [Highlights and notes](#highlights-and-notes) · [Page capture](#page-capture) · [Print and PDF](#print-and-save-as-pdf) · [Full screen](#full-screen)
 - **Preferences** · [Customize the toolbar](#customize-the-toolbar) · [Site controls](#site-controls) · [Color themes](#color-themes) · [New tab backgrounds](#new-tab-backgrounds) · [Memory saver](#memory-saver) · [Ad blocker](#ad-blocker) · [Passwords](#passwords)
 
 </details>
 
-## New in Elysium 0.23.0
+## New in Elysium 0.24.0
 
-### Customize the toolbar
+### Bookmarks bar
+
+Press **Ctrl + Shift + B** to show your favorites under the address bar. The bar starts hidden. In **Customize → Bookmarks bar**, choose **Always**, **New tabs only** or **Hidden**. New tabs only keeps the bar off web pages and split views.
+
+![Elysium new tab page with favorite links below the address bar and a searchable menu of bookmark folders and links](docs/bookmark-bar.png)
+
+- **Save a favorite.** Click the star at the left of the bar or press **Ctrl + Shift + D**. This saves the current page if needed. Press it again to remove the favorite while keeping the bookmark, folder and notes.
+- **Arrange favorites.** Drag a link or focus it and use **Shift + Left** or **Shift + Right**. Select **More favorites** to find links that don't fit. The up arrow beside a favorite moves it to the front. Reordering also updates [favorite shortcuts](#bookmarks) on new tabs. Use **Undo** in Bookmarks to reverse the latest change.
+- **Open a link.** Click for the current tab, middle-click or **Ctrl + click** for a background tab, **Alt + click** for a new active tab or **Shift + click** for split view. Right-click a favorite for more options.
+- **Browse a folder.** Choose **All bookmarks** to follow nested folders or search titles, addresses, folder names and notes. Search inside a folder to include its subfolders. **Open group** opens up to 100 links together, with the count shown before you click.
+- **Use the keyboard.** **Alt + Shift + B** focuses the bar or opens the bookmark menu when the bar is hidden. In the menu, use **Ctrl + F** to search, arrows to navigate, **Enter** to open and **Page Up** or **Page Down** for longer lists. **Esc** clears a search, backs out of a folder, then closes the menu.
+
+Regular Spaces share one library and bar setting. Private starts with an empty [temporary library](SECURITY.md#bookmarks-and-file-transfer).
+
+## Customize the toolbar
 
 Press **Ctrl + Alt + T** or right-click **Home** to choose which tools appear beside the address bar. Try **Research** for split view, reading and capture, **Media** for playback, or **Focus** for just the command palette and full screen. **Classic** restores the original six buttons.
 
@@ -413,6 +427,10 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 | Action | Keys |
 | --- | --- |
 | Open the browser menu | Alt + F |
+| Show or hide the bookmarks bar | Ctrl + Shift + B |
+| Add or remove the current page from favorites | Ctrl + Shift + D |
+| Focus the bookmarks bar or open the bookmark menu | Alt + Shift + B |
+| Move a focused favorite along the bar | Shift + Left or Right |
 | Customize the toolbar | Ctrl + Alt + T |
 | Move a focused button in the toolbar preview | Shift + Left or Right |
 | Remove a focused button in the toolbar preview | Delete or Backspace |
@@ -503,6 +521,8 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 
 Set `$env:ELYSIUM_NETWORK_TEST='1'` before `pnpm smoke` to include a request to example.com. The Windows smoke suite first verifies a hidden window on a temporary [Win32 desktop](https://learn.microsoft.com/en-us/windows/win32/winstation/desktops). Each test launch uses a separate desktop and disposable browser profile. Windows checks each test window’s desktop before the window is shown. If isolation is unavailable, the run stops. The suite never switches your active desktop.
 
+Bookmarks bar tests cover nested folders, search, overflow, link gestures, keyboard and drag reordering, undo and Private. They compare native page bounds with the visible browser controls during split view, Find, address suggestions and full screen. Local pages track visits so browsing the library can be checked for unexpected requests.
+
 Toolbar tests exercise menu pins, drag and keyboard reordering, empty and full layouts, restart, Private and recovery after a failed save. They resize the window down to 800 × 540 and check that editing the layout preserves split panes and an unfinished form.
 
 Media tests use silent audio and muted video, including live canvas streams. They cover dragging through a refresh, keyboard seeking, replay, filtered pause, Space changes, replaced players, page reloads, sleeping tabs and Private.
@@ -528,6 +548,8 @@ The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framew
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. The focused site can request full screen after a user action. Elysium denies other site permission requests, including camera, location and microphone. See [Site access](SECURITY.md#site-access) for details. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.23.0 source](https://github.com/IGotMikuPoster/Elysium/tree/05d9951715565a60c0a4fd9a3c40a7dd0e6cdfd4) for toolbar presets, custom tool order and menu pins.
 
 [View the 0.22.0 source](https://github.com/IGotMikuPoster/Elysium/tree/8199a83ccca8673a8c922ec6f526e892f371eb2d) for media controls across tabs and Spaces.
 

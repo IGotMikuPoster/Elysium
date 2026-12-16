@@ -28,6 +28,7 @@ import {
   X,
 } from 'lucide-react'
 import { splitToolbar } from './toolbar-model.ts'
+import { BookmarkBar } from './bookmark-bar.tsx'
 import { ToolbarButtons } from './toolbar-buttons.tsx'
 import { FullscreenBar } from './fullscreen-bar.tsx'
 import { themeProps } from './theme-style.tsx'
@@ -242,6 +243,7 @@ function Home({
   return (
     <main
       hidden={state.panel === 'engines'}
+      inert={state.panel === 'bar'}
       className={wallpaper ? 'home has-wallpaper' : 'home'}
       data-align={wallpaper?.settings.align}
     >
@@ -542,6 +544,7 @@ function Browser() {
     >
       <TabStrip key={'tabs-' + state.space} state={state} />
       <Address tools={tools} key={'address-' + state.space} tab={tab} state={state} />
+      {state.bar && <BookmarkBar key={state.space} tab={tab} state={state} />}
       {message && !state.fullscreen && (
         <div className="toast" role="status">
           {message}
@@ -552,7 +555,7 @@ function Browser() {
         <div className="surface">
           {state.panel === 'find' && <Find state={state} key={state.active} />}
           {split && !covered && <SplitView width={rail.content} split={split} state={state} />}
-          {!split && !tab.url && (!covered || state.panel === 'engines') && (
+          {!split && !tab.url && (!covered || state.panel === 'engines' || state.panel === 'bar') && (
             <Home
               state={state}
               privateMode={state.space === 'private'}

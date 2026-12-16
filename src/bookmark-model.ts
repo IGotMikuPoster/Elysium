@@ -121,6 +121,23 @@ function relocate(bookmark: Bookmark, path: string[]) {
   return next
 }
 
+// Preserve the library slots of non-favorites while moving one favorite to
+// another's position. The new tab shortcuts use this same order.
+export function reorderFavorites(library: BookmarkLibrary, url: string, to: string): BookmarkLibrary {
+  const favorites = library.bookmarks.filter((item) => item.favorite)
+  const from = favorites.findIndex((item) => item.url === url)
+  const target = favorites.findIndex((item) => item.url === to)
+  if (from < 0 || target < 0) throw new Error('Choose two saved favorites to reorder.')
+  if (from === target) return library
+  const [moved] = favorites.splice(from, 1)
+  favorites.splice(target, 0, moved)
+  let index = 0
+  return {
+    ...library,
+    bookmarks: library.bookmarks.map((item) => (item.favorite ? favorites[index++] : item)),
+  }
+}
+
 export function bookmarkEdit(library: BookmarkLibrary, cmd: BookmarkEdit): BookmarkLibrary {
   const { bookmarks, bookmarkFolders } = library
   switch (cmd?.type) {

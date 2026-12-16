@@ -1997,3 +1997,8 @@ code {
   color: var(--accent);
   background: var(--highlight);
 }
+
+/* Keep the new-tab search draft and background in place while browsing favorites. */
+.home[inert] + .is-menu {
+  background: color-mix(in srgb, var(--base) 42%, transparent);
+}

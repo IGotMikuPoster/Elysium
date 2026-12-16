@@ -4,6 +4,7 @@ import {
   ArrowUpFromLine,
   Bookmark,
   BookmarkPlus,
+  PanelTop,
   ChevronRight,
   Folder,
   FolderInput,
@@ -355,6 +356,17 @@ export function Bookmarks({ state }: { state: State }) {
         <h2>Bookmarks</h2>
         {privateMode ? <small>Temporary · Private</small> : null}
         <div className="spacer" />
+        <IconButton
+          title={
+            (state.prefs.bookmarkBar === 'always' ? 'Hide' : 'Show') + ' bookmarks bar (Ctrl + Shift + B)'
+          }
+          className="bm-bar-toggle"
+          aria-pressed={state.prefs.bookmarkBar === 'always'}
+          aria-keyshortcuts="Control+Shift+B"
+          onClick={() => send({ type: 'toggleBookmarkBar' })}
+        >
+          <PanelTop />
+        </IconButton>
         {!privateMode && (
           <>
             <button onClick={() => run({ type: 'importFile' })} disabled={busy}>

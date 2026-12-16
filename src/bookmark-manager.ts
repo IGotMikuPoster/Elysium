@@ -1,6 +1,6 @@
 import { open } from 'node:fs/promises'
 import { extname } from 'node:path'
-import { bookmarkEdit, mergeBookmarks } from './bookmark-model.ts'
+import { bookmarkEdit, mergeBookmarks, reorderFavorites } from './bookmark-model.ts'
 import { exportBookmarkHTML, parseBookmarkHTML } from './bookmark-html.ts'
 import { writeAtomic } from './store.ts'
 import {
@@ -44,6 +44,8 @@ export class BookmarkManager {
   private pending?: BookmarkLibrary
   private revision = 0
   private urls = new Set<string>()
+  private favorites = new Set<string>()
+  private preview: Link[] = []
   favoriteLinks: Link[] = []
 
   constructor(prefs: Preferences, changed: () => void, file?: string) {
@@ -55,10 +57,46 @@ export class BookmarkManager {
 
   private index() {
     this.urls.clear()
-    this.favoriteLinks = []
+    this.favorites.clear()
+    this.preview = []
     for (const { url, title, favorite } of this.prefs.bookmarks) {
       this.urls.add(url)
-      if (favorite && this.favoriteLinks.length < 6) this.favoriteLinks.push({ title, url })
+      if (favorite) {
+        this.favorites.add(url)
+        if (this.preview.length < 32) this.preview.push({ title, url })
+      }
+    }
+    this.favoriteLinks = this.preview.slice(0, 6)
+  }
+
+  bar(url: string) {
+    return { favorites: this.preview, count: this.favorites.size, favorite: this.favorites.has(url) }
+  }
+
+  setFavorite(url: string, value: boolean, title?: string): BookmarkResult {
+    const saved = this.urls.has(url)
+    if (typeof value !== 'boolean' || (!saved && (!value || title === undefined)))
+      return { error: 'Choose a current page or saved bookmark.' }
+    if (this.favorites.has(url) === value) return {}
+    try {
+      const next = bookmarkEdit(
+        this.library,
+        saved
+          ? { type: 'favorite', urls: [url], value }
+          : { type: 'edit', bookmark: { url, title: (title?.trim() || url).slice(0, 256), favorite: true } },
+      )
+      return this.apply(next, value ? 'Added to favorites.' : 'Removed from favorites. Bookmark kept.')
+    } catch (error) {
+      return { error: (error as Error).message }
+    }
+  }
+  reorder(url: string, to: string): BookmarkResult {
+    try {
+      const library = this.library
+      const next = reorderFavorites(library, url, to)
+      return next === library ? {} : this.apply(next, 'Favorites reordered.')
+    } catch (error) {
+      return { error: (error as Error).message }
     }
   }
 

@@ -427,13 +427,15 @@ export class Tabs {
     }
   }
 
-  layout(covered: boolean, finding: boolean, suggestions = 0, tabLayout?: TabLayout) {
+  layout(covered: boolean, finding: boolean, suggestions = 0, tabLayout?: TabLayout, bookmarks = false) {
     this.sleeper.foreground(this.current)
     const fullscreenInset = this.fullscreen.inset
     const full = fullscreenInset !== undefined
     const split = full ? null : this.visibleSplit
     const [width, height] = this.host.getContentSize()
-    const bounds = full ? [{ x: 0, y: 0, width, height }] : panes(width, height, finding, split, tabLayout)
+    const bounds = full
+      ? [{ x: 0, y: 0, width, height }]
+      : panes(width, height, finding, split, tabLayout, bookmarks)
     const shown = covered || !this.active ? [] : split ? split.ids.map((id) => this.get(id)) : [this.active]
     // Keep the full viewport stable and attached when the browser's exit strip comes and goes.
     const top = fullscreenInset ?? CHROME_HEIGHT + suggestions

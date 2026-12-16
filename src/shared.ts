@@ -121,6 +121,14 @@ export type HistoryRequest =
   | { type: 'remove'; ids: string[] }
   | { type: 'undo' | 'clear' | 'discard' }
 export type HistoryResult = { error?: string; message?: string }
+export type BookmarkBarMode = 'off' | 'home' | 'always'
+export type BookmarkBarView = 'all' | 'favorites'
+export type BookmarkBarRequest =
+  | { type: 'mode'; mode: BookmarkBarMode }
+  | { type: 'open'; url: string; target: 'current' | 'new' | 'background' | 'split' }
+  | { type: 'favorite'; url: string; value: boolean }
+  | { type: 'reorder'; url: string; to: string }
+  | { type: 'context'; url?: string }
 export type Bookmark = Link & { folder?: string[]; favorite?: boolean; note?: string }
 export type BookmarkLibrary = { bookmarks: Bookmark[]; bookmarkFolders: string[][] }
 export type BookmarkEdit =
@@ -210,6 +218,7 @@ export type TabLayout = { vertical: boolean; side: 'left' | 'right'; compact: bo
 export const defaultTabLayout: TabLayout = { vertical: false, side: 'left', compact: false, width: 260 }
 export type Preferences = BookmarkLibrary &
   SitePreferences & {
+    bookmarkBar: BookmarkBarMode
     toolbar: ToolbarItem[]
     tabLayout: TabLayout
     reader: ReaderSettings
@@ -224,6 +233,7 @@ export type Preferences = BookmarkLibrary &
     shortcuts: Link[]
   }
 export const defaults: Preferences = {
+  bookmarkBar: 'off',
   toolbar: [...defaultToolbar],
   tabLayout: defaultTabLayout,
   reader: defaultReader,
@@ -423,6 +433,7 @@ export type Panel =
   | 'vault'
   | 'history'
   | 'bookmarks'
+  | 'bar'
   | 'downloads'
   | 'tabs'
   | 'menu'
@@ -472,6 +483,8 @@ export type State = {
   fullscreen: FullscreenState | null
   memory: (MemoryRow & SleepTarget)[]
   starred: boolean
+  barView: BookmarkBarView
+  bar?: { favorites: Link[]; count: number; favorite: boolean }
   favoriteLinks: Link[]
   bookmarkUndo: boolean
   reuseBookmarks?: boolean
@@ -512,6 +525,7 @@ export type Command =
   | { type: 'fullscreen' | 'exitFullscreen' | 'fullscreenControls' }
   | { type: 'fullscreenHover'; inside: boolean }
   | { type: 'closedTab'; space: string; action: 'restore' | 'forget'; id: string }
+  | { type: 'showBookmarks'; view: BookmarkBarView }
   | { type: 'tabLayout'; space: string; value: TabLayout }
   | { type: 'railWidth'; space: string; width: number | null; commit?: boolean }
   | { type: 'manageGroup'; id: string }
@@ -527,6 +541,9 @@ export type Command =
         | 'reload'
         | 'home'
         | 'bookmark'
+        | 'toggleBookmarkBar'
+        | 'focusBar'
+        | 'favoritePage'
         | 'copyLink'
         | 'addressMenu'
         | 'minimize'
@@ -571,6 +588,7 @@ export type Command =
         | keyof SitePreferences
         | 'reader'
         | 'toolbar'
+        | 'bookmarkBar'
         | 'tabLayout'
       >
       value: string | boolean
@@ -586,7 +604,7 @@ export type VaultCommand =
 export type VaultResult = { error?: string; entries?: Login[]; password?: string; filled?: boolean }
 export type Signal =
   | { type: 'location'; tab: number }
-  | { type: 'focusFind' }
+  | { type: 'focusFind' | 'focusBar' }
   | { type: 'filterTabs' }
   | { type: 'message'; text: string }
 export interface Bridge {
@@ -605,6 +623,7 @@ export interface Bridge {
   themes(space: string, request: ThemeRequest): Promise<ThemeResult>
   history(space: string, request: HistoryRequest): Promise<HistoryResult>
   tabGroups(space: string, request: GroupChange): Promise<GroupResult>
+  bookmarkBar(space: string, tab: number, request: BookmarkBarRequest): Promise<BookmarkResult>
   bookmarks(request: BookmarkRequest): Promise<BookmarkResult>
   reading(request: ReadingRequest): Promise<ReadingResult>
   searchData(id: number, panel: Panel | null): Promise<SearchData>

@@ -30,6 +30,7 @@ const bridge: Bridge = {
   themes: (space, request) => ipcRenderer.invoke('themes', space, request),
   history: (space, request) => ipcRenderer.invoke('history', space, request),
   tabGroups: (space, request) => ipcRenderer.invoke('tabGroups', space, request),
+  bookmarkBar: (space, tab, request) => ipcRenderer.invoke('bookmarkBar', space, tab, request),
   bookmarks: (request) => ipcRenderer.invoke('bookmarks', request),
   reading: (request) => ipcRenderer.invoke('reading', request),
   searchData: (id, panel) => ipcRenderer.invoke('searchData', id, panel),

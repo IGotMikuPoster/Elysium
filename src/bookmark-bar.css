@@ -1,0 +1,105 @@
+.bookmark-bar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 34px;
+  padding: 0 15px;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 12px;
+}
+.bookmark-bar .divider {
+  flex: none;
+  height: 15px;
+  margin: 0 6px;
+}
+.bookmark-bar button {
+  height: 26px;
+  padding: 0 8px;
+  gap: 7px;
+  border-radius: 7px;
+}
+.bookmark-bar .icon {
+  width: 29px;
+  padding: 0;
+}
+.bookmark-bar svg {
+  width: 15px;
+  height: 15px;
+}
+.bookmark-bar .lucide {
+  color: var(--muted);
+}
+.bookmark-bar .bar-favorite svg,
+.bookmark-bar .bar-all .lucide-folder {
+  color: var(--accent);
+}
+.bookmark-bar .bar-favorite[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+.bookmark-bar [aria-current='page'],
+.bookmark-bar [aria-expanded='true'] {
+  color: var(--accent);
+  background: var(--highlight);
+}
+.bookmark-bar [aria-current='page'] .lucide,
+.bookmark-bar [aria-expanded='true'] .lucide {
+  color: inherit;
+}
+.bar-viewport {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: clip;
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+.bar-items {
+  display: flex;
+  flex: none;
+  width: max-content;
+  gap: 3px;
+}
+.bar-items button {
+  position: relative;
+  max-width: 166px;
+}
+.bar-items button > * {
+  pointer-events: none;
+}
+.bar-items bdi {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bar-items .bar-measure {
+  visibility: hidden;
+}
+.bar-items [data-drop] {
+  background: var(--highlight);
+}
+.bar-items [data-drop]::after {
+  content: '';
+  position: absolute;
+  height: 20px;
+  width: 2px;
+  border-radius: 2px;
+  right: -2px;
+  background: var(--accent);
+}
+.bar-items [data-drop='before']::after {
+  left: -2px;
+  right: auto;
+}
+.bookmark-bar .bar-more {
+  position: absolute;
+  right: 0;
+}
+.bookmark-bar .bar-all svg:last-child {
+  width: 13px;
+}
+.bar-empty button {
+  color: var(--accent);
+}

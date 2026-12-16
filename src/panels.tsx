@@ -15,6 +15,7 @@ import { MemoryPanel } from './memory-panel.tsx'
 import { HistoryPanel } from './history-panel.tsx'
 import { Downloads } from './downloads.tsx'
 import { GroupPanel } from './group-panel.tsx'
+import { BookmarkFlyout } from './bookmark-flyout.tsx'
 import { Bookmarks } from './bookmarks.tsx'
 import { ReaderPanel } from './reader.tsx'
 import { MediaPanel } from './media-panel.tsx'
@@ -225,6 +226,7 @@ export function Panels({
   if (type === 'overflow') return <OverflowMenu state={state} tab={tab} overflow={overflow} />
   if (type === 'reader' || type === 'readingList') return <ReaderPanel state={state} />
   if (type === 'groups') return <GroupPanel state={state} />
+  if (type === 'bar') return <BookmarkFlyout state={state} tab={tab} key={state.barView} />
   if (type === 'bookmarks') return <Bookmarks state={state} />
   if (type === 'sites') return <SitePanel state={state} key={state.siteId} />
   if (type === 'across') return state.across ? <AcrossPanel state={state} key={state.across.id} /> : null

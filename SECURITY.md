@@ -118,6 +118,8 @@ Remove an offline copy using the trash icon in **Reading list**, then choose **R
 
 Regular bookmarks, folders, favorite flags and notes are stored in plain text in `preferences.json`. All regular Spaces share this library. The most recent change can be undone from memory until the next edit or restart. Private starts with an empty library and disables file import and export.
 
+The bookmarks bar uses the same favorite flags and library order as the new tab shortcuts. Adding a favorite saves the full address, including any query string. Removing a favorite leaves its bookmark in the library. Browsing folders, searching and arranging favorites run locally. Opening a link or a folder as a tab group can contact the destination sites. Private inherits the bar visibility setting and discards its changes when Private ends.
+
 **Import** reads a UTF-8 bookmarks HTML file selected in the native file picker. Elysium parses text and link attributes locally without loading it as a website or requesting the linked pages. Review the preview before adding the links. The browser only accepts HTTP and HTTPS addresses without embedded usernames or passwords. Check the destination before opening an unfamiliar bookmark.
 
 **Export** writes the complete library, including titles, folder names, favorite flags, notes and full addresses, as readable HTML. Addresses may contain search terms, private links or personal information. Review the file before sharing it. Password vault entries, browsing history and saved article text are excluded.

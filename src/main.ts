@@ -26,9 +26,10 @@ import { isTheme, paletteFor, themeColors } from './theme-model.ts'
 import { changeThemes } from './theme-library.ts'
 import { recentLinks } from './history-model.ts'
 import { DownloadManager } from './download-manager.ts'
+import { bookmarkBarMenu } from './bookmark-bar-menu.ts'
 import { BookmarkManager } from './bookmark-manager.ts'
 import { Tabs } from './tabs.ts'
-import { readTabLayout } from './workspace.ts'
+import { readTabLayout, showsBookmarks } from './workspace.ts'
 import { AdBlocker } from './blocker.ts'
 import { readCatalog, SessionStore, spaceName, validPosition, type SessionLayout } from './sessions.ts'
 import { MediaControls } from './media-controls.ts'
@@ -56,6 +57,9 @@ import {
   type ThemeResult,
   spaceIcons,
   type SpaceMeta,
+  type BookmarkBarRequest,
+  type BookmarkBarView,
+  type BookmarkBarMode,
   type BookmarkRequest,
   type BookmarkResult,
   type ReadingRequest,
@@ -228,6 +232,7 @@ async function start() {
       'Restore paused. Your saved tabs could not be opened. Restart to retry, or turn off restore to delete that session.'
   }
   let panel: Panel | null = null
+  let barView: BookmarkBarView = 'all'
   let siteSource:
     { id: string; space: string; tab: number; revision: number; host?: string; url: string } | undefined
   let capture: CaptureSession | undefined
@@ -425,6 +430,15 @@ async function start() {
     const saved = current().prefs.tabLayout
     return previewWidth?.space === tabs.space.id ? { ...saved, width: previewWidth.width } : saved
   }
+  function barVisible() {
+    return showsBookmarks(
+      current().prefs.bookmarkBar,
+      tabs.active.home,
+      !!tabs.visibleSplit,
+      panel,
+      !!fullscreen.snapshot,
+    )
+  }
   function state(full = false): State {
     const { prefs, blocker, downloads } = current()
     const { history: visits, ...historyState } = history.snapshot(tabs.space.id)
@@ -465,11 +479,14 @@ async function start() {
         siteRules: full || panel === 'sites' ? prefs.siteRules : [],
         theme: tabs.space.theme,
         tabLayout: tabLayout(),
-        bookmarks: full || panel === 'bookmarks' || panel === 'commands' ? prefs.bookmarks : [],
-        bookmarkFolders: full || panel === 'bookmarks' ? prefs.bookmarkFolders : [],
+        bookmarks:
+          full || panel === 'bookmarks' || panel === 'bar' || panel === 'commands' ? prefs.bookmarks : [],
+        bookmarkFolders: full || panel === 'bookmarks' || panel === 'bar' ? prefs.bookmarkFolders : [],
       },
       starred: !tabs.active.home && current().manager.starred(tabs.active.url),
       bookmarkUndo: current().manager.canUndo,
+      barView,
+      bar: barVisible() ? current().manager.bar(tabs.active.home ? '' : tabs.active.url) : undefined,
       favoriteLinks:
         tabs.active.home && prefs.links && prefs.favoriteShortcuts ? current().manager.favoriteLinks : [],
       panel,
@@ -486,7 +503,7 @@ async function start() {
     if (suggestions?.id !== tabs.active.id || panel) suggestions = undefined
     const covered = panel !== null && panel !== 'find'
     if (covered || previewWidth?.space !== tabs.space.id) previewWidth = undefined
-    tabs.layout(covered, panel === 'find', suggestions?.height, tabLayout())
+    tabs.layout(covered, panel === 'find', suggestions?.height, tabLayout(), barVisible())
   }
   function activeSite() {
     return !tabs.active.home && !tabs.active.error ? siteHost(tabs.active.url) : undefined
@@ -548,7 +565,7 @@ async function start() {
         next.history = []
       } else sentHistory = { space: next.space, panel, entries: next.history }
     } else sentHistory = undefined
-    if (panel === 'bookmarks' || panel === 'commands') {
+    if (panel === 'bookmarks' || panel === 'bar' || panel === 'commands') {
       const { bookmarks, bookmarkFolders } = current().prefs
       if (
         sentLibrary?.panel === panel &&
@@ -1053,7 +1070,7 @@ async function start() {
       const { bookmarks, bookmarkFolders } = current().prefs
       const { path } = request
       if (
-        panel !== 'bookmarks' ||
+        (panel !== 'bookmarks' && panel !== 'bar') ||
         !Array.isArray(path) ||
         !path.length ||
         path.length > 12 ||
@@ -1083,6 +1100,109 @@ async function start() {
     }
     return result
   })
+  function setBarMode(mode: BookmarkBarMode): BookmarkResult {
+    if (mode !== 'off' && mode !== 'home' && mode !== 'always')
+      return { error: 'Choose a bookmarks bar setting.' }
+    const { prefs } = current()
+    if (prefs.bookmarkBar !== mode) {
+      if (!tabs.privateMode) {
+        try {
+          writeAtomic(prefsPath, JSON.stringify({ ...prefs, bookmarkBar: mode }, null, 2))
+        } catch {
+          return { error: 'Could not save your bookmarks bar setting.' }
+        }
+      }
+      prefs.bookmarkBar = mode
+    }
+    if (panel === 'bar' || panel === 'commands' || panel === 'menu') changePanel(null)
+    else update()
+    return {}
+  }
+
+  function favoritePage(): BookmarkResult {
+    const { home, url, error, title } = tabs.active
+    if (home || error || !webURL(url)) return { error: 'Open a web page to add it to favorites.' }
+    const { manager } = current()
+    return manager.setFavorite(url, !manager.bar(url).favorite, title)
+  }
+
+  function barAction(req: BookmarkBarRequest): BookmarkResult {
+    if (req.type === 'mode' && (panel === 'themes' || panel === 'bookmarks' || barVisible()))
+      return setBarMode(req.mode)
+    if (!barVisible()) return { error: 'Open the bookmarks bar first.' }
+    const { manager, prefs } = current()
+    const active = tabs.active
+    switch (req.type) {
+      case 'context': {
+        const { url } = req
+        const { favorites } = manager.bar('')
+        if (url !== undefined && !favorites.some((item) => item.url === url))
+          return { error: 'Choose a visible favorite.' }
+        const source = panel
+        const valid = () =>
+          ready &&
+          !closing &&
+          panel === source &&
+          tabs.active === active &&
+          manager === current().manager &&
+          barVisible()
+        const entries = bookmarkBarMenu(
+          prefs.bookmarkBar,
+          url,
+          favorites[0]?.url,
+          (command) => {
+            if (valid()) reportBar(barAction(command))
+          },
+          () => {
+            if (valid()) changePanel('bookmarks')
+          },
+        )
+        Menu.buildFromTemplate(entries).popup({ window: win })
+        return {}
+      }
+      case 'open': {
+        const { url, target } = req
+        if (
+          !manager.starred(url) ||
+          !webURL(url) ||
+          !['current', 'new', 'background', 'split'].includes(target)
+        )
+          return { error: 'Choose a saved bookmark to open.' }
+        if (target === 'background') {
+          tabs.add(url, false, active.id)
+          return { message: 'Opened in a background tab.' }
+        }
+        if (panel) changePanel(null, false)
+        if (target === 'new') tabs.add(url, true, active.id)
+        else if (target === 'split') tabs.pair(undefined, url)
+        else tabs.navigate(url)
+        return {}
+      }
+      case 'favorite': {
+        const { url, value } = req
+        const title = !active.home && !active.error && active.url === url ? active.title : undefined
+        return manager.setFavorite(url, value, title)
+      }
+      case 'reorder':
+        return manager.reorder(req.url, req.to)
+      default:
+        return { error: 'Unknown bookmarks bar action.' }
+    }
+  }
+  function reportBar(result: BookmarkResult) {
+    const text = result.error ?? result.message
+    if (text) message(text)
+    return result
+  }
+  ipcMain.handle(
+    'bookmarkBar',
+    (event, space: string, tab: number, req: BookmarkBarRequest): BookmarkResult => {
+      if (!trusted(event) || !ready || closing || !req || space !== tabs.space.id || tab !== tabs.active.id)
+        return { error: 'Choose the current tab first.' }
+      return reportBar(barAction(req))
+    },
+  )
+
   ipcMain.handle('bookmarks', async (event, request: BookmarkRequest): Promise<BookmarkResult> => {
     if (!trusted(event) || !request || closing || panel !== 'bookmarks')
       return { error: 'Open Bookmarks first.' }
@@ -1363,6 +1483,9 @@ async function start() {
         'verticalTabs',
         'compactTabs',
         'filterTabs',
+        'toggleBookmarkBar',
+        'showBookmarks',
+        'focusBar',
         'nextPane',
         'private',
         'endPrivate',
@@ -1602,6 +1725,25 @@ async function start() {
         save()
         changePanel(null)
         return
+      case 'showBookmarks':
+        if (cmd.view !== 'all' && cmd.view !== 'favorites') return
+        barView = cmd.view
+        return changePanel('bar')
+      case 'toggleBookmarkBar':
+        reportBar(setBarMode(prefs.bookmarkBar === 'always' ? 'off' : 'always'))
+        return
+      case 'favoritePage':
+        if (panel === 'commands') changePanel(null)
+        reportBar(favoritePage())
+        return
+      case 'focusBar':
+        if (!barVisible() || panel === 'bar') {
+          barView = 'all'
+          return changePanel('bar')
+        }
+        chrome.focus()
+        signal({ type: 'focusBar' })
+        return
       case 'bookmark': {
         const { url, title, home } = tabs.active
         if (!webURL(url) || home) return changePanel('bookmarks')
@@ -1772,6 +1914,16 @@ async function start() {
       if (!input.isAutoRepeat) command({ type: key === 'escape' ? 'exitFullscreen' : 'fullscreen' })
       return
     }
+    if (input.shift && control && !input.alt && (key === 'b' || key === 'd')) {
+      event.preventDefault()
+      if (!input.isAutoRepeat) command({ type: key === 'b' ? 'toggleBookmarkBar' : 'favoritePage' })
+      return
+    }
+    if (input.shift && input.alt && !control && key === 'b') {
+      event.preventDefault()
+      if (!input.isAutoRepeat) command({ type: 'focusBar' })
+      return
+    }
     if (control && input.shift && !input.alt && key === 'f') {
       event.preventDefault()
       if (!input.isAutoRepeat) changePanel(panel === 'across' ? null : 'across')
@@ -1826,6 +1978,7 @@ async function start() {
         panel === 'sites' ||
         panel === 'saved' ||
         panel === 'media' ||
+        panel === 'bar' ||
         panel === 'toolbar' ||
         panel === 'engines') &&
       (key === 'escape' || (control && key === 'f'))

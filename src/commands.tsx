@@ -8,6 +8,8 @@ import {
   ListFilter,
   ArrowUp,
   Bookmark,
+  BookMarked,
+  Star,
   CornerDownLeft,
   Copy,
   GitFork,
@@ -120,6 +122,19 @@ function choices(
         hint: hints[name as Panel],
         command: name === 'split' ? { type: 'toggleSplit' } : { type: 'panel', panel: name as Panel },
       })),
+    {
+      title: state.prefs.bookmarkBar === 'always' ? 'Hide bookmarks bar' : 'Show bookmarks bar',
+      icon: PanelTop,
+      badge: 'Ctrl Shift B',
+      hint: 'favorites toolbar links',
+      command: { type: 'toggleBookmarkBar' },
+    },
+    {
+      title: 'Browse bookmark folders',
+      icon: BookMarked,
+      hint: 'bookmarks bar favorites search',
+      command: { type: 'showBookmarks', view: 'all' },
+    },
     { title: active.pinned ? 'Unpin tab' : 'Pin tab', icon: Pin, command: { type: 'pin', id: active.id } },
     {
       title: active.muted ? 'Unmute tab' : 'Mute tab',
@@ -130,6 +145,16 @@ function choices(
     { title: 'Duplicate tab', icon: Copy, command: { type: 'duplicate', id: active.id } },
     { title: 'New linked tab', icon: GitFork, command: { type: 'branch', id: active.id } },
   ]
+  if (active.url && !active.error)
+    actions.push({
+      title: state.prefs.bookmarks.some((item) => item.url === active.url && item.favorite)
+        ? 'Remove page from favorites'
+        : 'Add page to favorites',
+      icon: Star,
+      badge: 'Ctrl Shift D',
+      hint: 'bookmarks bar shortcuts',
+      command: { type: 'favoritePage' },
+    })
   if (active.url && !active.error)
     actions.push({
       title: 'Copy clean link',

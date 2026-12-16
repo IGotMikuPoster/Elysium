@@ -1,6 +1,26 @@
-import { defaultTabLayout, type Split, type Tab, type TabLayout } from './shared.ts'
+import {
+  defaultTabLayout,
+  type BookmarkBarMode,
+  type Panel,
+  type Split,
+  type Tab,
+  type TabLayout,
+} from './shared.ts'
 
 export const CHROME_HEIGHT = 92
+export const BOOKMARK_BAR_HEIGHT = 34
+export function showsBookmarks(
+  mode: BookmarkBarMode,
+  home: boolean,
+  split: boolean,
+  panel: Panel | null,
+  fullscreen: boolean,
+) {
+  if (fullscreen) return false
+  if (panel === 'bar') return true
+  if (panel && panel !== 'find') return false
+  return mode === 'always' || (mode === 'home' && home && !split)
+}
 export const FIND_HEIGHT = 42
 export const PANE_BAR = 38
 export const GUTTER = 12
@@ -51,9 +71,14 @@ export function panes(
   finding: boolean,
   split: Split | null,
   layout: TabLayout = defaultTabLayout,
+  bookmarks = false,
 ) {
   const { offset, content } = railLayout(width, layout)
-  const y = CHROME_HEIGHT + (finding ? FIND_HEIGHT : 0) + (split ? PANE_BAR : 0)
+  const y =
+    CHROME_HEIGHT +
+    (bookmarks ? BOOKMARK_BAR_HEIGHT : 0) +
+    (finding ? FIND_HEIGHT : 0) +
+    (split ? PANE_BAR : 0)
   const base = { x: offset, y, width: content, height: Math.max(0, height - y) }
   if (!split) return [base]
   const gutter = Math.min(GUTTER, content)

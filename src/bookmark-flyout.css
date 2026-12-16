@@ -1,0 +1,193 @@
+.dialog.bookmark-flyout {
+  display: flex;
+  flex-direction: column;
+  width: min(438px, calc(100vw - 24px));
+  max-height: min(640px, calc(100vh - 140px));
+  overflow: hidden;
+  padding: 0;
+  border-radius: 17px;
+  font-size: 13px;
+}
+.bookmark-flyout svg {
+  width: 16px;
+  height: 16px;
+}
+.bookmark-flyout > :not(.bf-list) {
+  flex-shrink: 0;
+}
+.bookmark-flyout bdi {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bf-top {
+  gap: 4px;
+  padding: 11px 12px 9px;
+}
+.bf-top > button:not(.icon),
+.bf-foot > button {
+  padding: 8px 11px;
+}
+.bf-top > button:not(.icon) {
+  color: var(--muted);
+}
+.bf-top > button[aria-pressed='true']:not(.icon) {
+  color: var(--accent);
+  background: var(--highlight);
+}
+.bf-top .icon,
+.bf-foot > :last-child,
+.bf-folder small,
+.bf-path .bf-group {
+  margin-left: auto;
+}
+.bf-search {
+  margin: 0 12px 9px;
+  padding: 0 10px 0 12px;
+  border-radius: 10px;
+  background: var(--base);
+  border: 1px solid var(--line);
+  height: 37px;
+  color: var(--muted);
+}
+.bf-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--highlight);
+}
+.bf-search input {
+  flex: 1;
+  color: var(--ink);
+  height: 100%;
+}
+.bf-search .icon {
+  margin-right: -7px;
+  width: 27px;
+  height: 27px;
+}
+.bf-path {
+  padding: 0 13px 6px 9px;
+  gap: 5px;
+  font-weight: 700;
+}
+.bf-group {
+  padding: 6px 9px;
+  color: var(--accent);
+  background: var(--highlight);
+  font-size: 12px;
+}
+.bookmark-flyout > .warning {
+  padding: 5px 16px;
+}
+.bf-list {
+  border-top: 1px solid var(--line);
+  padding: 7px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--edge) transparent;
+  scrollbar-width: thin;
+}
+.bf-folder {
+  width: 100%;
+  padding: 9px 10px;
+  gap: 10px;
+  justify-content: flex-start;
+}
+.bf-folder svg:first-child {
+  color: var(--accent);
+  fill: var(--highlight);
+  width: 18px;
+  height: 18px;
+  margin-inline: 5px;
+}
+.bf-folder svg:last-child,
+.bf-row .icon {
+  color: var(--muted);
+}
+.bf-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 4px;
+}
+.bf-row .icon[aria-pressed='true'] svg {
+  color: var(--accent);
+  fill: var(--accent);
+}
+.bf-open {
+  flex: 1;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 7px 10px;
+  gap: 10px;
+}
+.bf-logo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--hi);
+  color: var(--muted);
+}
+.bf-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.bf-name small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.bf-name small svg {
+  width: 12px;
+  height: 12px;
+}
+.bf-name small bdi:first-child {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+.bf-name small bdi:first-child:not(:only-child) {
+  max-width: 60%;
+}
+.bf-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: 28px 8px;
+  gap: 4px;
+}
+.bf-empty svg {
+  width: 25px;
+  height: 25px;
+  color: var(--accent);
+  margin-bottom: 5px;
+}
+.bf-foot {
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--base) 42%, transparent);
+  padding: 7px 12px;
+}
+.bf-foot > button {
+  color: var(--accent);
+}
+.bf-foot > small {
+  margin-right: 6px;
+}
+.bf-foot small {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-height: 635px) {
+  .bf-top,
+  .bf-foot {
+    padding-block: 5px;
+  }
+  .bf-open,
+  .bf-folder {
+    padding-block: 5px;
+  }
+}

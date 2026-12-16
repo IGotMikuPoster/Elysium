@@ -575,3 +575,8 @@
     display: none;
   }
 }
+
+.bm-top .bm-bar-toggle[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--highlight);
+}
