@@ -37,6 +37,7 @@ type Choice = {
 
 const hints: Partial<Record<Panel, string>> = {
   themes: 'colors theme appearance settings palette custom create edit glow',
+  capture: 'screenshot clip snapshot full page visible area crop redact copy save png image',
   print: 'printer preview save as PDF export paper page portrait landscape',
   memory: 'sleep tabs wake inactive RAM performance background unload',
   blocker: 'ads trackers protection',
@@ -104,7 +105,7 @@ function choices(
       .filter(
         ([key]) =>
           (state.space !== 'private' || !['vault', 'readingList'].includes(key)) &&
-          (!['reader', 'print'].includes(key) || (active.url && !active.error)),
+          (!['reader', 'print', 'capture'].includes(key) || (active.url && !active.error)),
       )
       .map(([name, [label, icon, badge]]): Choice => ({
         title: name === 'split' && paired ? 'Exit split view' : label,

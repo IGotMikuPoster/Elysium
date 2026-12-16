@@ -20,7 +20,7 @@ The main process handles [page full screen events](https://www.electronjs.org/do
 
 Only a user-initiated fill sends the chosen login to the site. Elysium checks the complete HTTPS origin, including the port, in the main process and again in a top-level isolated preload. Filling requires a single visible password input in a same-origin POST form. The site receives the values and can read them before submission. Verify the destination every time. Never enter your vault passphrase into a website.
 
-In split view, the toolbar and password vault follow the active pane. Opening a vault or a full panel detaches both page views from the visible interface. The site in the other pane keeps running. Both panes use the site partition for their Space.
+In split view, the toolbar and password vault follow the active pane. Opening a vault or a full panel hides both page views. Page capture briefly keeps the active page attached outside the visible window while rendering. The site in the other pane keeps running. Both panes use the site partition for their Space.
 
 ## Site controls
 
@@ -85,6 +85,16 @@ Regular bookmarks, folders, favorite flags and notes are stored in plain text in
 **Import** reads a UTF-8 bookmarks HTML file selected in the native file picker. Elysium parses text and link attributes locally without loading it as a website or requesting the linked pages. Review the preview before adding the links. The browser only accepts HTTP and HTTPS addresses without embedded usernames or passwords. Check the destination before opening an unfamiliar bookmark.
 
 **Export** writes the complete library, including titles, folder names, favorite flags, notes and full addresses, as readable HTML. Addresses may contain search terms, private links or personal information. Review the file before sharing it. Password vault entries, browsing history and saved article text are excluded.
+
+## Page capture
+
+Opening Page capture takes a snapshot of the active web page. It can contain private text, form entries, pictures, embedded content and account information. Review the entire image before sharing. Full page can include details beyond the visible area.
+
+Elysium uses [Electron’s page capture API](https://www.electronjs.org/docs/latest/api/web-contents#contentscapturepagerect-opts) for the visible area. Full page briefly attaches [Electron’s debugger](https://www.electronjs.org/docs/latest/api/debugger) to the active tab to measure and capture the document with Chromium. The main process chooses the tab and the two fixed Page commands. No desktop capture permission or remote debugging listener is needed. A site may react to changes in layout while Chromium renders it.
+
+The preview and edit history stay in memory. A new capture replaces the previous preview. The editor closes on navigation, reload or tab change. Elysium applies the crop and replaces each redacted pixel with opaque black in a new bitmap before exporting. The original snapshot stays available for Undo while the editor is open. Cover the entire area around sensitive details and check it at 100% before exporting.
+
+**Copy image** sends the edited PNG to the [system clipboard](https://www.electronjs.org/docs/latest/api/clipboard). Other applications or clipboard history may retain it. **Save PNG** writes an ordinary file outside the vault. The default name uses the local date and time so the page title stays out of the filename. A crash while writing can leave a temporary copy of the edited image in the destination folder. Ending Private or clearing browsing data leaves exports and clipboard contents alone.
 
 ## Printing and PDF export
 

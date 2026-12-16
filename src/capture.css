@@ -1,0 +1,393 @@
+.dialog.capture-panel {
+  --capture-pad: 22px;
+  --capture-gap: 12px;
+  display: flex;
+  flex-direction: column;
+  width: min(1240px, 100%);
+  height: min(812px, calc(100vh - 128px));
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+}
+.capture-panel header {
+  flex: none;
+  gap: 10px;
+  padding: 16px var(--capture-pad);
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+.capture-panel header h2 {
+  font-size: 21px;
+}
+.capture-panel header .icon {
+  margin: 0;
+}
+.capture-mark {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  color: var(--accent);
+  border-radius: 14px;
+  background: var(--highlight);
+}
+.capture-mark svg {
+  width: 23px;
+  height: 23px;
+}
+.capture-source {
+  flex: 1;
+  min-width: 0;
+  border-left: 1px solid var(--line);
+  padding-left: 18px;
+  margin-left: 9px;
+}
+.capture-source bdi,
+.capture-source small {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.capture-source bdi {
+  font-weight: 680;
+}
+.capture-private {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--accent);
+  background: var(--highlight);
+  font-weight: 700;
+  font-size: 12px;
+  border-radius: 20px;
+  padding: 5px 10px;
+}
+.capture-private svg,
+.capture-panel button svg {
+  width: 16px;
+  height: 16px;
+}
+.capture-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(278px, 31vw, 326px);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+.capture-stage,
+.capture-body aside {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+.capture-stage {
+  background: var(--chrome);
+}
+.capture-view {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  container-type: size;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--capture-pad);
+  scrollbar-width: thin;
+  background-color: var(--base);
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 17px 17px;
+}
+.capture-view:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -2px;
+}
+.capture-image {
+  position: relative;
+  flex: none;
+  margin: auto;
+  align-self: flex-start;
+  overflow: hidden;
+  touch-action: none;
+  cursor: crosshair;
+  box-shadow:
+    0 6px 26px #0003,
+    0 0 0 1px var(--line);
+}
+.capture-image[aria-disabled='true'] {
+  cursor: default;
+}
+.capture-image > * {
+  position: absolute;
+  pointer-events: none;
+}
+.capture-image canvas {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.capture-redaction {
+  background-color: black;
+}
+.capture-crop {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 0 20000px #050512b8;
+  outline: 1px solid white;
+  outline-offset: -1px;
+}
+.capture-message {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 390px;
+  text-align: center;
+}
+.capture-message > svg {
+  width: 32px;
+  height: 32px;
+  color: var(--accent);
+}
+.capture-status {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: var(--capture-gap) var(--capture-pad);
+  gap: 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.capture-status span {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.capture-status span svg {
+  width: 15px;
+  height: 15px;
+}
+.capture-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 13px;
+  padding: 4px;
+  background-color: var(--base);
+  border: 1px solid var(--line);
+}
+.capture-toggle button {
+  flex: 1;
+  height: 40px;
+  gap: 7px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.capture-toggle button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--highlight);
+}
+.capture-status .capture-toggle {
+  margin-left: auto;
+  padding: 3px;
+  border-radius: 10px;
+}
+.capture-status .capture-toggle button {
+  height: 28px;
+  padding-inline: 8px;
+  border-radius: 7px;
+}
+.capture-status .capture-toggle svg {
+  width: 14px;
+  height: 14px;
+}
+
+.capture-body aside {
+  border-left: 1px solid var(--line);
+  font-size: 13px;
+}
+.capture-settings {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  padding: var(--capture-pad);
+  gap: var(--capture-gap);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.capture-settings > * {
+  flex: none;
+}
+.capture-settings > small {
+  line-height: 1.6;
+  min-height: 3.2em;
+}
+.capture-tools {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  margin-top: var(--capture-gap);
+  padding-top: var(--capture-pad);
+  gap: 3px;
+}
+.capture-tools strong {
+  margin-right: auto;
+}
+.capture-clear {
+  height: 30px;
+  align-self: center;
+  padding-inline: 12px;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.capture-actions {
+  display: flex;
+  flex-direction: column;
+  padding: var(--capture-pad);
+  border-top: 1px solid var(--line);
+  gap: var(--capture-gap);
+}
+.capture-actions small {
+  line-height: 1.4;
+}
+.capture-details {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 39px;
+  font-variant-numeric: tabular-nums;
+}
+.capture-details > svg {
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
+}
+.capture-size {
+  font-size: 15px;
+}
+.capture-details small {
+  display: block;
+}
+.capture-details b {
+  margin-left: auto;
+  color: var(--accent);
+  background: var(--highlight);
+  padding: 4px 8px;
+  font-weight: 800;
+  font-size: 11px;
+  border-radius: 6px;
+}
+.capture-output {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.capture-output button {
+  padding-inline: 6px;
+  gap: 7px;
+}
+.bm-dialog.capture-dialog {
+  overflow: auto;
+  padding: 24px;
+}
+.capture-dialog p {
+  color: var(--muted);
+  line-height: 1.6;
+}
+.capture-dialog .line {
+  justify-content: flex-end;
+}
+.capture-dialog > p {
+  margin: 14px 0 22px;
+}
+.bm-dialog.capture-dialog form {
+  padding: 10px 0 0;
+  max-height: none;
+}
+.capture-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 1000px), (max-height: 760px) {
+  .dialog.capture-panel {
+    --capture-pad: 14px;
+    --capture-gap: 9px;
+  }
+  .capture-panel header {
+    padding-block: 11px;
+  }
+  .capture-toggle button {
+    height: 34px;
+  }
+  .capture-settings > small {
+    line-height: 1.45;
+    min-height: 2.9em;
+  }
+  .capture-tools {
+    padding-top: 10px;
+  }
+}
+@media (max-height: 680px) {
+  .dialog.capture-panel {
+    --capture-pad: 12px;
+    --capture-gap: 5px;
+  }
+  .capture-settings {
+    padding-block: 8px;
+  }
+  .capture-panel header {
+    padding-block: 7px;
+  }
+  .capture-panel header h2 {
+    font-size: 18px;
+  }
+  .capture-mark {
+    width: 36px;
+    height: 36px;
+  }
+  .capture-toggle {
+    padding: 2px;
+  }
+  .capture-toggle button {
+    height: 30px;
+  }
+  .capture-tools {
+    padding-top: 5px;
+  }
+  .capture-tools .icon {
+    width: 26px;
+    height: 26px;
+  }
+  .capture-settings .secondary,
+  .capture-output button {
+    padding-block: 6px;
+  }
+  .capture-clear {
+    height: 24px;
+  }
+  .capture-actions {
+    padding-block: 8px;
+  }
+  .capture-details {
+    min-height: 25px;
+  }
+  .capture-details span {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .capture-size {
+    font-size: 13px;
+  }
+  .capture-details > svg {
+    width: 18px;
+    height: 18px;
+  }
+  .capture-status .capture-toggle button {
+    height: 25px;
+  }
+}

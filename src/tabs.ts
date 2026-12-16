@@ -67,7 +67,8 @@ export class Tabs {
   private clip = new View()
   private clipping = false
   private focusChanged: () => void
-  private openPrint: () => void
+  private openOutput: (panel: 'print' | 'capture') => void
+  private staged = new Map<WebContentsView, { focus: boolean }>()
   private fullscreen: Fullscreen
   private history: BrowsingHistory
   get space() {
@@ -124,9 +125,9 @@ export class Tabs {
     input: (event: Electron.Event, input: Input) => void,
     focusChanged: () => void,
     fullscreen: Fullscreen,
-    openPrint: () => void,
+    openOutput: (panel: 'print' | 'capture') => void,
   ) {
-    this.openPrint = openPrint
+    this.openOutput = openOutput
     this.fullscreen = fullscreen
     this.history = history
     this.sleeper = new TabSleep(changed)
@@ -328,6 +329,32 @@ export class Tabs {
     return this.split && this.split.ids.includes(this.active?.id) ? this.split : null
   }
 
+  // A full capture temporarily changes Chromium's viewport. Keep the surface
+  // attached outside the window until Chromium finishes restoring the page,
+  // even when the editor closes or the user moves to another tab meanwhile.
+  stageCapture() {
+    const view = this.active.view
+    if (!view || this.attached.has(view) || this.staged.has(view)) return
+    const bounds = view.getBounds()
+    const pending = { focus: false }
+    this.staged.set(view, pending)
+    view.setBounds({ ...bounds, x: -bounds.width - 16, y: 0 })
+    this.host.contentView.addChildView(view)
+    return () => {
+      this.staged.delete(view)
+      if (this.host.isDestroyed()) return
+      this.host.contentView.removeChildView(view)
+      this.changed()
+      if (
+        pending.focus &&
+        this.active.view === view &&
+        this.attached.has(view) &&
+        this.host.webContents.isFocused()
+      )
+        view.webContents.focus()
+    }
+  }
+
   layout(covered: boolean, finding: boolean, suggestions = 0, tabLayout?: TabLayout) {
     this.sleeper.foreground(this.current)
     const fullscreenInset = this.fullscreen.inset
@@ -359,7 +386,7 @@ export class Tabs {
           /* did-fail-load handles errors */
         })
       }
-      if (!page.view) return
+      if (!page.view || this.staged.has(page.view)) return
       const rect = bounds[index]
       page.view.setBounds(clip ? { ...rect, y: rect.y - top } : rect)
       next.add(page.view)
@@ -453,6 +480,7 @@ export class Tabs {
     this.environment().sites.attach(page, wc, this.changed)
     wc.on('audio-state-changed', this.changed)
     wc.on('focus', () => {
+      if (this.staged.has(view)) return this.host.webContents.focus()
       if (this.attached.has(view) && this.visibleSplit?.ids.includes(page.id)) this.activate(page)
     })
     wc.setWindowOpenHandler(({ url, disposition }) => {
@@ -548,23 +576,17 @@ export class Tabs {
           { label: 'Forward', enabled: wc.navigationHistory.canGoForward(), click: () => this.move(1) },
           { label: 'Reload', click: () => wc.reload() },
         )
-      if (!params.isEditable)
+      if (!params.isEditable) {
+        const preview = (panel: 'print' | 'capture') => {
+          if (page === this.active && this.attached.has(view) && !wc.isDestroyed() && wc.getURL() === source)
+            this.openOutput(panel)
+        }
         menu.push(
           { type: 'separator' },
-          {
-            label: 'Print…',
-            accelerator: 'CmdOrCtrl+P',
-            click: () => {
-              if (
-                page === this.active &&
-                this.attached.has(view) &&
-                !wc.isDestroyed() &&
-                wc.getURL() === source
-              )
-                this.openPrint()
-            },
-          },
+          { label: 'Page capture…', accelerator: 'CmdOrCtrl+Shift+X', click: () => preview('capture') },
+          { label: 'Print…', accelerator: 'CmdOrCtrl+P', click: () => preview('print') },
         )
+      }
       Menu.buildFromTemplate(menu).popup({ window: this.host })
     })
     return wc
@@ -845,6 +867,8 @@ export class Tabs {
 
   focus() {
     const view = this.active?.view
+    const pending = view && this.staged.get(view)
+    if (pending) pending.focus = true
     if (view && this.attached.has(view)) view.webContents.focus()
     else this.host.webContents.focus()
   }

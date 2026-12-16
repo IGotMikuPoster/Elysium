@@ -1,14 +1,6 @@
-import { dialog, type BrowserWindow, type WebContents } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { open, rename, rm } from 'node:fs/promises'
-import { dirname, extname, join } from 'node:path'
-import {
-  pdfOptions,
-  printerOptions,
-  printFilename,
-  printSettings,
-  type PrintSettings,
-} from './print-model.ts'
+import { PageSession } from './page-session.ts'
+import { pdfOptions, printerOptions, printSettings, type PrintSettings } from './print-model.ts'
 import type { PrintRequest, PrintResult } from './shared.ts'
 
 type Preview = { token: string; settings: PrintSettings; bytes: Buffer }
@@ -17,44 +9,15 @@ const limit = 64 * 1024 * 1024
 
 // The shell may request actions by ID. Document bytes, output paths and native options
 // always come from Chromium, the Windows dialog and validated settings respectively.
-export class PrintSession {
-  readonly id = randomUUID()
+export class PrintSession extends PageSession {
   private generation = 0
-  private active = true
   private preview?: Preview
   private output = false
   private rendering: Promise<void> = Promise.resolve()
-  private wc: WebContents
-  private win: BrowserWindow
-  private title: string
-  private current: () => boolean
-  private invalidate: (details: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>) => void
 
-  constructor(
-    win: BrowserWindow,
-    wc: WebContents,
-    title: string,
-    current: () => boolean,
-    dismiss: () => void,
-  ) {
-    this.wc = wc
-    this.win = win
-    this.title = title
-    this.current = current
-    this.invalidate = (event) => {
-      if (event.isMainFrame && this.active) dismiss()
-    }
-    wc.on('did-start-navigation', this.invalidate)
-  }
-
-  valid() {
-    return this.active && !this.wc.isDestroyed() && !this.win.isDestroyed() && this.current()
-  }
-
-  dispose() {
-    this.active = false
+  override dispose() {
     this.preview = undefined
-    this.wc.off('did-start-navigation', this.invalidate)
+    super.dispose()
   }
 
   private async render(settings: PrintSettings, generation: number): Promise<PrintResult> {
@@ -76,35 +39,6 @@ export class PrintSession {
           ? 'Could not print that range. Check the page numbers or try all pages.'
           : 'Could not create a preview. Wait for the page to finish loading and try again.',
       }
-    }
-  }
-
-  private async save(preview: Preview): Promise<PrintResult> {
-    const choice = await dialog.showSaveDialog(this.win, {
-      title: 'Save PDF',
-      defaultPath: printFilename(this.title),
-      filters: [{ name: 'PDF document', extensions: ['pdf'] }],
-      properties: ['showOverwriteConfirmation', 'dontAddToRecent'],
-    })
-    if (!this.valid()) return expired
-    if (choice.canceled || !choice.filePath) return { cancelled: true }
-    const path = choice.filePath
-    if (extname(path).toLowerCase() !== '.pdf') return { error: 'Choose a filename ending in .pdf.' }
-    // Avoid leaving a partial document or truncating an existing file on write failure.
-    const temp = join(dirname(path), '.elysium-' + randomUUID() + '.tmp')
-    const file = await open(temp, 'wx', 0o600)
-    try {
-      try {
-        await file.writeFile(preview.bytes)
-        await file.sync()
-      } finally {
-        await file.close()
-      }
-      if (!this.valid()) return expired
-      await rename(temp, path)
-      return { saved: true }
-    } finally {
-      await rm(temp, { force: true }).catch(() => {})
     }
   }
 
@@ -141,7 +75,7 @@ export class PrintSession {
     if (!this.win.isFocused()) return { error: 'Return to Elysium and try again.' }
     this.output = true
     try {
-      return request.type === 'save' ? await this.save(preview) : await this.print(preview)
+      return request.type === 'save' ? await this.saveFile(preview.bytes, 'pdf') : await this.print(preview)
     } catch {
       return {
         error:

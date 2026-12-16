@@ -1,4 +1,5 @@
 import type { SitePreferences, SiteRequest, SiteResult } from './site-model.ts'
+import type { CaptureRequest, CaptureResult } from './capture-model.ts'
 import type { PrintSettings } from './print-model.ts'
 
 export type PrintRequest =
@@ -294,6 +295,7 @@ export type Download = {
 export type DownloadAction =
   'pause' | 'resume' | 'cancel' | 'remove' | 'show' | 'clear' | 'pauseAll' | 'resumeAll'
 export type Panel =
+  | 'capture'
   | 'print'
   | 'memory'
   | 'reader'
@@ -318,6 +320,7 @@ export type FullscreenState = { kind: 'browser' | 'page'; origin: string; bar: b
 export const FULLSCREEN_BAR_HEIGHT = 48
 
 export type State = {
+  captureId?: string
   printId?: string
   fullscreen: FullscreenState | null
   memory: (MemoryRow & SleepTarget)[]
@@ -438,6 +441,7 @@ export type Signal =
 export interface Bridge {
   sites(id: string, request: SiteRequest): Promise<SiteResult>
   state(): Promise<State>
+  capture(id: string, request: CaptureRequest): Promise<CaptureResult>
   print(id: string, request: PrintRequest): Promise<PrintResult>
   memory(space: string, request: MemoryRequest): Promise<MemoryResult>
   memoryUsage(): Promise<number | null>

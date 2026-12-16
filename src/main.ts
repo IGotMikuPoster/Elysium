@@ -17,6 +17,8 @@ import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { SiteSettings } from './site-settings.ts'
 import { changeSite, siteHost, type SiteRequest, type SiteResult } from './site-model.ts'
+import type { CaptureRequest, CaptureResult } from './capture-model.ts'
+import { CaptureSession } from './capturing.ts'
 import { PrintSession } from './printing.ts'
 import { Fullscreen } from './fullscreen.ts'
 import { BrowsingHistory } from './history.ts'
@@ -87,6 +89,7 @@ const previewCsp =
   "default-src 'none'; script-src elysium://shell/print-frame.js; base-uri 'none'; frame-ancestors elysium://shell; sandbox allow-scripts"
 const panels: Panel[] = [
   'print',
+  'capture',
   'reader',
   'readingList',
   'menu',
@@ -179,6 +182,7 @@ async function start() {
   let panel: Panel | null = null
   let siteSource:
     { id: string; space: string; tab: number; revision: number; host?: string; url: string } | undefined
+  let capture: CaptureSession | undefined
   let printing: PrintSession | undefined
   let groupIntent: GroupIntent | undefined
   let memoryIntent: number | undefined
@@ -265,7 +269,7 @@ async function start() {
       }
     },
     fullscreen,
-    () => changePanel('print'),
+    (panel) => changePanel(panel),
   )
   function refreshHistory() {
     if (ready && !closing && history.refresh()) sendState()
@@ -325,6 +329,7 @@ async function start() {
     closing = true
     ready = false
     printing?.dispose()
+    capture?.dispose()
     fullscreen.dispose()
     regular.downloads.dispose()
     temporary?.downloads.dispose()
@@ -378,6 +383,7 @@ async function start() {
       groupUndo: tabs.groupUndo,
       groupIntent,
       siteId: siteSource?.id,
+      captureId: capture?.id,
       printId: printing?.id,
       memory: panel === 'memory' ? tabs.memoryRows() : [],
       memoryIntent,
@@ -434,7 +440,7 @@ async function start() {
     if (!ready || win.isDestroyed()) return
     fullscreen.sync()
     if (siteSource && !validSiteSource()) return changePanel(null)
-    if (printing && !printing.valid()) return changePanel(null)
+    if ((printing && !printing.valid()) || (capture && !capture.valid())) return changePanel(null)
     if (
       readingSource &&
       (readingSource.space !== tabs.space.id ||
@@ -493,32 +499,33 @@ async function start() {
     if (next === 'find' && (tabs.active.home || tabs.active.error)) return
     const previous = panel
     if (previous !== next) {
-      if (next === 'print') {
+      if (next === 'print' || next === 'capture') {
         const page = tabs.active
         const url = page.url
         const wc = tabs.contents
         const space = tabs.space.id
         if (!wc || wc.isDestroyed() || page.home || page.error || !webURL(url))
-          return message('Open a web page to print.')
+          return message(next === 'print' ? 'Open a web page to print.' : 'Open a web page to capture.')
         if (wc.getURL() !== url || wc.isLoadingMainFrame())
-          return message('Wait for the page to finish loading, then try printing again.')
-        printing = new PrintSession(
-          win,
-          wc,
-          page.title,
-          () =>
-            ready &&
-            !closing &&
-            panel === 'print' &&
-            tabs.active === page &&
-            tabs.contents === wc &&
-            !page.home &&
-            !page.error &&
-            page.url === url &&
-            wc.getURL() === url &&
-            tabs.space.id === space,
-          () => changePanel(null),
-        )
+          return message('Wait for the page to finish loading, then try again.')
+        const currentPage = () =>
+          ready &&
+          !closing &&
+          panel === next &&
+          tabs.active === page &&
+          tabs.contents === wc &&
+          !page.home &&
+          !page.error &&
+          page.url === url &&
+          wc.getURL() === url &&
+          tabs.space.id === space
+        const dismiss = () => changePanel(null)
+        if (next === 'print') printing = new PrintSession(win, wc, page.title, currentPage, dismiss)
+        else capture = new CaptureSession(win, wc, page.title, currentPage, dismiss)
+      }
+      if (previous === 'capture') {
+        capture?.dispose()
+        capture = undefined
       }
       if (previous === 'print') {
         printing?.dispose()
@@ -680,6 +687,16 @@ async function start() {
     )
       return { error: 'Reopen Site controls to change settings for this page.' }
     return applySiteChange(request)
+  })
+  ipcMain.handle('capture', async (event, id: string, request: CaptureRequest): Promise<CaptureResult> => {
+    const job = capture
+    if (!trusted(event) || !job || job.id !== id || panel !== 'capture' || closing)
+      return { error: 'Open Page capture on the page you want to capture.' }
+    const result = await job.handle(request, () => tabs.stageCapture())
+    if (job !== capture || !job.valid()) return { error: 'This preview is no longer open.' }
+    if (result.saved) message('PNG saved.')
+    if (result.copied) message('Image copied.')
+    return result
   })
   ipcMain.handle('print', async (event, id: string, request: PrintRequest): Promise<PrintResult> => {
     const job = printing
@@ -1410,6 +1427,11 @@ async function start() {
       (key === 'escape' || (control && ['f', 'z'].includes(key)))
     )
       return
+    if (
+      panel === 'capture' &&
+      (key === 'escape' || (control && ['s', 'c', 'z', '=', '+', '-', '0'].includes(key)))
+    )
+      return
     if (panel === 'print' && (key === 'escape' || (control && ['=', '+', '-', '0'].includes(key)))) return
     if (panel === 'themes' && key === 'escape') return
     if (
@@ -1435,6 +1457,8 @@ async function start() {
         return showAddress()
       }
       if (input.shift && key === 'c' && !panel) cmd = { type: 'copyLink' }
+      if (input.shift && key === 'x' && !input.isAutoRepeat)
+        cmd = { type: 'panel', panel: panel === 'capture' ? null : 'capture' }
       if (input.shift && key === 'n') cmd = { type: 'private' }
       if (input.shift && key === 'a') cmd = { type: 'filterTabs' }
       if (input.shift && key === 'y') cmd = { type: 'panel', panel: panel === 'sites' ? null : 'sites' }

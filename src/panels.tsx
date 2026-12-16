@@ -18,6 +18,7 @@ import {
   Pencil,
   Plus,
   Printer,
+  ScanLine,
   Search,
   ShieldCheck,
   SlidersHorizontal,
@@ -29,6 +30,7 @@ import { Customize } from './customize.tsx'
 import { siteURL, type Panel, type Preferences, type State, type Tab } from './shared.ts'
 import { IconButton, SiteIcon, panel, send } from './common.tsx'
 import { SitePanel } from './site-panel.tsx'
+import { CapturePanel } from './capture-panel.tsx'
 import { PrintPanel } from './print-panel.tsx'
 import { MemoryPanel } from './memory-panel.tsx'
 import { HistoryPanel } from './history-panel.tsx'
@@ -48,6 +50,7 @@ const items = {
   groups: ['Tab groups', Folders, 'Ctrl Shift G'],
   memory: ['Memory saver', MemoryStick, 'Ctrl Shift U'],
   split: ['Split view', Columns2, 'Ctrl Shift S'],
+  capture: ['Page capture', ScanLine, 'Ctrl Shift X'],
   print: ['Print', Printer, 'Ctrl P'],
   reader: ['Reader mode', BookOpen, 'F9'],
   readingList: ['Reading list', LibraryBig, 'Ctrl Shift L'],
@@ -256,7 +259,7 @@ function Menu({ tab, paired, privateMode }: { tab: Tab; paired: boolean; private
         .filter(
           ([key]) =>
             (!privateMode || !['vault', 'readingList'].includes(key)) &&
-            (!['reader', 'print'].includes(key) || (tab.url && !tab.error)),
+            (!['reader', 'print', 'capture'].includes(key) || (tab.url && !tab.error)),
         )
         .map(([key, [title, Icon, shortcut]]) => (
           <button
@@ -310,6 +313,7 @@ export function Panels({ state, tab, index }: { state: State; tab: Tab; index: n
   if (type === 'groups') return <GroupPanel state={state} />
   if (type === 'bookmarks') return <Bookmarks state={state} />
   if (type === 'sites') return <SitePanel state={state} key={state.siteId} />
+  if (type === 'capture') return <CapturePanel state={state} key={state.captureId} />
   if (type === 'print') return <PrintPanel state={state} key={state.printId} />
   if (type === 'memory') return <MemoryPanel state={state} />
   if (type === 'history') return <HistoryPanel state={state} />

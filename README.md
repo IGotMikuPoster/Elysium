@@ -13,14 +13,27 @@ A Windows desktop browser built with Electron, React and TypeScript. Organize ta
 
 - **Workspaces** · [Spaces and Private](#spaces-and-privacy) · [Tab canvas and split view](#working-with-tabs) · [Tab groups](#tab-groups) · [Vertical tabs](#vertical-tabs)
 - **Browsing** · [Address bar and search](#address-bar-and-local-search) · [Bookmarks](#bookmarks) · [History](#history-and-recently-closed-tabs) · [Downloads](#downloads)
-- **Reading and viewing** · [Reader and offline articles](#reader-and-offline-articles) · [Print and PDF](#print-and-save-as-pdf) · [Full screen](#full-screen)
+- **Reading and viewing** · [Reader and offline articles](#reader-and-offline-articles) · [Page capture](#page-capture) · [Print and PDF](#print-and-save-as-pdf) · [Full screen](#full-screen)
 - **Preferences** · [Site controls](#site-controls) · [Color themes](#color-themes) · [Memory saver](#memory-saver) · [Ad blocker](#ad-blocker) · [Passwords](#passwords)
 
 </details>
 
-## New in Elysium 0.15.0
+## New in Elysium 0.16.0
 
-### Site controls
+### Page capture
+
+Press **Ctrl + Shift + X** to take a screenshot of the active web page. You can also choose **Menu → Page capture**, right-click the page or search for **screenshot** with **Ctrl + K**. In split view, click the pane you want first. The image excludes the other pane, browser controls and desktop.
+
+![Page capture showing a crop around the illustrated cover of a local travel guide, with the output dimensions and PNG controls](docs/capture.png)
+
+- **Pick the area.** Start with the visible part of the page, or choose **Full page** to include content above and below it. Use **100%** to inspect details and **Fit** to see everything.
+- **Crop and redact.** Drag across the image to keep a rectangle. Choose **Redact** to cover details with solid black. **Set coordinates** accepts exact pixel positions from the top left of the original image. You can use up to 50 redactions.
+- **Check the result.** Undo an edit with **Ctrl + Z**, clear only the crop, or reset all edits. Edits affect the snapshot while the original tab keeps running. Use **Refresh preview** if the page has changed.
+- **Copy or save.** Press **Ctrl + C** to copy the edited image or **Ctrl + S** to choose a PNG destination. The suggested name uses the date and time. Closing the editor or navigating away discards the preview. [Saved and copied images can outlast Private](SECURITY.md#page-capture).
+
+Full page works best on ordinary documents. Scrollable sections, fixed headers and content that loads as you scroll can look different or be missing. Check the preview before sharing. Images are limited to 16,384 pixels per side and 16,777,216 pixels total. Try **Visible area** or zoom the web page out if it exceeds the limit.
+
+## Site controls
 
 Click the icon to the left of the web address or press **Ctrl + Shift + Y**. From a new tab, use the same shortcut to search saved sites or set your default zoom.
 
@@ -272,7 +285,7 @@ The browser uses the [Ghostery filtering engine](https://github.com/ghostery/adb
 - Browse in Chromium tabs, move through page history, find text, zoom, switch tabs and reopen closed tabs.
 - Search with Google, DuckDuckGo, Bing or Brave. Right-click a shortcut to edit it.
 - Save bookmarks, search history by date and website, and manage downloads.
-- Preview a web page, print it or export selected pages to PDF.
+- Capture a page as a PNG, print it or export selected pages to PDF.
 - Give each Space its own colors. Toggle the background glow, clock and shortcuts independently.
 - Create a local password vault, generate and edit logins, and choose when to fill a matching site.
 
@@ -298,6 +311,10 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 
 | Action | Keys |
 | --- | --- |
+| Open Page capture | Ctrl + Shift + X |
+| Copy image or save PNG in Page capture | Ctrl + C or Ctrl + S |
+| Undo a capture edit | Ctrl + Z |
+| View capture at 100% or fit it to the preview | Ctrl + Plus or Ctrl + 0 |
 | Open Site controls | Ctrl + Shift + Y |
 | Open Print for the active web page | Ctrl + P |
 | Save the PDF from Print | Ctrl + S |
@@ -360,9 +377,9 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 | Command | Purpose |
 | --- | --- |
 | `pnpm typecheck` | Check the TypeScript sources |
-| `pnpm test` | Run unit tests for browser behavior, storage, encryption, preferences, site rules and layouts |
+| `pnpm test` | Run unit tests for browser behavior, storage, encryption, preferences, site rules, layouts, crop geometry and redacted pixels |
 | `pnpm test:memory` | Compare private memory across Elysium processes before and after sleeping eight of nine local test pages on an isolated Windows desktop. Results vary by machine and load |
-| `pnpm smoke` | Exercise the browser on isolated Windows desktops, including live tabs, downloads, the vault, filtering, restart behavior, Private and print preview |
+| `pnpm smoke` | Exercise the browser on isolated Windows desktops, including live tabs, downloads, the vault, filtering, restart behavior, Private, print preview and page capture |
 | `pnpm filters:update` | Refresh and compile both upstream lists. Review the [filter attribution and update notes](filters/README.md) |
 | `pnpm build` | Bundle the renderer and Electron code in `dist` |
 | `pnpm package:win` | Assemble a Windows folder with archive integrity verification |
@@ -371,6 +388,8 @@ Set `$env:ELYSIUM_NETWORK_TEST='1'` before `pnpm smoke` to include a request to 
 
 Site controls tests use local pages with no sound or moving content. They check actual zoom and mute settings in background tabs, read computed CSS durations, and cover restarts, failed writes, Private sessions and navigation while a panel is open.
 
+The page capture tests use local HTML and CSS fixtures. They sample actual PNG pixels after cropping and redaction, check split panes and scrolled pages, and exercise 100% and 150% display scaling. The tests intercept the image clipboard write and file picker. Saved PNGs go into a disposable test folder.
+
 The print tests use real Chromium PDFs and local sample pages. They verify the rendered preview and compare saved bytes with the selected PDF. The Windows file picker and printer are simulated, so the suite never sends a physical print job.
 
 The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framework C# compiler included on this Windows 11 setup. The helper is excluded from packaged builds. `pnpm start` still opens the browser normally.
@@ -378,6 +397,8 @@ The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framew
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. The focused site can request full screen after a user action. Elysium denies other site permission requests, including camera, location and microphone. See [Site access](SECURITY.md#site-access) for details. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.15.0 source](https://github.com/IGotMikuPoster/Elysium/tree/7ed18e425435a878896aa902c6adde77d683a0f2) for Site controls, per-tab zoom and keyboard focus fixes.
 
 [View the 0.14.0 source](https://github.com/IGotMikuPoster/Elysium/tree/eda5cecf7fce2ded9ebf3619befbad940320c2b4) for print preview, page ranges and PDF export.
 
