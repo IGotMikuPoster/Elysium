@@ -17,6 +17,7 @@ export type MemoryInput = {
   active: boolean
   split: boolean
   pinned: boolean
+  siteAwake?: boolean
   keepAwake: boolean
   playing: boolean
   download: boolean
@@ -34,6 +35,7 @@ function status(tab: MemoryInput): MemoryStatus {
   if (tab.home) return 'new'
   if (tab.unavailable || typeof tab.url !== 'string' || !webURL(tab.url)) return 'unavailable'
   if (tab.pinned) return 'pinned'
+  if (tab.siteAwake) return 'site'
   if (tab.keepAwake) return 'kept'
   if (tab.download) return 'download'
   if (tab.playing) return 'playing'

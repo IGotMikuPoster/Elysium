@@ -42,6 +42,10 @@ import { Panels } from './panels.tsx'
 
 function Address({ tab, state }: { tab: Tab; state: State }) {
   const input = useRef<HTMLInputElement>(null)
+  const addressTarget = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    addressTarget.current = state.panel ? null : tab.id
+  }, [tab.id, state.panel])
   const blocking =
     state.prefs.adBlock && (!tab.url || !state.prefs.allowedSites.includes(new URL(tab.url).hostname))
   const starred = state.starred
@@ -50,6 +54,8 @@ function Address({ tab, state }: { tab: Tab; state: State }) {
       window.elysium.onSignal((signal) => {
         if (signal.type === 'location') {
           requestAnimationFrame(() => {
+            // A new panel or tab may have taken focus since the location request.
+            if (addressTarget.current !== signal.tab) return
             input.current?.focus()
             input.current?.select()
           })
@@ -83,10 +89,19 @@ function Address({ tab, state }: { tab: Tab; state: State }) {
         <Search className="draft-search-icon" />
         {!tab.url ? (
           <Search />
-        ) : tab.url.startsWith('https:') && !tab.error ? (
-          <LockKeyhole />
         ) : (
-          <TriangleAlert className="warning" />
+          <IconButton
+            title="Site controls (Ctrl + Shift + Y)"
+            className="site-trigger"
+            aria-pressed={state.panel === 'sites'}
+            onClick={() => panel(state.panel === 'sites' ? null : 'sites')}
+          >
+            {tab.url.startsWith('https:') && !tab.error ? (
+              <LockKeyhole />
+            ) : (
+              <TriangleAlert className="warning" />
+            )}
+          </IconButton>
         )}
         <Omnibox key={tab.id} field={input} state={state} />
         {!tab.error && !!cleanLink(tab.url)?.removed && (
@@ -107,8 +122,13 @@ function Address({ tab, state }: { tab: Tab; state: State }) {
             <BookOpen />
           </IconButton>
         )}
-        {tab.zoom !== 100 && tab.url && (
-          <button className="reset-zoom" type="button" onClick={() => send({ type: 'zoom', id: 0 })}>
+        {(tab.temporaryZoom || tab.zoom !== 100) && tab.url && (
+          <button
+            className="reset-zoom"
+            type="button"
+            title={tab.temporaryZoom ? 'Reset tab zoom (Ctrl + 0)' : 'Change saved zoom'}
+            onClick={() => (tab.temporaryZoom ? send({ type: 'zoom', id: 0 }) : panel('sites'))}
+          >
             {tab.zoom}%
           </button>
         )}

@@ -129,6 +129,7 @@ export class TabSleep {
           active: group.active === page,
           split: !!group.split?.ids.includes(page.id),
           pinned: page.pinned,
+          siteAwake: page.siteAwake,
           keepAwake: info.keepAwake,
           playing: info.playing || !!live?.isCurrentlyAudible(),
           download: info.downloads > 0,

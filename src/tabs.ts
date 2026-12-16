@@ -8,6 +8,8 @@ import {
   type Session,
   type Input,
 } from 'electron'
+import type { SiteSettings } from './site-settings.ts'
+import type { SiteRequest } from './site-model.ts'
 import { TabSleep } from './tab-sleep.ts'
 import type { MemoryRequest, MemoryResult } from './shared.ts'
 import type { Fullscreen } from './fullscreen.ts'
@@ -37,6 +39,7 @@ export type Page = {
   parent?: number
   pinned: boolean
   muted: boolean
+  siteAwake?: boolean
   position?: Tab['position']
   group?: string
 }
@@ -49,7 +52,7 @@ export type SpaceState = GroupState<Page> & {
 }
 
 export class Tabs {
-  private environment: () => { web: Session; blocker: AdBlocker }
+  private environment: () => { web: Session; blocker: AdBlocker; sites: SiteSettings }
   private endPrivate: () => void
   private groups = new Map<string, SpaceState>()
   private current!: SpaceState
@@ -115,7 +118,7 @@ export class Tabs {
   constructor(
     host: BrowserWindow,
     history: BrowsingHistory,
-    environment: () => { web: Session; blocker: AdBlocker },
+    environment: () => { web: Session; blocker: AdBlocker; sites: SiteSettings },
     endPrivate: () => void,
     changed: () => void,
     input: (event: Electron.Event, input: Input) => void,
@@ -173,7 +176,9 @@ export class Tabs {
     return Array.from(this.groups.values(), ({ meta, pages }) => ({
       ...meta,
       count: pages.length,
-      playing: pages.some((page) => !page.muted && page.view?.webContents.isCurrentlyAudible()),
+      playing: pages.some(
+        (page) => page.view?.webContents.isCurrentlyAudible() && !page.view.webContents.isAudioMuted(),
+      ),
     }))
   }
 
@@ -309,14 +314,13 @@ export class Tabs {
       position: page.position,
       parked: !page.home && !page.view,
       pinned: page.pinned,
-      muted: page.muted,
+      ...this.environment().sites.status(page),
       audible: wc?.isCurrentlyAudible() ?? false,
       title: page.home ? 'New Tab' : page.title || page.url,
       url: page.home ? '' : page.url,
       loading: !page.home && !!wc?.isLoading(),
       error: page.home ? undefined : page.error,
       forward: page.home ? !!wc : !!history?.canGoForward(),
-      zoom: Math.round((wc?.getZoomFactor() ?? 1) * 100),
     }
   }
 
@@ -427,6 +431,7 @@ export class Tabs {
     const view = new WebContentsView({
       webPreferences: {
         session: this.environment().web,
+        zoomMode: 'isolated',
         preload: join(__dirname, 'fill.cjs'),
         sandbox: true,
         contextIsolation: true,
@@ -445,7 +450,7 @@ export class Tabs {
     this.sleeper.watch(page, wc)
     this.fullscreen.watch(wc)
     this.environment().blocker.attach(wc)
-    wc.setAudioMuted(page.muted)
+    this.environment().sites.attach(page, wc, this.changed)
     wc.on('audio-state-changed', this.changed)
     wc.on('focus', () => {
       if (this.attached.has(view) && this.visibleSplit?.ids.includes(page.id)) this.activate(page)
@@ -635,8 +640,7 @@ export class Tabs {
   toggleMute(id: number) {
     const page = this.get(id)
     if (!page) return
-    page.muted = !page.muted
-    page.view?.webContents.setAudioMuted(page.muted)
+    this.environment().sites.toggleMute(page)
     this.changed()
   }
 
@@ -749,12 +753,16 @@ export class Tabs {
           })),
       },
       { label: page.pinned ? 'Unpin tab' : 'Pin tab', click: () => this.togglePin(id) },
-      { label: page.muted ? 'Unmute tab' : 'Mute tab', click: () => this.toggleMute(id) },
+      {
+        label: this.environment().sites.status(page).muted ? 'Unmute tab' : 'Mute tab',
+        click: () => this.toggleMute(id),
+      },
       {
         label: 'Keep awake',
         type: 'checkbox',
         visible: !!page.view && !page.home,
-        checked: memory.keepAwake,
+        checked: memory.keepAwake || !!page.siteAwake,
+        enabled: !page.siteAwake,
         click: (item) => {
           this.sleeper.keep(this.get(id), item.checked)
         },
@@ -941,10 +949,24 @@ export class Tabs {
   zoom(step: number) {
     const wc = this.contents
     if (!wc || this.active.home) return
-    wc.setZoomFactor(
-      step === 0 ? 1 : Math.max(0.5, Math.min(2.5, wc.getZoomFactor() + 0.1 * Math.sign(step))),
-    )
+    this.environment().sites.zoom(this.active, step)
     this.changed()
+  }
+
+  get siteRevision() {
+    return this.sleeper.revision(this.active)
+  }
+
+  refreshSiteSettings(request: SiteRequest) {
+    const { sites } = this.environment()
+    for (const group of this.groups.values()) {
+      if ((group.meta.id === 'private') !== this.privateMode) continue
+      for (const page of group.pages) {
+        const previous = !!page.siteAwake
+        sites.refresh(page, request)
+        if (previous !== !!page.siteAwake) this.sleeper.touch(page)
+      }
+    }
   }
 
   async readArticle(isCurrent: () => boolean): Promise<Article | undefined> {

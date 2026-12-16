@@ -40,6 +40,7 @@ const hints: Partial<Record<Panel, string>> = {
   print: 'printer preview save as PDF export paper page portrait landscape',
   memory: 'sleep tabs wake inactive RAM performance background unload',
   blocker: 'ads trackers protection',
+  sites: 'settings sound mute zoom reduce motion animations keep awake exceptions',
 }
 
 function choices(

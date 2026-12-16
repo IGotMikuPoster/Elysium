@@ -1933,6 +1933,14 @@ code {
 .home:has(.suggestions) footer {
   visibility: hidden;
 }
+.address .site-trigger {
+  margin: 0 -5px;
+}
+.address .site-trigger[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--highlight);
+}
+.address:has(input[data-editing='true']) > .site-trigger,
 .address > .draft-search-icon,
 .address:has(input[data-editing='true']) > svg:not(.draft-search-icon) {
   display: none;

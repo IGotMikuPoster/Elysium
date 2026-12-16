@@ -4,11 +4,39 @@ A Windows desktop browser built with Electron, React and TypeScript. Organize ta
 
 [Run on Windows](#run-on-windows) · [Keyboard shortcuts](#keyboard-shortcuts) · [Privacy and storage](SECURITY.md) · [Development](#development)
 
+**Experimental preview for Windows.** The app is unsigned and has no automatic updater or independent security review. Use test accounts and disposable passwords. Read [Security and data storage](SECURITY.md) before trying the vault.
+
 ![Vertical tabs with three pins, two color groups and the Amethyst new tab page](docs/vertical-tabs.png)
 
-## New in Elysium 0.14.0
+<details>
+<summary>Explore Elysium</summary>
 
-**Print and save as PDF** · Open a web page and press **Ctrl + P**. In split view, click the pane you want first. You can also choose **Menu → Print**, right-click the page or search for **Save as PDF** with **Ctrl + K**.
+- **Workspaces** · [Spaces and Private](#spaces-and-privacy) · [Tab canvas and split view](#working-with-tabs) · [Tab groups](#tab-groups) · [Vertical tabs](#vertical-tabs)
+- **Browsing** · [Address bar and search](#address-bar-and-local-search) · [Bookmarks](#bookmarks) · [History](#history-and-recently-closed-tabs) · [Downloads](#downloads)
+- **Reading and viewing** · [Reader and offline articles](#reader-and-offline-articles) · [Print and PDF](#print-and-save-as-pdf) · [Full screen](#full-screen)
+- **Preferences** · [Site controls](#site-controls) · [Color themes](#color-themes) · [Memory saver](#memory-saver) · [Ad blocker](#ad-blocker) · [Passwords](#passwords)
+
+</details>
+
+## New in Elysium 0.15.0
+
+### Site controls
+
+Click the icon to the left of the web address or press **Ctrl + Shift + Y**. From a new tab, use the same shortcut to search saved sites or set your default zoom.
+
+![Site controls showing a 110% default with 125% zoom, mute and reduced motion saved for observatory.test](docs/sites.png)
+
+- **Make a page easier to read.** Use **Ctrl + Plus** or **Ctrl + Minus** to zoom one tab. Choose **Use current zoom** to save that size for the site, or choose a size from 50% to 250%. **Ctrl + 0** restores the site’s saved zoom or the default.
+- **Mute a site.** All matching tabs start muted. To listen in one tab, unmute it with **Ctrl + Shift + M**. Visiting another hostname ends the override.
+- **Reduce motion.** Limit CSS animations, transitions and smooth scrolling on the main page. Videos, animated images, scripts and embedded content can still move or flash.
+- **Keep a site awake.** Protect its tabs from Memory saver across regular Spaces. Tabs already asleep stay asleep until you select them.
+- **Manage exceptions.** The ad blocker switch and the shield share the same exception list. Use **Ctrl + F** to find a saved site. **Reset site** removes its settings and ad blocker exception after confirmation. Cookies remain in place.
+
+Settings apply to the exact hostname across ports and both HTTP and HTTPS. For example, changing `example.com` leaves `www.example.com` alone. Regular Spaces share [locally saved settings](SECURITY.md#site-controls). Private starts with your default zoom and an empty site list, then discards changes when you end the session.
+
+## Print and save as PDF
+
+Open a web page and press **Ctrl + P**. In split view, click the pane you want first. You can also choose **Menu → Print**, right-click the page or search for **Save as PDF** with **Ctrl + K**.
 
 ![A three-page travel guide in the Elysium print preview with page navigation, layout controls and Save PDF](docs/print.png)
 
@@ -27,7 +55,7 @@ A page navigation or tab switch closes the preview. Saved files remain on disk w
 
 - **Check the impact.** The header shows estimated [private memory](https://www.electronjs.org/docs/latest/api/structures/memory-info) across all Elysium processes in MiB. It refreshes every three seconds while the panel is open. The chart counts tabs in the current Space.
 - **Sleep one tab** from its right-click menu, or search for a title, site or group in Memory saver and choose **Sleep ready tabs**. The count applies to the matching rows. Confirm to proceed.
-- **Keep a tab awake** with the coffee cup or the tab's right-click menu. The choice lasts for the life of that tab. Elysium also skips the current tab in each Space, both split panes, pins, loading pages, detected edits, media playback and tabs with active or paused downloads.
+- **Keep a tab awake** with the coffee cup or the tab's right-click menu. The choice lasts for the life of that tab. A **Site rule** label means that **Keep awake** is enabled in Site controls. Elysium also skips the current tab in each Space, both split panes, pins, loading pages, detected edits, media playback and tabs with active or paused downloads.
 - **Set a timer** of 15, 30, 60 or 120 minutes for this Space. Automatic sleep starts **off**. Elysium checks once a minute and when Windows resumes, including in other Spaces with timers. Tabs already past the limit can sleep on the next check. Private forgets its timer when the session ends.
 - **Wake a tab** by selecting it. You can also find it under **Sleeping** or type `is:sleeping` in the vertical sidebar. Elysium reloads the address and tries to restore the page's scroll position and up to 50 Back and Forward entries including the current page.
 
@@ -193,7 +221,7 @@ Type **!** or click **! Sites** to pick Google (`!g`), DuckDuckGo (`!d`), Bing (
 
 ## Spaces and privacy
 
-**Spaces** · Click **Personal** in the tab strip or press **Ctrl + Shift + E**. Give each Space a name, an icon and a color theme. Each keeps its own tabs, canvas, split pair and history settings. Regular Spaces share site sign-ins, bookmarks and the password vault.
+**Spaces** · Click **Personal** in the tab strip or press **Ctrl + Shift + E**. Give each Space a name, an icon and a color theme. Each keeps its own tabs, canvas, split pair and history settings. Regular Spaces share site sign-ins, site settings, bookmarks and the password vault.
 
 - Right-click a tab and choose **Move to Space** to move a live page without reloading it. Use the arrow beside a destination in the Spaces panel to move the active tab.
 - Press **Ctrl + K** and type a site or Space name to jump straight to a tab across regular Spaces.
@@ -248,8 +276,6 @@ The browser uses the [Ghostery filtering engine](https://github.com/ghostery/adb
 - Give each Space its own colors. Toggle the background glow, clock and shortcuts independently.
 - Create a local password vault, generate and edit logins, and choose when to fill a matching site.
 
-**Experimental preview. Use test accounts and disposable passwords.** This project has no independent security review, automatic updater or signed distribution. Read [Security and data storage](SECURITY.md) before trying the vault.
-
 ## Run on Windows
 
 Use Node.js 24 and pnpm 11. For the latest code, clone the repository in PowerShell.
@@ -272,6 +298,7 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 
 | Action | Keys |
 | --- | --- |
+| Open Site controls | Ctrl + Shift + Y |
 | Open Print for the active web page | Ctrl + P |
 | Save the PDF from Print | Ctrl + S |
 | Change preview page | Page Up or Page Down |
@@ -319,7 +346,7 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 | Search downloads, clear query | Ctrl + F, Esc |
 | Passwords | Ctrl + Shift + P |
 | Customize | Ctrl + , |
-| Zoom in, zoom out, reset | Ctrl + Plus, Ctrl + Minus, Ctrl + 0 |
+| Zoom one tab in, out or back to its saved size | Ctrl + Plus, Ctrl + Minus, Ctrl + 0 |
 | Dismiss panel | Esc |
 
 ## Passwords
@@ -333,14 +360,16 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 | Command | Purpose |
 | --- | --- |
 | `pnpm typecheck` | Check the TypeScript sources |
-| `pnpm test` | Test address parsing, preferences, encryption, locking, tab and sidebar geometry, tab filters, group ordering, session validation, local search, conversions, article validation, offline storage, bookmark migration, HTML round trips, download controls, progress estimates, history expiry, protected storage, color contrast, theme recovery, full screen state changes, tab sleep rules, navigation snapshots, PDF filenames and print settings |
+| `pnpm test` | Run unit tests for browser behavior, storage, encryption, preferences, site rules and layouts |
 | `pnpm test:memory` | Compare private memory across Elysium processes before and after sleeping eight of nine local test pages on an isolated Windows desktop. Results vary by machine and load |
-| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands, ad filtering, Spaces, Private, session restore, the address bar, Reader, offline reopening, bookmarks, group editing, on-demand loading, sidebar resizing, tab filtering, live transfers, right-click saving, Private downloads, history across restarts, selective tab reopening, custom themes, F11, video, embedded players, tab release, wake, edit protection, idle timers, PDF preview, page ranges, saving and print job cancellation |
+| `pnpm smoke` | Exercise the browser on isolated Windows desktops, including live tabs, downloads, the vault, filtering, restart behavior, Private and print preview |
 | `pnpm filters:update` | Refresh and compile both upstream lists. Review the [filter attribution and update notes](filters/README.md) |
 | `pnpm build` | Bundle the renderer and Electron code in `dist` |
 | `pnpm package:win` | Assemble a Windows folder with archive integrity verification |
 
 Set `$env:ELYSIUM_NETWORK_TEST='1'` before `pnpm smoke` to include a request to example.com. The Windows smoke suite first verifies a hidden window on a temporary [Win32 desktop](https://learn.microsoft.com/en-us/windows/win32/winstation/desktops). Each test launch uses a separate desktop and disposable browser profile. Windows checks each test window’s desktop before the window is shown. If isolation is unavailable, the run stops. The suite never switches your active desktop.
+
+Site controls tests use local pages with no sound or moving content. They check actual zoom and mute settings in background tabs, read computed CSS durations, and cover restarts, failed writes, Private sessions and navigation while a panel is open.
 
 The print tests use real Chromium PDFs and local sample pages. They verify the rendered preview and compare saved bytes with the selected PDF. The Windows file picker and printer are simulated, so the suite never sends a physical print job.
 
@@ -349,6 +378,8 @@ The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framew
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. The focused site can request full screen after a user action. Elysium denies other site permission requests, including camera, location and microphone. See [Site access](SECURITY.md#site-access) for details. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.14.0 source](https://github.com/IGotMikuPoster/Elysium/tree/eda5cecf7fce2ded9ebf3619befbad940320c2b4) for print preview, page ranges and PDF export.
 
 [View the 0.13.0 source](https://github.com/IGotMikuPoster/Elysium/tree/d48a4afbf6f1b38fb811296652c9c88431d6f90f) for Memory saver, per-Space sleep timers and live memory estimates.
 

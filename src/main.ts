@@ -15,6 +15,8 @@ import {
 import { join } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
+import { SiteSettings } from './site-settings.ts'
+import { changeSite, siteHost, type SiteRequest, type SiteResult } from './site-model.ts'
 import { PrintSession } from './printing.ts'
 import { Fullscreen } from './fullscreen.ts'
 import { BrowsingHistory } from './history.ts'
@@ -92,6 +94,7 @@ const panels: Panel[] = [
   'groups',
   'commands',
   'blocker',
+  'sites',
   'split',
   'bookmarks',
   'history',
@@ -174,6 +177,8 @@ async function start() {
       'Restore paused. Your saved tabs could not be opened. Restart to retry, or turn off restore to delete that session.'
   }
   let panel: Panel | null = null
+  let siteSource:
+    { id: string; space: string; tab: number; revision: number; host?: string; url: string } | undefined
   let printing: PrintSession | undefined
   let groupIntent: GroupIntent | undefined
   let memoryIntent: number | undefined
@@ -212,11 +217,13 @@ async function start() {
     web: Electron.Session
     prefs: Preferences
     blocker: AdBlocker
+    sites: SiteSettings
     downloads: DownloadManager
   }
   const regular: Environment = {
     web,
     prefs: normalPrefs,
+    sites: new SiteSettings(normalPrefs),
     manager: new BookmarkManager(normalPrefs, update, prefsPath),
     blocker: new AdBlocker(web, normalPrefs, update),
     downloads: createDownloads(),
@@ -370,6 +377,7 @@ async function start() {
       tabGroups: tabs.tabGroups,
       groupUndo: tabs.groupUndo,
       groupIntent,
+      siteId: siteSource?.id,
       printId: printing?.id,
       memory: panel === 'memory' ? tabs.memoryRows() : [],
       memoryIntent,
@@ -381,6 +389,7 @@ async function start() {
       fullscreen: fullscreen.snapshot,
       prefs: {
         ...prefs,
+        siteRules: full || panel === 'sites' ? prefs.siteRules : [],
         theme: tabs.space.theme,
         tabLayout: tabLayout(),
         bookmarks: full || panel === 'bookmarks' || panel === 'commands' ? prefs.bookmarks : [],
@@ -406,9 +415,25 @@ async function start() {
     if (covered || previewWidth?.space !== tabs.space.id) previewWidth = undefined
     tabs.layout(covered, panel === 'find', suggestions?.height, tabLayout())
   }
+  function activeSite() {
+    return !tabs.active.home && !tabs.active.error ? siteHost(tabs.active.url) : undefined
+  }
+
+  function validSiteSource() {
+    return (
+      siteSource &&
+      siteSource.space === tabs.space.id &&
+      siteSource.tab === tabs.active.id &&
+      siteSource.revision === tabs.siteRevision &&
+      siteSource.url === tabs.active.url &&
+      siteSource.host === activeSite()
+    )
+  }
+
   function update() {
     if (!ready || win.isDestroyed()) return
     fullscreen.sync()
+    if (siteSource && !validSiteSource()) return changePanel(null)
     if (printing && !printing.valid()) return changePanel(null)
     if (
       readingSource &&
@@ -504,6 +529,17 @@ async function start() {
         regular.manager.dismiss()
         temporary?.manager.dismiss()
       }
+      siteSource =
+        next === 'sites'
+          ? {
+              id: randomUUID(),
+              space: tabs.space.id,
+              tab: tabs.active.id,
+              host: activeSite(),
+              url: tabs.active.url,
+              revision: tabs.siteRevision,
+            }
+          : undefined
       readingSource =
         next === 'reader' || next === 'readingList'
           ? { id: tabs.active.id, url: tabs.active.url, space: tabs.space.id }
@@ -546,14 +582,20 @@ async function start() {
       const privateWeb = session.fromPartition('private-' + randomUUID(), { cache: false })
       restrict(privateWeb)
       const prefs = {
-        ...structuredClone({ ...normalPrefs, bookmarks: [], bookmarkFolders: [] }),
-        allowedSites: [],
+        ...structuredClone({
+          ...normalPrefs,
+          bookmarks: [],
+          bookmarkFolders: [],
+          siteRules: [],
+          allowedSites: [],
+        }),
         adBlock: true,
         theme: 'Graphite' as const,
       }
       temporary = {
         customThemes: [],
         web: privateWeb,
+        sites: new SiteSettings(prefs),
         prefs,
         manager: new BookmarkManager(prefs, update),
         blocker: new AdBlocker(privateWeb, prefs, update),
@@ -594,8 +636,9 @@ async function start() {
       event.senderFrame.url === shellURL
     )
   }
-  ipcMain.handle('searchData', (event, id) => {
-    if (!trusted(event) || id !== tabs.active.id || closing) return { otherTabs: [], history: [] }
+  ipcMain.handle('searchData', (event, id, fromPanel) => {
+    if (!trusted(event) || id !== tabs.active.id || fromPanel !== panel || closing)
+      return { otherTabs: [], history: [] }
     if (panel) changePanel(null, false)
     const bookmarks = current().prefs.bookmarks
     if (tabs.privateMode) return { otherTabs: [], history: [], bookmarks }
@@ -606,6 +649,38 @@ async function start() {
     }
   })
   ipcMain.handle('state', (event) => (trusted(event) ? state(true) : null))
+  function applySiteChange(request: SiteRequest): SiteResult {
+    const { prefs, blocker, sites } = current()
+    const next = changeSite(prefs, activeSite(), request)
+    if ('error' in next) return next
+    if (!tabs.privateMode) {
+      try {
+        writeAtomic(prefsPath, JSON.stringify({ ...prefs, ...next }, null, 2))
+      } catch {
+        return { error: 'Could not save your site settings. No changes were applied.' }
+      }
+    }
+    const exceptionsChanged = next.allowedSites !== prefs.allowedSites
+    Object.assign(prefs, next)
+    sites.rebuild()
+    tabs.refreshSiteSettings(request)
+    if (exceptionsChanged) blocker.refresh()
+    update()
+    return {}
+  }
+
+  ipcMain.handle('sites', (event, id: string, request: SiteRequest): SiteResult => {
+    if (
+      !trusted(event) ||
+      closing ||
+      panel !== 'sites' ||
+      !siteSource ||
+      siteSource.id !== id ||
+      !validSiteSource()
+    )
+      return { error: 'Reopen Site controls to change settings for this page.' }
+    return applySiteChange(request)
+  })
   ipcMain.handle('print', async (event, id: string, request: PrintRequest): Promise<PrintResult> => {
     const job = printing
     if (!trusted(event) || !job || job.id !== id || panel !== 'print' || closing)
@@ -720,7 +795,7 @@ async function start() {
     if (request.type === 'newTab' && !result.error) {
       changePanel(null)
       chrome.focus()
-      signal({ type: 'location' })
+      signal({ type: 'location', tab: tabs.active.id })
     }
     return result
   })
@@ -911,7 +986,7 @@ async function start() {
     fullscreen.exit({ focus: false })
     if (panel) changePanel(null)
     chrome.focus()
-    signal({ type: 'location' })
+    signal({ type: 'location', tab: tabs.active.id })
   }
 
   function command(cmd: Command) {
@@ -1068,12 +1143,9 @@ async function start() {
         return
       case 'siteRule': {
         if (panel !== 'blocker' || typeof cmd.host !== 'string' || typeof cmd.allow !== 'boolean') return
-        if (cmd.allow) {
-          if (tabs.active.home || webURL(tabs.active.url)?.hostname !== cmd.host) return
-          if (!prefs.allowedSites.includes(cmd.host)) prefs.allowedSites.push(cmd.host)
-        } else prefs.allowedSites = prefs.allowedSites.filter((host) => host !== cmd.host)
-        blocker.refresh()
-        save()
+        if (cmd.allow && activeSite() !== cmd.host) return
+        const result = applySiteChange({ type: 'set', key: 'allow', host: cmd.host, value: cmd.allow })
+        if (result.error) message(result.error)
         return
       }
       case 'tabLayout':
@@ -1256,7 +1328,7 @@ async function start() {
         if (!tabs.get(cmd.id)) return
         tabs.add('', true, cmd.id)
         chrome.focus()
-        signal({ type: 'location' })
+        signal({ type: 'location', tab: tabs.active.id })
         return
       case 'split': {
         const url = cmd.value === undefined ? undefined : navigateTo(cmd.value, prefs.engine)
@@ -1279,7 +1351,7 @@ async function start() {
       case 'new':
         tabs.add()
         chrome.focus()
-        signal({ type: 'location' })
+        signal({ type: 'location', tab: tabs.active.id })
         return
       case 'select':
         tabs.select(cmd.id)
@@ -1340,7 +1412,10 @@ async function start() {
       return
     if (panel === 'print' && (key === 'escape' || (control && ['=', '+', '-', '0'].includes(key)))) return
     if (panel === 'themes' && key === 'escape') return
-    if ((panel === 'downloads' || panel === 'memory') && (key === 'escape' || (control && key === 'f')))
+    if (
+      (panel === 'downloads' || panel === 'memory' || panel === 'sites') &&
+      (key === 'escape' || (control && key === 'f'))
+    )
       return
     if (key === 'f9') cmd = { type: 'panel', panel: panel === 'reader' ? null : 'reader' }
     if (control && !input.alt) {
@@ -1362,6 +1437,7 @@ async function start() {
       if (input.shift && key === 'c' && !panel) cmd = { type: 'copyLink' }
       if (input.shift && key === 'n') cmd = { type: 'private' }
       if (input.shift && key === 'a') cmd = { type: 'filterTabs' }
+      if (input.shift && key === 'y') cmd = { type: 'panel', panel: panel === 'sites' ? null : 'sites' }
       if (input.shift && key === 'u') cmd = { type: 'panel', panel: panel === 'memory' ? null : 'memory' }
       if (input.shift && key === 'g') cmd = { type: 'panel', panel: panel === 'groups' ? null : 'groups' }
       if (input.shift && key === 'e') cmd = { type: 'panel', panel: panel === 'spaces' ? null : 'spaces' }

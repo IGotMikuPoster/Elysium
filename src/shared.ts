@@ -1,3 +1,4 @@
+import type { SitePreferences, SiteRequest, SiteResult } from './site-model.ts'
 import type { PrintSettings } from './print-model.ts'
 
 export type PrintRequest =
@@ -51,6 +52,7 @@ export type MemoryStatus =
   | 'current'
   | 'split'
   | 'pinned'
+  | 'site'
   | 'kept'
   | 'playing'
   | 'download'
@@ -144,23 +146,25 @@ export type ReadingResult = {
 }
 export type TabLayout = { vertical: boolean; side: 'left' | 'right'; compact: boolean; width: number }
 export const defaultTabLayout: TabLayout = { vertical: false, side: 'left', compact: false, width: 260 }
-export type Preferences = BookmarkLibrary & {
-  tabLayout: TabLayout
-  reader: ReaderSettings
-  adBlock: boolean
-  allowedSites: string[]
-  theme: Theme
-  engine: Engine
-  glow: boolean
-  clock: boolean
-  links: boolean
-  favoriteShortcuts: boolean
-  shortcuts: Link[]
-}
+export type Preferences = BookmarkLibrary &
+  SitePreferences & {
+    tabLayout: TabLayout
+    reader: ReaderSettings
+    adBlock: boolean
+    theme: Theme
+    engine: Engine
+    glow: boolean
+    clock: boolean
+    links: boolean
+    favoriteShortcuts: boolean
+    shortcuts: Link[]
+  }
 export const defaults: Preferences = {
   tabLayout: defaultTabLayout,
   reader: defaultReader,
   adBlock: true,
+  siteRules: [],
+  defaultZoom: 100,
   allowedSites: [],
   theme: 'Amethyst',
   engine: 'Google',
@@ -270,6 +274,8 @@ export type Tab = Link & {
   loading: boolean
   error?: string
   zoom: number
+  temporaryZoom?: boolean
+  siteAwake?: boolean
 }
 export type Download = {
   id: string
@@ -296,6 +302,7 @@ export type Panel =
   | 'groups'
   | 'commands'
   | 'blocker'
+  | 'sites'
   | 'split'
   | 'themes'
   | 'vault'
@@ -332,6 +339,7 @@ export type State = {
   memoryIntent?: number
   tabs: Tab[]
   active: number
+  siteId?: string
   panel: Panel | null
   maximized: boolean
   prefs: Preferences
@@ -406,7 +414,13 @@ export type Command =
       type: 'pref'
       key: keyof Omit<
         Preferences,
-        'theme' | 'bookmarks' | 'bookmarkFolders' | 'shortcuts' | 'allowedSites' | 'reader' | 'tabLayout'
+        | 'theme'
+        | 'bookmarks'
+        | 'bookmarkFolders'
+        | 'shortcuts'
+        | keyof SitePreferences
+        | 'reader'
+        | 'tabLayout'
       >
       value: string | boolean
     }
@@ -419,8 +433,10 @@ export type VaultCommand =
   | { type: 'save'; id?: string; origin: string; username: string; password: string }
   | { type: 'delete' | 'reveal' | 'fill'; id: string }
 export type VaultResult = { error?: string; entries?: Login[]; password?: string; filled?: boolean }
-export type Signal = { type: 'location' | 'filterTabs' } | { type: 'message'; text: string }
+export type Signal =
+  { type: 'location'; tab: number } | { type: 'filterTabs' } | { type: 'message'; text: string }
 export interface Bridge {
+  sites(id: string, request: SiteRequest): Promise<SiteResult>
   state(): Promise<State>
   print(id: string, request: PrintRequest): Promise<PrintResult>
   memory(space: string, request: MemoryRequest): Promise<MemoryResult>
@@ -430,7 +446,7 @@ export interface Bridge {
   tabGroups(space: string, request: GroupChange): Promise<GroupResult>
   bookmarks(request: BookmarkRequest): Promise<BookmarkResult>
   reading(request: ReadingRequest): Promise<ReadingResult>
-  searchData(id: number): Promise<SearchData>
+  searchData(id: number, panel: Panel | null): Promise<SearchData>
   send(command: Command): void
   vault(command: VaultCommand): Promise<VaultResult>
   onState(listener: (state: State) => void): () => void

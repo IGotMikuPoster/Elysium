@@ -22,6 +22,14 @@ Only a user-initiated fill sends the chosen login to the site. Elysium checks th
 
 In split view, the toolbar and password vault follow the active pane. Opening a vault or a full panel detaches both page views from the visible interface. The site in the other pane keeps running. Both panes use the site partition for their Space.
 
+## Site controls
+
+Regular Spaces share a default zoom and site preferences in `preferences.json`. This file stores configured hostnames in plain text, including ad blocker exceptions, even with session-only history. Opening the panel alone creates no entry. The site list omits paths, ports, queries and fragments. **Reset site** removes the selected hostname’s settings and exception. Clearing browsing data leaves these preferences in place.
+
+Site rules match the top-level hostname across HTTP and HTTPS and all ports. They leave subdomains separate. These preferences grant no site permissions and do not change the vault’s exact HTTPS origin check. Private starts with the regular default zoom, an empty rule list and no ad blocker exceptions. Its changes stay in memory until Private ends.
+
+Temporary zoom uses [isolated tab zoom](https://www.electronjs.org/docs/latest/api/web-contents#contentssetzoommodemode). Temporary zoom and unmuting a site in one tab end when the tab changes hostname or closes. Elysium applies **Reduce motion** with a fixed [user stylesheet](https://www.electronjs.org/docs/latest/api/web-contents#contentsinsertcsscss-options) when the main document is ready. Some animation can occur before it takes effect. Scripts, frames, videos and animated images can still produce movement and flashes.
+
 ## Spaces, session restore and Private
 
 Regular Spaces share one persistent site partition. Signing in to a website in one regular Space can sign you in elsewhere. Already loaded tabs can keep running in the background. The active regular Space, names, icons, themes, automatic sleep timers and restore preference are stored in plain JSON in `spaces.json`. Keep sensitive details out of Space names and theme names.
@@ -42,7 +50,7 @@ Group names and tab membership stay in memory unless you enable session restore.
 
 ## Memory saver
 
-Automatic sleep is off by default. Each regular Space can save its own timer. The Private timer, **Keep awake** choices, idle times and edit flags stay in memory. Ending Private discards its settings and sleeping tabs.
+Automatic sleep is off by default. Each regular Space can save its own timer. The Private timer, individual tab **Keep awake** choices, idle times and edit flags stay in memory. Regular **Keep awake** rules set through Site controls persist across restarts. Ending Private discards its settings and sleeping tabs.
 
 The memory estimate includes all Elysium processes, including other Spaces and Private. Only the aggregate total is sent to the browser panel. Measurements are local and are discarded when the panel closes.
 
@@ -98,7 +106,7 @@ Regular Spaces share one in-memory list. Private has a separate list and separat
 
 Elysium uses bundled network and cosmetic rules. It matches requests in the browser process, without uploading browsing details to a filter service. It applies ordinary hiding CSS in the main document and does not execute filter scriptlets. The main-frame URL restriction stays in effect with filtering disabled.
 
-The ad blocker stores per-site exceptions by exact hostname in preferences. Blocked hostname counts are kept in memory for the current page. Clearing the history list resets the counters. To delete site exceptions, remove them in the shield panel. Filters are a dated snapshot and may miss ads or break pages.
+The ad blocker stores per-site exceptions by exact hostname in preferences. Blocked hostname counts are kept in memory for the current page. Clearing the history list resets the counters. Remove individual exceptions from the shield panel or Site controls. Filters are a dated snapshot and may miss ads or break pages.
 
 The tab canvas uses titles, addresses, group labels and parent relationships. The command palette can search tabs across regular Spaces. It excludes vault contents and keeps private and regular tab results separate. Neither feature sends queries to a search engine. Switching to a tab or navigating to a result can cause normal site requests.
 

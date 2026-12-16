@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
+import { readSiteRules, readDefaultZoom, validSiteHost } from './site-model.ts'
 import { loadBookmarks } from './bookmark-model.ts'
 import { readTabLayout } from './workspace.ts'
 import { readerSettings } from './reading.ts'
@@ -35,14 +36,10 @@ export function loadPrefs(file: string): Preferences {
     prefs.reader = readerSettings(data.reader) ?? prefs.reader
     if (themes.includes(data.theme)) prefs.theme = data.theme
     if (Object.hasOwn(engines, data.engine)) prefs.engine = data.engine
+    prefs.siteRules = readSiteRules(data.siteRules)
+    prefs.defaultZoom = readDefaultZoom(data.defaultZoom)
     if (Array.isArray(data.allowedSites))
-      prefs.allowedSites = Array.from(
-        new Set<string>(
-          data.allowedSites.filter(
-            (host: unknown) => typeof host === 'string' && webURL('https://' + host)?.hostname === host,
-          ),
-        ),
-      )
+      prefs.allowedSites = Array.from(new Set<string>(data.allowedSites.filter(validSiteHost)))
     for (const key of ['adBlock', 'glow', 'clock', 'links', 'favoriteShortcuts'] as const)
       if (typeof data[key] === 'boolean') prefs[key] = data[key]
     if (Array.isArray(data.shortcuts)) prefs.shortcuts = data.shortcuts.filter(isLink).slice(0, 7)

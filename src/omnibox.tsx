@@ -71,7 +71,7 @@ export function Omnibox({
     const token = ++request.current
     if (!home) field.current?.select()
     else if (query.trim()) setShow(true)
-    void window.elysium.searchData(state.active).then((data) => {
+    void window.elysium.searchData(state.active, state.panel).then((data) => {
       if (token === request.current) setIndex(data)
     })
   }

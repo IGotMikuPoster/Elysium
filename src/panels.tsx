@@ -20,6 +20,7 @@ import {
   Printer,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   RotateCw,
   Trash2,
   X,
@@ -27,6 +28,7 @@ import {
 import { Customize } from './customize.tsx'
 import { siteURL, type Panel, type Preferences, type State, type Tab } from './shared.ts'
 import { IconButton, SiteIcon, panel, send } from './common.tsx'
+import { SitePanel } from './site-panel.tsx'
 import { PrintPanel } from './print-panel.tsx'
 import { MemoryPanel } from './memory-panel.tsx'
 import { HistoryPanel } from './history-panel.tsx'
@@ -52,6 +54,7 @@ const items = {
   bookmarks: ['Bookmarks', Bookmark, 'Ctrl B'],
   history: ['History', History, 'Ctrl H'],
   downloads: ['Downloads', ArrowDownToLine, 'Ctrl J'],
+  sites: ['Site controls', SlidersHorizontal, 'Ctrl Shift Y'],
   blocker: ['Ad blocker', ShieldCheck, ''],
   vault: ['Passwords', KeyRound, 'Ctrl Shift P'],
   themes: ['Customize', Palette, 'Ctrl ,'],
@@ -306,6 +309,7 @@ export function Panels({ state, tab, index }: { state: State; tab: Tab; index: n
   if (type === 'reader' || type === 'readingList') return <ReaderPanel state={state} />
   if (type === 'groups') return <GroupPanel state={state} />
   if (type === 'bookmarks') return <Bookmarks state={state} />
+  if (type === 'sites') return <SitePanel state={state} key={state.siteId} />
   if (type === 'print') return <PrintPanel state={state} key={state.printId} />
   if (type === 'memory') return <MemoryPanel state={state} />
   if (type === 'history') return <HistoryPanel state={state} />

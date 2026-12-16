@@ -12,6 +12,7 @@ const labels: Record<MemoryStatus, string> = {
   current: 'Current tab',
   split: 'In split view',
   pinned: 'Pinned',
+  site: 'Site rule',
   kept: 'Kept awake',
   playing: 'Playing media',
   download: 'Downloading',
@@ -223,7 +224,7 @@ export function MemoryPanel({ state }: { state: State }) {
       const text = [title, tab.url, group].join(' ').toLowerCase()
       if (!words.every((word) => text.includes(word))) return []
     }
-    return [{ ...row, kind, title, url: url ? tab.url : '', host, group }]
+    return [{ ...row, siteAwake: tab.siteAwake, kind, title, url: url ? tab.url : '', host, group }]
   })
   const ready = matches.filter((row) => row.status === 'ready').map(({ id, revision }) => ({ id, revision }))
   const open = (id: number) => send({ type: 'select', id })
@@ -354,66 +355,86 @@ export function MemoryPanel({ state }: { state: State }) {
             <div className="memory-list" ref={list}>
               {matches
                 .slice(0, limit)
-                .map(({ id, revision, status, title, url, host, group, keepAwake, idleMinutes, kind }) => (
-                  <div key={id} className="memory-row" data-id={id} data-status={status}>
-                    <button
-                      className="memory-open"
-                      aria-label={'Open ' + title}
-                      title={title}
-                      disabled={status === 'closing'}
-                      onClick={() => open(id)}
-                    >
-                      <span className="memory-favicon">
-                        <SiteIcon url={url} />
-                      </span>
-                      <span>
-                        <bdi>{title}</bdi>
-                        <small>
-                          <bdi>{host}</bdi>
-                          {group && (
-                            <>
-                              {' '}
-                              · <bdi>{group}</bdi>
-                            </>
-                          )}
-                          {status === 'ready' && ' · ' + idleTime(idleMinutes)}
-                        </small>
-                      </span>
-                    </button>
-                    <span className="memory-status">
-                      <span className="memory-dot" data-kind={kind} />
-                      {labels[status]}
-                    </span>
-                    {status === 'ready' && (
+                .map(
+                  ({
+                    id,
+                    revision,
+                    status,
+                    title,
+                    url,
+                    host,
+                    group,
+                    keepAwake,
+                    siteAwake,
+                    idleMinutes,
+                    kind,
+                  }) => (
+                    <div key={id} className="memory-row" data-id={id} data-status={status}>
                       <button
-                        className="secondary"
-                        aria-label={'Sleep ' + title}
-                        disabled={busy}
-                        onClick={() => setConfirm({ type: 'sleep', targets: [{ id, revision }] })}
+                        className="memory-open"
+                        aria-label={'Open ' + title}
+                        title={title}
+                        disabled={status === 'closing'}
+                        onClick={() => open(id)}
                       >
-                        <Moon />
-                        Sleep
+                        <span className="memory-favicon">
+                          <SiteIcon url={url} />
+                        </span>
+                        <span>
+                          <bdi>{title}</bdi>
+                          <small>
+                            <bdi>{host}</bdi>
+                            {group && (
+                              <>
+                                {' '}
+                                · <bdi>{group}</bdi>
+                              </>
+                            )}
+                            {status === 'ready' && ' · ' + idleTime(idleMinutes)}
+                          </small>
+                        </span>
                       </button>
-                    )}
-                    {status === 'sleeping' && (
-                      <button className="secondary" aria-label={'Wake ' + title} onClick={() => open(id)}>
-                        <Sun />
-                        Wake
-                      </button>
-                    )}
-                    {url && !['sleeping', 'closing', 'unavailable'].includes(status) && (
-                      <IconButton
-                        title={keepAwake ? 'Allow sleep again' : 'Keep awake for this session'}
-                        aria-label={'Keep awake ' + title}
-                        aria-pressed={keepAwake}
-                        disabled={busy}
-                        onClick={() => void edit({ type: 'keep', id, value: !keepAwake })}
-                      >
-                        <Coffee />
-                      </IconButton>
-                    )}
-                  </div>
-                ))}
+                      <span className="memory-status">
+                        <span className="memory-dot" data-kind={kind} />
+                        {labels[status]}
+                      </span>
+                      {status === 'ready' && (
+                        <button
+                          className="secondary"
+                          aria-label={'Sleep ' + title}
+                          disabled={busy}
+                          onClick={() => setConfirm({ type: 'sleep', targets: [{ id, revision }] })}
+                        >
+                          <Moon />
+                          Sleep
+                        </button>
+                      )}
+                      {status === 'sleeping' && (
+                        <button className="secondary" aria-label={'Wake ' + title} onClick={() => open(id)}>
+                          <Sun />
+                          Wake
+                        </button>
+                      )}
+                      {url && !['sleeping', 'closing', 'unavailable'].includes(status) && (
+                        <IconButton
+                          title={
+                            siteAwake
+                              ? 'Kept awake by Site controls'
+                              : keepAwake
+                                ? 'Allow sleep again'
+                                : 'Keep awake for this session'
+                          }
+                          aria-label={'Keep awake ' + title}
+                          aria-pressed={siteAwake || keepAwake}
+                          disabled={busy || siteAwake}
+                          onClick={() => void edit({ type: 'keep', id, value: !keepAwake })}
+                        >
+                          <Coffee />
+                        </IconButton>
+                      )}
+                    </div>
+                  ),
+                )}
               {matches.length > limit && (
                 <button className="memory-more secondary" onClick={() => setLimit(limit + batch)}>
                   Show more tabs
