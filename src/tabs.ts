@@ -11,6 +11,7 @@ import {
 import type { SiteSettings } from './site-settings.ts'
 import type { SiteRequest } from './site-model.ts'
 import { readTrail, duplicateHistory } from './trail-model.ts'
+import { toolAccelerator } from './hotkey-actions.ts'
 import { archiveCleanup, forgetLayout, restoreCleanup, type CleanupUndo } from './cleanup-batch.ts'
 import type { CleanupMode } from './cleanup-model.ts'
 import { TabSleep } from './tab-sleep.ts'
@@ -796,13 +797,21 @@ export class Tabs {
         if (media === 'audio' || media === 'video')
           menu.push({
             label: 'Media controls…',
-            accelerator: 'CmdOrCtrl+Shift+I',
+            accelerator: toolAccelerator(this.environment().prefs.hotkeys, 'media'),
             click: () => preview('media'),
           })
         menu.push(
           { type: 'separator' },
-          { label: 'Page capture…', accelerator: 'CmdOrCtrl+Shift+X', click: () => preview('capture') },
-          { label: 'Print…', accelerator: 'CmdOrCtrl+P', click: () => preview('print') },
+          {
+            label: 'Page capture…',
+            accelerator: toolAccelerator(this.environment().prefs.hotkeys, 'capture'),
+            click: () => preview('capture'),
+          },
+          {
+            label: 'Print…',
+            accelerator: toolAccelerator(this.environment().prefs.hotkeys, 'print'),
+            click: () => preview('print'),
+          },
         )
       }
       Menu.buildFromTemplate(menu).popup({ window: this.host })
@@ -1130,7 +1139,11 @@ export class Tabs {
             : this.pair(id === this.active.id ? undefined : id),
       },
       { type: 'separator' },
-      { label: 'Tab cleanup…', accelerator: 'Ctrl+Alt+W', click: () => cleanup(id, 'duplicates') },
+      {
+        label: 'Tab cleanup…',
+        accelerator: toolAccelerator(this.environment().prefs.hotkeys, 'cleanup'),
+        click: () => cleanup(id, 'duplicates'),
+      },
       { label: 'Close other tabs…', enabled: this.pages.length > 1, click: () => cleanup(id, 'others') },
       {
         label: 'Close tabs to the right…',

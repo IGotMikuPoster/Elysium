@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Ellipsis,
   ImagePlus,
+  Keyboard,
   Minus,
   Moon,
   Orbit,
@@ -111,6 +112,9 @@ function Settings({ prefs, space, active }: Pick<State, 'prefs' | 'space' | 'act
       </div>
       <button className="line edit-toolbar" onClick={() => panel('toolbar')}>
         <PanelTopDashed /> Customize toolbar <ChevronRight />
+      </button>
+      <button className="line edit-toolbar" onClick={() => panel('hotkeys')}>
+        <Keyboard /> Keyboard shortcuts <ChevronRight />
       </button>
       <div className="rule" />
       {(

@@ -20,6 +20,8 @@ import {
 import { spaceIcons, themes, type State, type SpaceMeta } from './shared.ts'
 import { ThemeGrid, themeName, themeProps } from './theme-style.tsx'
 import { IconButton, send, panel } from './common.tsx'
+import { binding } from './hotkey-model.ts'
+import { toolTitle } from './toolbar-items.tsx'
 
 export const spaceIconMap = {
   Orbit,
@@ -40,7 +42,7 @@ export function SpaceButton({ state }: { state: State }) {
       className={'space-button' + (state.space === 'private' ? ' incognito' : '')}
       aria-label={'Spaces · ' + space.name}
       aria-expanded={state.panel === 'spaces'}
-      title={'Spaces (Ctrl + Shift + E) · ' + space.name}
+      title={toolTitle(state.prefs.hotkeys, 'spaces') + ' · ' + space.name}
       onClick={() => panel(state.panel === 'spaces' ? null : 'spaces')}
     >
       <Icon />
@@ -56,6 +58,7 @@ export function Spaces({ state }: { state: State }) {
   const personal = state.spaces[0]
   const library = state.space === 'private' ? [] : state.customThemes
   const privateSpace = state.spaces.find((s) => s.id === 'private')
+  const savedShortcut = binding(state.prefs.hotkeys, 'saved')
   if (draft) {
     const duplicate = draft.name.trim().toLowerCase().replace(/\s+/g, ' ')
     const taken =
@@ -247,7 +250,7 @@ export function Spaces({ state }: { state: State }) {
           <button className="secondary" onClick={() => panel('saved')}>
             <Archive /> Saved sessions
           </button>
-          <kbd>Ctrl Shift O</kbd>
+          {savedShortcut && <kbd>{savedShortcut}</kbd>}
         </div>
       )}
       <label className="line">

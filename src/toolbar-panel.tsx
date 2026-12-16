@@ -22,7 +22,7 @@ import {
 } from 'lucide-react'
 import { IconButton, panel } from './common.tsx'
 import type { State } from './shared.ts'
-import { toolbarItems } from './toolbar-items.tsx'
+import { shortcutQuery, toolbarItems, toolbarShortcut } from './toolbar-items.tsx'
 import {
   maxToolbar,
   moveToolbar,
@@ -56,12 +56,14 @@ function sameOrder(a: ToolbarItem[], b: ToolbarItem[]) {
 
 function ToolbarPreview({
   draft,
+  shortcut,
   change,
   selected,
   select,
   focusSearch,
 }: {
   draft: ToolbarItem[]
+  shortcut?: string
   change: (next: ToolbarItem[]) => void
   selected: ToolbarItem | undefined
   select: (id: ToolbarItem) => void
@@ -192,7 +194,7 @@ function ToolbarPreview({
             <span className="line" aria-live="polite">
               <small>{selectedIndex + 1}</small>
               <strong>{toolbarItems[selected][0]}</strong>
-              <kbd>{toolbarItems[selected][2]}</kbd>
+              {shortcut && <kbd>{shortcut}</kbd>}
             </span>
             <IconButton
               title="Move left"
@@ -234,10 +236,13 @@ export function ToolbarPanel({ state }: { state: State }) {
   const full = draft.length >= maxToolbar
   const selected = draft.includes(picked) ? picked : draft[0]
   const words = query.toLowerCase().trim().split(/\s+/)
+  const keys = shortcutQuery(query)
   const tools = Object.keys(toolbarItems)
     .filter((id): id is ToolbarItem => toolbarAllowed(id, privateMode))
     .filter((id) => {
-      const [name, , shortcut] = toolbarItems[id]
+      const [name] = toolbarItems[id]
+      const shortcut = toolbarShortcut(state.prefs.hotkeys, id)
+      if (keys) return shortcut.toLowerCase() === keys
       const text = [name, shortcut, keywords[id], id].join(' ').toLowerCase()
       return words.every((word) => text.includes(word))
     })
@@ -327,6 +332,7 @@ export function ToolbarPanel({ state }: { state: State }) {
         </header>
         <ToolbarPreview
           draft={draft}
+          shortcut={selected && toolbarShortcut(state.prefs.hotkeys, selected)}
           change={change}
           selected={selected}
           select={select}
@@ -372,7 +378,8 @@ export function ToolbarPanel({ state }: { state: State }) {
         </div>
         <div className="toolbar-gallery" ref={gallery}>
           {tools.map((id) => {
-            const [name, Icon, shortcut] = toolbarItems[id]
+            const [name, Icon] = toolbarItems[id]
+            const shortcut = toolbarShortcut(state.prefs.hotkeys, id)
             const added = draft.includes(id)
             const blocked = full && !added
             return (

@@ -50,6 +50,8 @@ import { readerSettings } from './reading.ts'
 import { Vault, type Protector } from './vault.ts'
 import { isLink, loadPrefs, writeAtomic } from './store.ts'
 import { changeEngines } from './engine-library.ts'
+import { readHotkeys, validHotkeys } from './hotkey-model.ts'
+import { matchTool, targetsSource, toolCommand } from './hotkey-actions.ts'
 import { maxToolbar, privateToolbar, toolbarAllowed, validToolbar } from './toolbar-model.ts'
 import { engineFor } from './search-engines.ts'
 import {
@@ -120,6 +122,7 @@ const panels: Panel[] = [
   'readingList',
   'menu',
   'toolbar',
+  'hotkeys',
   'overflow',
   'spaces',
   'saved',
@@ -211,6 +214,7 @@ async function start() {
   })
   await history.load(catalog.spaces)
   const savedStore = protector ? new SavedStore(dir, protector) : null
+  let hotkeyPanel: { id: string; space: string } | undefined
   let toolbarPanel: { id: string; space: string } | undefined
   let enginePanel: { id: string; space: string; resumeSearch?: number } | undefined
   let savedLibrary: SavedLibrary | undefined
@@ -510,6 +514,7 @@ async function start() {
       peek: peek?.snapshot,
       trail: trail?.snapshot,
       toolbarId: toolbarPanel?.id,
+      hotkeyId: hotkeyPanel?.id,
       enginesId: enginePanel?.id,
       savedId: savedLibrary?.id,
       siteId: siteSource?.id,
@@ -586,6 +591,7 @@ async function start() {
     if (peek && !peek.valid()) return changePanel(null)
     if (trail && !trail.valid()) return changePanel(null)
     if (cleanup && !cleanup.valid()) return changePanel(null)
+    if (hotkeyPanel && hotkeyPanel.space !== tabs.space.id) return changePanel(null)
     if (toolbarPanel && toolbarPanel.space !== tabs.space.id) return changePanel(null)
     if (enginePanel && enginePanel.space !== tabs.space.id) return changePanel(null)
     if (savedLibrary && savedLibrary.space !== tabs.space.id) return changePanel(null)
@@ -715,6 +721,7 @@ async function start() {
           : undefined
       if (next === 'find' && seed) tabs.findOptions = seed
       if (previous === 'saved') savedStore?.dismiss()
+      hotkeyPanel = next === 'hotkeys' ? { id: randomUUID(), space: tabs.space.id } : undefined
       toolbarPanel =
         next === 'toolbar' || next === 'menu' ? { id: randomUUID(), space: tabs.space.id } : undefined
       enginePanel = next === 'engines' ? { id: randomUUID(), space: tabs.space.id } : undefined
@@ -1077,6 +1084,31 @@ async function start() {
     if (!trusted(event) || !ready || closing || panel !== 'trail' || !trail || trail.snapshot.id !== id)
       return { error: 'Reopen Tab history to choose a page.' }
     return trail.choose(request, () => changePanel(null, false))
+  })
+  ipcMain.handle('hotkeys', (event, id: unknown, value: unknown) => {
+    if (
+      !trusted(event) ||
+      !ready ||
+      closing ||
+      !hotkeyPanel ||
+      panel !== 'hotkeys' ||
+      id !== hotkeyPanel.id ||
+      hotkeyPanel.space !== tabs.space.id
+    )
+      return { error: 'Reopen Keyboard shortcuts to make changes.' }
+    if (!validHotkeys(value)) return { error: 'Choose a different, available shortcut for each tool.' }
+    const hotkeys = readHotkeys(value)
+    const { prefs } = current()
+    if (!tabs.privateMode) {
+      try {
+        writeAtomic(prefsPath, JSON.stringify({ ...prefs, hotkeys }, null, 2))
+      } catch {
+        return { error: 'Could not save your shortcuts. Check available disk space and try again.' }
+      }
+    }
+    prefs.hotkeys = hotkeys
+    sendState()
+    return {}
   })
   ipcMain.handle('toolbar', (event, id: string, value: unknown) => {
     if (
@@ -2009,7 +2041,16 @@ async function start() {
   }
 
   function shortcut(event: Electron.Event, input: Input) {
-    if (!ready || closing || input.type !== 'keyDown' || input.isComposing) return
+    // The local editor handles its own keyboard, including recording a
+    // reserved shortcut such as Ctrl+W without closing the user's tab.
+    if (!ready || closing || input.type !== 'keyDown' || input.isComposing || panel === 'hotkeys') return
+    const tool = matchTool(input, current().prefs.hotkeys, panel)
+    if (tool) {
+      event.preventDefault()
+      if (input.isAutoRepeat) return
+      if (peek && targetsSource(tool)) return peek.message('Keep this tab to use more page tools.')
+      return command(toolCommand(tool, panel, tabs.active.id))
+    }
     const key = input.key.toLowerCase()
     const control = input.control || input.meta
     let cmd: Command | undefined
@@ -2031,11 +2072,7 @@ async function start() {
       }
       // Never send page-specific shortcuts to the obscured source document.
       if (
-        (control &&
-          !input.alt &&
-          (!input.shift ? ['d', 'p', 'f', 'g'] : ['d', 'p', 'x', 'y', 's', 'b']).includes(key)) ||
-        (control && input.alt && key === 'h') ||
-        key === 'f9' ||
+        (control && !input.alt && (!input.shift ? ['d', 'f', 'g'] : ['d', 'b']).includes(key)) ||
         key === 'f11' ||
         key === 'f3'
       ) {
@@ -2067,11 +2104,6 @@ async function start() {
       if (!input.isAutoRepeat) command({ type: 'focusBar' })
       return
     }
-    if (control && input.shift && !input.alt && key === 'f') {
-      event.preventDefault()
-      if (!input.isAutoRepeat) changePanel(panel === 'across' ? null : 'across')
-      return
-    }
     if (panel === 'across' && (key === 'escape' || (control && key === 'f'))) return
     if (panel === 'find' && control && key === 'f' && !input.alt) {
       event.preventDefault()
@@ -2081,7 +2113,7 @@ async function start() {
     }
     if (
       !input.alt &&
-      // Ctrl+Shift+G belongs to Tab groups outside the Find bar.
+      // While Find is open, Ctrl+Shift+G always navigates to the previous match.
       ((key === 'f3' && !control) || (key === 'g' && control && (!input.shift || panel === 'find'))) &&
       (!panel || panel === 'find')
     ) {
@@ -2128,37 +2160,13 @@ async function start() {
       (key === 'escape' || (control && key === 'f'))
     )
       return
-    if (key === 'f9') cmd = { type: 'panel', panel: panel === 'reader' ? null : 'reader' }
     if (control && !input.alt) {
-      const byKey: Record<string, Panel> = {
-        k: 'commands',
-        h: 'history',
-        j: 'downloads',
-        b: 'bookmarks',
-        ' ': 'tabs',
-        f: 'find',
-        ',': 'themes',
-      }
-      if (key === 'l' && input.shift)
-        cmd = { type: 'panel', panel: panel === 'readingList' ? null : 'readingList' }
       if (key === 'l' && !input.shift) {
         event.preventDefault()
         return showAddress()
       }
       if (input.shift && key === 'c' && !panel) cmd = { type: 'copyLink' }
-      if (input.shift && key === 'i' && !input.isAutoRepeat)
-        cmd = { type: 'panel', panel: panel === 'media' ? null : 'media' }
-      if (input.shift && key === 'o' && !input.isAutoRepeat)
-        cmd = { type: 'panel', panel: panel === 'saved' ? null : 'saved' }
-      if (input.shift && key === 'x' && !input.isAutoRepeat)
-        cmd = { type: 'panel', panel: panel === 'capture' ? null : 'capture' }
       if (input.shift && key === 'n') cmd = { type: 'private' }
-      if (input.shift && key === 'a') cmd = { type: 'filterTabs' }
-      if (input.shift && key === 'y') cmd = { type: 'panel', panel: panel === 'sites' ? null : 'sites' }
-      if (input.shift && key === 'u') cmd = { type: 'panel', panel: panel === 'memory' ? null : 'memory' }
-      if (input.shift && key === 'g') cmd = { type: 'panel', panel: panel === 'groups' ? null : 'groups' }
-      if (input.shift && key === 'e') cmd = { type: 'panel', panel: panel === 'spaces' ? null : 'spaces' }
-      if (input.shift && key === 's') cmd = { type: 'toggleSplit' }
       if (input.shift && key === 'm') cmd = { type: 'mute', id: tabs.active.id }
       if (input.shift && (key === 'pageup' || key === 'pagedown')) {
         const neighbor = tabs.pages[tabs.pages.indexOf(tabs.active) + (key === 'pageup' ? -1 : 1)]
@@ -2168,9 +2176,10 @@ async function start() {
       if (key === 'w') cmd = { type: 'close', id: tabs.active.id }
       if (key === 'r') cmd = { type: 'reload' }
       if (key === 'd') cmd = { type: 'bookmark' }
-      if (key === 'p' && !input.shift) cmd = { type: 'panel', panel: 'print' }
-      if (key === 'p' && input.shift) cmd = { type: 'panel', panel: 'vault' }
-      if (Object.hasOwn(byKey, key)) cmd = { type: 'panel', panel: panel === byKey[key] ? null : byKey[key] }
+      if (!input.shift && (key === 'k' || key === 'f')) {
+        const name = key === 'k' ? 'commands' : 'find'
+        cmd = { type: 'panel', panel: panel === name ? null : name }
+      }
       if (['=', '+', '-', '0'].includes(key))
         cmd = { type: 'zoom', id: key === '0' ? 0 : key === '-' ? -1 : 1 }
       const count = tabs.pages.length
@@ -2185,16 +2194,6 @@ async function start() {
       cmd = { type: 'panel', panel: panel === 'menu' ? null : 'menu' }
     if (input.alt && key === 'arrowleft') cmd = { type: 'back' }
     if (input.alt && key === 'arrowright') cmd = { type: 'forward' }
-    if (control && input.alt && !input.shift) {
-      if (key === 'w' && !input.isAutoRepeat)
-        cmd = { type: 'panel', panel: panel === 'cleanup' ? null : 'cleanup' }
-      if (key === 'h' && !input.isAutoRepeat)
-        cmd = { type: 'panel', panel: panel === 'trail' ? null : 'trail' }
-      if (key === 't' && !input.isAutoRepeat)
-        cmd = { type: 'panel', panel: panel === 'toolbar' ? null : 'toolbar' }
-      if (key === 'v') cmd = { type: 'verticalTabs' }
-      if (key === 'b' && current().prefs.tabLayout.vertical) cmd = { type: 'compactTabs' }
-    }
     if (control && input.alt && ['arrowleft', 'arrowright'].includes(key)) {
       const index = catalog.spaces.findIndex((space) => space.id === catalog.current)
       const count = catalog.spaces.length

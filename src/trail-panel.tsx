@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react'
 import { IconButton, SiteIcon, panel } from './common.tsx'
+import { toolTitle } from './toolbar-items.tsx'
 import type { State } from './shared.ts'
 import type { TrailRequest, TrailSnapshot } from './trail-model.ts'
 
@@ -161,7 +162,7 @@ export function TrailPanel({ state }: { state: State }) {
           ) : (
             <button
               className="trail-history"
-              title="Open History (Ctrl + H)"
+              title={toolTitle(state.prefs.hotkeys, 'history', 'Open History')}
               aria-label="Open History"
               onClick={() => panel('history')}
             >

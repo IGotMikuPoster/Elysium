@@ -1,3 +1,4 @@
+import { readHotkeys } from './hotkey-model.ts'
 import { readToolbar } from './toolbar-model.ts'
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
@@ -36,6 +37,7 @@ export function loadPrefs(file: string): Preferences {
     const data = JSON.parse(readFileSync(file, 'utf8'))
     if (data.bookmarkBar === 'home' || data.bookmarkBar === 'always') prefs.bookmarkBar = data.bookmarkBar
     prefs.toolbar = readToolbar(data.toolbar)
+    prefs.hotkeys = readHotkeys(data.hotkeys)
     prefs.tabLayout = readTabLayout(data.tabLayout)
     prefs.reader = readerSettings(data.reader) ?? prefs.reader
     if (themes.includes(data.theme)) prefs.theme = data.theme

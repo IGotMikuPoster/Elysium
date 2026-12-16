@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { IconButton, Mark, SiteIcon, panel, send } from './common.tsx'
 import { SpaceButton } from './spaces.tsx'
+import { toolTitle } from './toolbar-items.tsx'
 import type { State, TabGroup, GroupChange, Tab } from './shared.ts'
 
 export function TabList({
@@ -297,7 +298,7 @@ export function TabStrip({ state }: { state: State }) {
     >
       <button
         className="emblem"
-        title="Tab canvas (Ctrl + Space)"
+        title={toolTitle(state.prefs.hotkeys, 'tabs')}
         aria-label="Open tabs"
         onClick={() => panel(state.panel === 'tabs' ? null : 'tabs')}
       >
@@ -328,13 +329,17 @@ export function TabStrip({ state }: { state: State }) {
       <div className="spacer drag" />
       <IconButton
         className="rail-switch"
-        title={vertical ? 'Use horizontal tabs (Ctrl + Alt + V)' : 'Use vertical tabs (Ctrl + Alt + V)'}
+        title={toolTitle(
+          state.prefs.hotkeys,
+          'verticalTabs',
+          vertical ? 'Use horizontal tabs' : 'Use vertical tabs',
+        )}
         onClick={() => send({ type: 'verticalTabs' })}
       >
         {vertical ? <PanelTop /> : <PanelLeft />}
       </IconButton>
       <IconButton
-        title="Tab groups (Ctrl + Shift + G)"
+        title={toolTitle(state.prefs.hotkeys, 'groups')}
         className={'tg-tool' + (state.panel === 'groups' ? ' current' : '')}
         onClick={() => panel(state.panel === 'groups' ? null : 'groups')}
       >

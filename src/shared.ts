@@ -1,3 +1,4 @@
+import type { Hotkeys } from './hotkey-model.ts'
 import type { CleanupState, CleanupRequest, CleanupResult } from './cleanup-model.ts'
 import type { PeekAction, PeekState } from './peek-model.ts'
 import type { TrailDirection, TrailRequest, TrailSnapshot } from './trail-model.ts'
@@ -223,6 +224,7 @@ export type Preferences = BookmarkLibrary &
   SitePreferences & {
     bookmarkBar: BookmarkBarMode
     toolbar: ToolbarItem[]
+    hotkeys: Hotkeys
     tabLayout: TabLayout
     reader: ReaderSettings
     adBlock: boolean
@@ -238,6 +240,7 @@ export type Preferences = BookmarkLibrary &
 export const defaults: Preferences = {
   bookmarkBar: 'off',
   toolbar: [...defaultToolbar],
+  hotkeys: {},
   tabLayout: defaultTabLayout,
   reader: defaultReader,
   adBlock: true,
@@ -444,6 +447,7 @@ export type Panel =
   | 'tabs'
   | 'menu'
   | 'toolbar'
+  | 'hotkeys'
   | 'overflow'
   | 'shortcut'
   | 'find'
@@ -481,6 +485,7 @@ export type State = {
   mediaPlaying: boolean
   trail?: TrailSnapshot
   toolbarId?: string
+  hotkeyId?: string
   enginesId?: string
   savedId?: string
   wallpaper?: Wallpaper
@@ -598,6 +603,7 @@ export type Command =
         | keyof SitePreferences
         | 'reader'
         | 'toolbar'
+        | 'hotkeys'
         | 'bookmarkBar'
         | 'tabLayout'
       >
@@ -633,6 +639,7 @@ export interface Bridge {
   memoryUsage(): Promise<number | null>
   wallpaper(id: string, request: WallpaperRequest): Promise<WallpaperResult>
   trail(id: string, request: TrailRequest): Promise<{ error?: string }>
+  hotkeys(id: string, value: Hotkeys): Promise<{ error?: string }>
   toolbar(id: string, value: ToolbarItem[] | ToolbarItem): Promise<{ error?: string }>
   engines(id: string, request: EngineRequest): Promise<EngineResult>
   themes(space: string, request: ThemeRequest): Promise<ThemeResult>

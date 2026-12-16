@@ -1,0 +1,348 @@
+.shade:has(> .hotkey-panel) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dialog.hotkey-panel {
+  --pad: 22px;
+  width: min(950px, 100%);
+  height: min(708px, calc(100vh - 128px));
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  outline: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.hotkey-panel header,
+.hotkey-panel footer {
+  margin: 0;
+  gap: 14px;
+  padding: 16px var(--pad);
+}
+.hotkey-mark {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--highlight);
+  color: var(--accent);
+}
+.hotkey-mark svg {
+  width: 24px;
+  height: 24px;
+}
+.hotkey-title {
+  flex: 1;
+}
+.hotkey-title h2 {
+  line-height: 1.28;
+  font-size: 21px;
+}
+.hotkey-find {
+  height: 40px;
+  width: min(42%, 360px);
+  padding: 0 9px 0 12px;
+  background: var(--base);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.hotkey-find:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 72%, transparent);
+}
+.hotkey-find input {
+  height: 100%;
+  color: var(--ink);
+  flex: 1;
+}
+.hotkey-find svg,
+.hotkey-panel nav svg,
+.hotkey-row .icon svg,
+.hotkey-tip svg {
+  width: 16px;
+  height: 16px;
+}
+.hotkey-find .icon {
+  width: 26px;
+  height: 26px;
+}
+.hotkey-find kbd,
+.hotkey-panel footer kbd {
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 10px;
+}
+.hotkey-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  border-block: 1px solid var(--line);
+}
+.hotkey-panel aside {
+  width: 24%;
+  min-width: 193px;
+  padding: var(--pad) 14px;
+  display: flex;
+  flex-direction: column;
+  background: var(--chrome);
+  border-right: 1px solid var(--line);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.hotkey-panel nav {
+  display: grid;
+  gap: 4px;
+}
+.hotkey-panel nav button {
+  height: 39px;
+  padding: 0 12px;
+  justify-content: flex-start;
+}
+.hotkey-panel nav button:nth-child(4) {
+  margin-top: 24px;
+  position: relative;
+}
+.hotkey-panel nav button:nth-child(4)::before {
+  content: '';
+  position: absolute;
+  top: -15px;
+  inset-inline: 10px;
+  border-top: 1px solid var(--line);
+}
+.hotkey-panel nav span {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.hotkey-panel nav button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--highlight);
+}
+.hotkey-panel nav [aria-pressed='true'] span {
+  color: inherit;
+}
+.hotkey-tip {
+  display: flex;
+  gap: 9px;
+  padding: 24px 9px 0;
+  margin-top: auto;
+}
+.hotkey-tip svg {
+  margin-top: 1px;
+}
+.hotkey-list {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 0 var(--pad) var(--pad);
+}
+.hotkey-group h3 {
+  margin: 0;
+  padding: 18px 10px 8px;
+  font-size: 14px;
+  color: var(--accent);
+  letter-spacing: -0.2px;
+}
+.hotkey-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px 0 0;
+  border-block-start: 1px solid var(--line);
+}
+.hotkey-row:focus-within,
+.hotkey-row:hover {
+  background: var(--hi);
+  border-radius: 9px;
+  border-color: transparent;
+}
+.hotkey-assign {
+  flex: 1;
+  height: 49px;
+  padding: 0 13px 0 10px;
+  justify-content: flex-start;
+  gap: 11px;
+}
+.hotkey-assign:not(:disabled):hover {
+  background: none;
+}
+.hotkey-assign > svg,
+.hotkey-row .icon {
+  color: var(--muted);
+}
+.hotkey-assign small {
+  font-size: 11px;
+}
+.hotkey-dot {
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+  border-radius: 50%;
+}
+.hotkey-row .icon {
+  width: 30px;
+  height: 30px;
+}
+.hotkey-keys,
+.hotkey-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.hotkey-assign .hotkey-keys,
+.hotkey-add {
+  margin-left: auto;
+}
+.hotkey-keys kbd,
+.hotkey-add {
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  font-size: 12px;
+  line-height: 1.25;
+  padding: 5px 8px;
+  min-width: 28px;
+}
+.hotkey-keys kbd {
+  background: var(--chrome);
+  color: var(--ink);
+  border-bottom-width: 2px;
+}
+.hotkey-add {
+  color: var(--muted);
+  border-style: dashed;
+}
+.hotkey-add svg {
+  width: 14px;
+  height: 14px;
+}
+.hotkey-assign:is(:hover, :focus-visible) :is(kbd, .hotkey-add),
+.hotkey-row[data-changed='true'] :is(kbd, .hotkey-add) {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 46%, transparent);
+  background: var(--highlight);
+}
+.hotkey-empty {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--muted);
+}
+.hotkey-empty svg {
+  width: 34px;
+  height: 34px;
+  color: var(--accent);
+}
+.hotkey-panel footer {
+  position: static;
+  padding-block: 14px;
+}
+.hotkey-panel footer .primary kbd {
+  color: inherit;
+  border-color: color-mix(in srgb, currentColor 32%, transparent);
+}
+.hotkey-record[open] {
+  width: min(452px, 90vw);
+  display: grid;
+  gap: 16px;
+  padding: 22px;
+}
+.hotkey-record .line {
+  gap: 12px;
+}
+.hotkey-preview {
+  height: 104px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  outline: 0;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  background: radial-gradient(ellipse at 50% 100%, var(--highlight), transparent 80%), var(--base);
+  border-radius: 14px;
+  color: var(--accent);
+  font-size: 16px;
+  font-weight: 700;
+}
+.hotkey-preview > svg {
+  width: 22px;
+  height: 22px;
+}
+.hotkey-preview .hotkey-keys {
+  gap: 8px;
+}
+.hotkey-preview .hotkey-keys kbd {
+  text-align: center;
+  font-size: 16px;
+  min-width: 43px;
+  padding: 9px 13px;
+  border-bottom-width: 3px;
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--accent);
+}
+.hotkey-guidance {
+  display: flex;
+  gap: 10px;
+  font-size: 13px;
+  min-height: 58px;
+}
+.hotkey-guidance svg {
+  color: var(--accent);
+}
+.hotkey-guidance strong {
+  display: block;
+  margin-bottom: 4px;
+}
+@media (max-width: 900px), (max-height: 766px) {
+  .hotkey-tip {
+    display: none;
+  }
+}
+@media (max-width: 900px), (max-height: 690px) {
+  .dialog.hotkey-panel {
+    --pad: 14px;
+  }
+  .hotkey-panel header,
+  .hotkey-panel footer {
+    gap: 10px;
+    padding-block: 9px;
+  }
+  .hotkey-panel aside {
+    padding: 10px;
+  }
+  .hotkey-panel nav button {
+    height: 35px;
+    padding-inline: 10px;
+  }
+  .hotkey-group h3 {
+    padding-block: 10px 6px;
+  }
+  .hotkey-assign {
+    height: 43px;
+    gap: 8px;
+    padding-right: 7px;
+  }
+}
+@media (max-height: 630px) {
+  .hotkey-panel header,
+  .hotkey-panel footer {
+    padding-block: 6px;
+  }
+  .hotkey-panel nav {
+    gap: 2px;
+  }
+  .hotkey-panel nav button {
+    height: 30px;
+  }
+  .hotkey-panel nav button:nth-child(4) {
+    margin-top: 12px;
+  }
+  .hotkey-panel nav button:nth-child(4)::before {
+    top: -8px;
+  }
+}

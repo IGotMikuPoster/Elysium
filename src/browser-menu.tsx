@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Maximize, Minus, Pin, Plus, Trash2, X } from 'lucide-react'
 import { IconButton, panel, send } from './common.tsx'
+import { binding, type Hotkeys } from './hotkey-model.ts'
 import { items, toolInfo } from './toolbar-items.tsx'
 import { maxToolbar, toolbarAllowed, type ToolbarItem } from './toolbar-model.ts'
 import type { State, Tab } from './shared.ts'
@@ -9,14 +10,15 @@ const groups = [
   ['Workspace', ['spaces', 'tabs', 'groups', 'across', 'split', 'memory', 'cleanup']],
   ['Library', ['saved', 'bookmarks', 'history', 'downloads', 'readingList', 'vault']],
   ['Page tools', ['trail', 'find', 'reader', 'capture', 'print', 'sites', 'blocker']],
-  ['Browser', ['commands', 'media', 'engines', 'verticalTabs', 'themes', 'wallpaper']],
+  ['Browser', ['commands', 'media', 'engines', 'verticalTabs', 'themes', 'wallpaper', 'hotkeys']],
 ] as const
 
 type Entry = (typeof groups)[number][1][number]
 
 function menuAction(id: Entry, state: State, tab: Tab) {
-  if (id === 'reader' || id === 'sites' || id === 'blocker') {
-    const [title, Icon, shortcut] = items[id]
+  if (id === 'reader' || id === 'sites' || id === 'blocker' || id === 'hotkeys') {
+    const [title, Icon, fixed] = items[id]
+    const shortcut = fixed ?? binding(state.prefs.hotkeys, id)
     return { title, Icon, shortcut, tool: undefined, command: { type: 'panel', panel: id } as const }
   }
   if (!toolbarAllowed(id, state.space === 'private')) return null
@@ -45,13 +47,14 @@ function navigate(event: KeyboardEvent<HTMLElement>) {
   buttons[next].focus()
 }
 
-function EditToolbar() {
-  const [title, Icon, shortcut] = items.toolbar
+function EditToolbar({ hotkeys }: { hotkeys: Hotkeys }) {
+  const [title, Icon] = items.toolbar
+  const shortcut = binding(hotkeys, 'toolbar')
   return (
     <button aria-label={title} className="menu-edit" onClick={() => panel('toolbar')}>
       <Icon />
       {title}
-      <kbd>{shortcut}</kbd>
+      {shortcut && <kbd>{shortcut}</kbd>}
     </button>
   )
 }
@@ -78,7 +81,7 @@ export function BrowserMenu({ state, tab }: { state: State; tab: Tab }) {
         <button onClick={() => send(command)}>
           <Icon />
           {label}
-          <kbd>{shortcut}</kbd>
+          {shortcut && <kbd>{shortcut}</kbd>}
         </button>
         {tool && (
           <IconButton
@@ -142,7 +145,7 @@ export function BrowserMenu({ state, tab }: { state: State; tab: Tab }) {
         </div>
       )}
       <div className="menu-bottom">
-        <EditToolbar />
+        <EditToolbar hotkeys={state.prefs.hotkeys} />
         <small role="status">
           {pinned.length} / {maxToolbar} pinned
         </small>
@@ -197,12 +200,12 @@ export function OverflowMenu({ state, tab, overflow }: { state: State; tab: Tab;
             >
               <Icon />
               {title}
-              <kbd>{description ?? shortcut}</kbd>
+              {(description || shortcut) && <kbd>{description ?? shortcut}</kbd>}
             </button>
           )
         })}
         <div className="rule" />
-        <EditToolbar />
+        <EditToolbar hotkeys={state.prefs.hotkeys} />
       </section>
     </div>
   )

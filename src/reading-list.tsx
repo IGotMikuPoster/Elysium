@@ -329,7 +329,7 @@ export function ReadingList({ open, library, setLibrary }: Props) {
             <p>
               {data.list?.length
                 ? 'Try another title or filter.'
-                : 'Open an article, press F9 and choose Save offline. Your reading position will be saved here too.'}
+                : 'Open an article in Reader mode and choose Save offline. Your reading position will be saved here too.'}
             </p>
           </div>
         ) : (

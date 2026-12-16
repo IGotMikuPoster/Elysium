@@ -17,6 +17,7 @@ import { COMPACT_RAIL, MIN_RAIL } from './workspace.ts'
 import { filterTabs } from './tab-filter.ts'
 import { IconButton, send } from './common.tsx'
 import { TabList } from './tab-strip.tsx'
+import { ariaShortcut, toolTitle } from './toolbar-items.tsx'
 
 type RailProps = { state: State; width: number; max: number }
 const statuses = ['Pinned', 'Playing', 'Muted', 'Sleeping', 'Grouped']
@@ -138,13 +139,17 @@ export function TabRail({ state, width, max }: RailProps) {
         </IconButton>
         <IconButton
           title={compact ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-keyshortcuts={ariaShortcut(state.prefs.hotkeys, 'compactTabs')}
           onClick={() => send({ type: 'compactTabs' })}
         >
           <Toggle />
         </IconButton>
       </div>
       {compact ? (
-        <IconButton title="Search tabs (Ctrl + Shift + A)" onClick={() => send({ type: 'filterTabs' })}>
+        <IconButton
+          title={toolTitle(state.prefs.hotkeys, 'filterTabs')}
+          onClick={() => send({ type: 'filterTabs' })}
+        >
           <Search />
         </IconButton>
       ) : (
@@ -165,6 +170,7 @@ export function TabRail({ state, width, max }: RailProps) {
           <input
             ref={field}
             aria-label="Filter tabs"
+            aria-keyshortcuts={ariaShortcut(state.prefs.hotkeys, 'filterTabs')}
             aria-controls="vertical-tab-list"
             placeholder="Filter tabs"
             maxLength={256}

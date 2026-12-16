@@ -26,6 +26,8 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { SiteIcon, panel, send } from './common.tsx'
+import { binding } from './hotkey-model.ts'
+import { shortcutQuery, type ToolEntry } from './toolbar-items.tsx'
 import type { Command, Panel, State, Tab } from './shared.ts'
 
 type Choice = {
@@ -38,6 +40,7 @@ type Choice = {
 }
 
 const hints: Partial<Record<Panel, string>> = {
+  hotkeys: 'edit customize keyboard shortcuts hotkeys bindings keys remap',
   trail: 'back forward navigation pages visited branch previous next',
   toolbar: 'pin unpin toolbar buttons actions rearrange order icons layout tools',
   wallpaper: 'wallpaper picture local image photo customization',
@@ -54,14 +57,10 @@ const hints: Partial<Record<Panel, string>> = {
   sites: 'settings sound mute zoom reduce motion animations keep awake exceptions',
 }
 
-function choices(
-  state: State,
-  active: Tab,
-  items: Record<string, readonly [string, LucideIcon, string]>,
-  query: string,
-) {
+function choices(state: State, active: Tab, items: Record<string, ToolEntry>, query: string) {
   const paired = state.split?.ids.includes(active.id)
   const vertical = state.prefs.tabLayout.vertical
+  const { hotkeys } = state.prefs
   const actions: Choice[] = [
     { title: 'New tab', icon: Plus, badge: 'Ctrl T', command: { type: 'new' } },
     { title: 'Reopen closed tab', icon: RotateCcw, badge: 'Ctrl Shift T', command: { type: 'reopen' } },
@@ -81,14 +80,14 @@ function choices(
     {
       title: vertical ? 'Use horizontal tabs' : 'Use vertical tabs',
       icon: vertical ? PanelTop : PanelLeft,
-      badge: 'Ctrl Alt V',
+      badge: binding(hotkeys, 'verticalTabs'),
       hint: 'sidebar layout tab placement',
       command: { type: 'verticalTabs' },
     },
     {
       title: 'Search tabs',
       icon: ListFilter,
-      badge: 'Ctrl Shift A',
+      badge: binding(hotkeys, 'filterTabs'),
       hint: 'filter tabs',
       command: { type: 'filterTabs' },
     },
@@ -97,7 +96,7 @@ function choices(
           {
             title: state.prefs.tabLayout.compact ? 'Expand sidebar' : 'Collapse sidebar',
             icon: PanelLeftClose,
-            badge: 'Ctrl Alt B',
+            badge: binding(hotkeys, 'compactTabs'),
             hint: 'compact vertical tabs',
             command: { type: 'compactTabs' },
           } as Choice,
@@ -117,10 +116,10 @@ function choices(
           (state.space !== 'private' || !['vault', 'readingList', 'saved', 'wallpaper'].includes(key)) &&
           (!['reader', 'print', 'capture'].includes(key) || (active.url && !active.error)),
       )
-      .map(([name, [label, icon, badge]]): Choice => ({
+      .map(([name, [label, icon, fixed]]): Choice => ({
         title: name === 'split' && paired ? 'Exit split view' : label,
         icon,
-        badge,
+        badge: fixed ?? binding(hotkeys, name),
         hint: hints[name as Panel],
         command: name === 'split' ? { type: 'toggleSplit' } : { type: 'panel', panel: name as Panel },
       })),
@@ -144,7 +143,12 @@ function choices(
       badge: 'Ctrl Shift M',
       command: { type: 'mute', id: active.id },
     },
-    { title: 'Duplicate tab', icon: Copy, command: { type: 'duplicate', id: active.id } },
+    {
+      title: 'Duplicate tab',
+      icon: Copy,
+      badge: binding(hotkeys, 'duplicate'),
+      command: { type: 'duplicate', id: active.id },
+    },
     { title: 'New linked tab', icon: GitFork, command: { type: 'branch', id: active.id } },
   ]
   if (active.url && !active.error)
@@ -202,7 +206,10 @@ function choices(
     })
   }
   const words = normalized.split(/\s+/)
-  const results = [...actions, ...pages].filter((item) => {
+  const keys = shortcutQuery(normalized)
+  // Keep matching pages searchable even when a title is also a key name, such as F1.
+  const matchingShortcuts = keys ? actions.filter(({ badge }) => badge?.toLowerCase() === keys) : []
+  const results = (keys ? pages : [...actions, ...pages]).filter((item) => {
     const searchable = [item.title, item.hint, item.url, item.badge].join(' ').toLowerCase()
     return words.every((word) => searchable.includes(word))
   })
@@ -212,7 +219,8 @@ function choices(
       : item.title.toLowerCase().includes(normalized)
         ? 1
         : 0
-  return results.sort((a, b) => score(b) - score(a)).slice(0, 40)
+  results.sort((a, b) => score(b) - score(a))
+  return matchingShortcuts.concat(results.slice(0, 40 - matchingShortcuts.length))
 }
 
 export function Commands({
@@ -222,7 +230,7 @@ export function Commands({
 }: {
   state: State
   active: Tab
-  items: Record<string, readonly [string, LucideIcon, string]>
+  items: Record<string, ToolEntry>
 }) {
   const [query, setQuery] = useState('')
   const [cursor, setCursor] = useState(0)
@@ -294,7 +302,7 @@ export function Commands({
                 <strong>{title}</strong>
                 {url && <small>{new URL(url).host}</small>}
               </span>
-              <kbd>{badge}</kbd>
+              {badge && <kbd>{badge}</kbd>}
             </button>
           ))}
         </div>

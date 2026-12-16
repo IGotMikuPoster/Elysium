@@ -14,13 +14,34 @@ A Windows desktop browser built with Electron, React and TypeScript. Organize ta
 - **Workspaces** · [Tab cleanup](#tab-cleanup) · [Saved sessions](#saved-sessions) · [Spaces and Private](#spaces-and-privacy) · [Tab canvas and split view](#working-with-tabs) · [Tab groups](#tab-groups) · [Vertical tabs](#vertical-tabs)
 - **Browsing** · [Link preview](#link-preview) · [Tab history](#tab-history) · [Bookmarks bar](#bookmarks-bar) · [Search engines](#search-engines) · [Find across tabs](#find-across-tabs) · [Address bar and search](#address-bar-and-local-search) · [Bookmarks](#bookmarks) · [History](#history-and-recently-closed-tabs) · [Downloads](#downloads)
 - **Reading and viewing** · [Media controls](#media-controls) · [Reader and offline articles](#reader-and-offline-articles) · [Highlights and notes](#highlights-and-notes) · [Page capture](#page-capture) · [Print and PDF](#print-and-save-as-pdf) · [Full screen](#full-screen)
-- **Preferences** · [Customize the toolbar](#customize-the-toolbar) · [Site controls](#site-controls) · [Color themes](#color-themes) · [New tab backgrounds](#new-tab-backgrounds) · [Memory saver](#memory-saver) · [Ad blocker](#ad-blocker) · [Passwords](#passwords)
+- **Preferences** · [Customize keyboard shortcuts](#customize-keyboard-shortcuts) · [Customize the toolbar](#customize-the-toolbar) · [Site controls](#site-controls) · [Color themes](#color-themes) · [New tab backgrounds](#new-tab-backgrounds) · [Memory saver](#memory-saver) · [Ad blocker](#ad-blocker) · [Passwords](#passwords)
 
 </details>
 
-## New in Elysium 0.27.0
+## New in Elysium 0.28.0
 
-### Tab cleanup
+### Customize keyboard shortcuts
+
+Press **Ctrl + Alt + K** or open **Menu → Keyboard shortcuts** to change the keys for 28 browser tools. For example, give **Duplicate tab** an **F8** shortcut and use it to open a second copy of the current page with its Back and Forward history.
+
+![Keyboard shortcuts in the Amethyst theme with two draft changes. Tab canvas uses Ctrl Alt Q and Duplicate tab uses F8.](docs/hotkeys.png)
+
+1. **Find a tool.** Search for a name or key combination like `Ctrl H`. Choose **Changed** to see your customizations or **Unassigned** to find tools that have no shortcut. The ad blocker, search engines, new tab background and duplicate tab start unassigned.
+2. **Choose a key.** Select the action and press the new combination. If another tool uses it, choose **Reassign** to move the shortcut or press a different combination. **Esc** cancels recording.
+3. **Apply your changes.** Press **Ctrl + Enter** or click **Apply**. The browser menu, toolbar hints and command palette reflect the new keys. You can also search the command palette by shortcut.
+
+Use the eraser to free a shortcut for the website you’re visiting. The reset arrow restores one default. **Reset all** restores the whole set after you apply the change. Regular Spaces share a layout. Private starts with a copy and discards edits when the session ends.
+
+<details>
+<summary>Available keys and conflicts</summary>
+
+Elysium accepts **Ctrl + Shift** or **Ctrl + Alt** with many letters, **Ctrl** with **B**, **H**, **J**, **P**, **Space** or **Comma**, and **F1**, **F2**, **F4**, **F7**, **F8**, **F9**, **F10** and **F12**. The editor flags reserved combinations. The editor itself always opens with **Ctrl + Alt + K**. While Find is open, **Ctrl + Shift + G** always goes to the previous match.
+
+![A shortcut conflict showing that moving F8 to Split view will remove it from Duplicate tab.](docs/hotkeys-conflict.png)
+
+</details>
+
+## Tab cleanup
 
 Press **Ctrl + Alt + W** to see which tabs you could close in the current Space. Elysium starts by selecting extra copies of the same address. You can see which copy will stay open and how many tabs will remain. Nothing closes until you review the list and confirm.
 
@@ -466,9 +487,15 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 
 ## Keyboard shortcuts
 
+This guide uses the defaults. Open [Keyboard shortcuts](#customize-keyboard-shortcuts) to see your current assignments.
+
 | Action | Keys |
 | --- | --- |
 | Open the browser menu | Alt + F |
+| Customize keyboard shortcuts | Ctrl + Alt + K |
+| Search for an action or key in the shortcut editor | Ctrl + F |
+| Record a shortcut for the first search result | Enter in the search field |
+| Apply changes in the shortcut editor | Ctrl + Enter |
 | Preview a hovered or focused link | Alt + P |
 | Switch between preview controls and page | F6 |
 | Keep preview as a tab, split or background tab | Ctrl + Enter, Ctrl + Shift + Enter, Ctrl + Alt + Enter |
@@ -572,6 +599,8 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 
 Set `$env:ELYSIUM_NETWORK_TEST='1'` before `pnpm smoke` to include a request to example.com. The Windows smoke suite first verifies a hidden window on a temporary [Win32 desktop](https://learn.microsoft.com/en-us/windows/win32/winstation/desktops). Each test launch uses a separate desktop and disposable browser profile. Windows checks each test window’s desktop before the window is shown. If isolation is unavailable, the run stops. The suite never switches your active desktop.
 
+Keyboard tests record and launch all 54 supported combinations on an isolated Windows desktop. They also check conflicts, simulate a failed save and restart with a disposable profile. Local sites check that unassigned keys reach the page, remapped actions work on live tabs and a link preview keeps page tools away from the original tab.
+
 Tab cleanup tests check duplicate selection, idle thresholds, context menus, filtering, keyboard focus and the compact layout. Local pages navigate, receive edits after review and ask to stay open. The tests verify tab order, native view counts, Private isolation and restoration of the reading position and navigation history after undo.
 
 Link preview tests use local pages to check hover requests, ad blocking, failed loads, download cancellation and Private storage. They compare the live browser views, drafts, scroll positions, page requests and Back history before and after keeping a preview. They also check the native page bounds at 100% and 150% display scaling and with an existing split.
@@ -605,6 +634,8 @@ The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framew
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. The focused site can request full screen after a user action. Elysium denies other site permission requests, including camera, location and microphone. See [Site access](SECURITY.md#site-access) for details. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.27.0 source](https://github.com/IGotMikuPoster/Elysium/tree/1bbbad173faf19df78708a737670ec5acbe42c5a) for duplicate detection, tab cleanup and batch undo.
 
 [View the 0.26.0 source](https://github.com/IGotMikuPoster/Elysium/tree/adf0e5de5a8c01b9435c76aea7dbf2ef9341eca5) for link previews and keeping a live page in a tab or split.
 

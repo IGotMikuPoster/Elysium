@@ -28,6 +28,7 @@ const bridge: Bridge = {
     }
   },
   trail: (id, request) => ipcRenderer.invoke('trail', id, request),
+  hotkeys: (id, value) => ipcRenderer.invoke('hotkeys', id, value),
   toolbar: (id, value) => ipcRenderer.invoke('toolbar', id, value),
   engines: (id, request) => ipcRenderer.invoke('engines', id, request),
   themes: (space, request) => ipcRenderer.invoke('themes', space, request),

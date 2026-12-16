@@ -9,6 +9,7 @@ import {
   History,
   Route,
   KeyRound,
+  Keyboard,
   Layers,
   Folders,
   BrushCleaning,
@@ -36,39 +37,44 @@ import {
   PanelTopDashed,
   type LucideIcon,
 } from 'lucide-react'
+import { binding, hotkeyNames, keyLabel, type HotkeyId, type Hotkeys } from './hotkey-model.ts'
 import type { State, Tab, Command } from './shared.ts'
 import type { ToolbarItem } from './toolbar-model.ts'
 
+// Only fixed shortcuts live here. Configurable ones follow the current Space's preferences.
+export type ToolEntry = readonly [title: string, icon: LucideIcon, fixed?: string]
+
 export const items = {
-  spaces: ['Spaces', Orbit, 'Ctrl Shift E'],
-  saved: ['Saved sessions', Archive, 'Ctrl Shift O'],
-  tabs: ['Tab canvas', Layers, 'Ctrl Space'],
-  across: ['Find across tabs', Files, 'Ctrl Shift F'],
-  groups: ['Tab groups', Folders, 'Ctrl Shift G'],
-  media: ['Media controls', AudioLines, 'Ctrl Shift I'],
-  memory: ['Memory saver', MemoryStick, 'Ctrl Shift U'],
-  cleanup: ['Tab cleanup', BrushCleaning, 'Ctrl Alt W'],
-  split: ['Split view', Columns2, 'Ctrl Shift S'],
-  capture: ['Page capture', ScanLine, 'Ctrl Shift X'],
-  print: ['Print', Printer, 'Ctrl P'],
-  reader: ['Reader mode', BookOpen, 'F9'],
-  readingList: ['Reading list', LibraryBig, 'Ctrl Shift L'],
-  bookmarks: ['Bookmarks', Bookmark, 'Ctrl B'],
-  history: ['History', History, 'Ctrl H'],
-  trail: ['Tab history', Route, 'Ctrl Alt H'],
-  downloads: ['Downloads', ArrowDownToLine, 'Ctrl J'],
-  sites: ['Site controls', SlidersHorizontal, 'Ctrl Shift Y'],
-  blocker: ['Ad blocker', ShieldCheck, ''],
-  vault: ['Passwords', KeyRound, 'Ctrl Shift P'],
-  wallpaper: ['New tab background', ImagePlus, ''],
-  engines: ['Search engines', Search, ''],
-  themes: ['Customize', Palette, 'Ctrl ,'],
-  toolbar: ['Customize toolbar', PanelTopDashed, 'Ctrl Alt T'],
+  spaces: [hotkeyNames.spaces, Orbit],
+  saved: [hotkeyNames.saved, Archive],
+  tabs: [hotkeyNames.tabs, Layers],
+  across: [hotkeyNames.across, Files],
+  groups: [hotkeyNames.groups, Folders],
+  media: [hotkeyNames.media, AudioLines],
+  memory: [hotkeyNames.memory, MemoryStick],
+  cleanup: [hotkeyNames.cleanup, BrushCleaning],
+  split: [hotkeyNames.split, Columns2],
+  capture: [hotkeyNames.capture, ScanLine],
+  print: [hotkeyNames.print, Printer],
+  reader: [hotkeyNames.reader, BookOpen],
+  readingList: [hotkeyNames.readingList, LibraryBig],
+  bookmarks: [hotkeyNames.bookmarks, Bookmark],
+  history: [hotkeyNames.history, History],
+  trail: [hotkeyNames.trail, Route],
+  downloads: [hotkeyNames.downloads, ArrowDownToLine],
+  sites: [hotkeyNames.sites, SlidersHorizontal],
+  blocker: [hotkeyNames.blocker, ShieldCheck],
+  vault: [hotkeyNames.vault, KeyRound],
+  wallpaper: [hotkeyNames.wallpaper, ImagePlus],
+  engines: [hotkeyNames.engines, Search],
+  themes: [hotkeyNames.themes, Palette],
+  toolbar: [hotkeyNames.toolbar, PanelTopDashed],
+  hotkeys: ['Keyboard shortcuts', Keyboard, 'Ctrl Alt K'],
 } as const
 
-const { blocker, reader, sites, toolbar, ...optional } = items
+const { blocker, reader, sites, toolbar, hotkeys, ...optional } = items
 
-export const toolbarItems: Record<ToolbarItem, readonly [string, LucideIcon, string]> = {
+export const toolbarItems: Record<ToolbarItem, ToolEntry> = {
   ...optional,
   commands: ['Command palette', SquareTerminal, 'Ctrl K'],
   find: ['Find in page', SearchCode, 'Ctrl F'],
@@ -76,9 +82,36 @@ export const toolbarItems: Record<ToolbarItem, readonly [string, LucideIcon, str
   fullscreen: ['Full screen', Maximize, 'F11'],
   mute: ['Mute tab', Volume2, 'Ctrl Shift M'],
   reopen: ['Reopen closed tab', RotateCcw, 'Ctrl Shift T'],
-  duplicate: ['Duplicate tab', Copy, ''],
-  verticalTabs: ['Vertical tabs', PanelLeftOpen, 'Ctrl Alt V'],
+  duplicate: [hotkeyNames.duplicate, Copy],
+  verticalTabs: [hotkeyNames.verticalTabs, PanelLeftOpen],
   privateOptions: ['Private browsing options', VenetianMask, ''],
+}
+
+export function toolbarShortcut(map: Hotkeys, id: ToolbarItem) {
+  return toolbarItems[id][2] ?? binding(map, id)
+}
+
+export function toolTitle(map: Hotkeys, id: HotkeyId, title = hotkeyNames[id]) {
+  const keys = keyLabel(map, id)
+  return keys ? title + ' (' + keys + ')' : title
+}
+
+export function ariaShortcut(map: Hotkeys, id: HotkeyId) {
+  return (
+    binding(map, id)
+      .replace(/^Ctrl /, 'Control ')
+      .replaceAll(' ', '+') || undefined
+  )
+}
+
+// Match a complete shortcut as one string, so the final letter can't match a word in the title.
+export function shortcutQuery(query: string) {
+  const keys = query
+    .trim()
+    .toLowerCase()
+    .replace(/^control\b/, 'ctrl')
+    .replace(/[+\s]+/g, ' ')
+  return /^(ctrl (?:shift |alt )?(?:[a-z,]|space)|f\d{1,2})$/.test(keys) ? keys : undefined
 }
 
 function action(id: ToolbarItem, tab: Tab): Command {
@@ -101,7 +134,8 @@ function action(id: ToolbarItem, tab: Tab): Command {
 }
 
 export function toolInfo(id: ToolbarItem, state: State, tab: Tab) {
-  let [title, Icon, shortcut] = toolbarItems[id]
+  let [title, Icon] = toolbarItems[id]
+  const shortcut = toolbarShortcut(state.prefs.hotkeys, id)
   const command = action(id, tab)
   const pressed = command.type === 'panel' ? state.panel === command.panel : undefined
   let description: string | undefined

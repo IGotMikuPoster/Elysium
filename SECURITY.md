@@ -58,6 +58,8 @@ Regular Spaces share tab layout, sidebar position, width and compact mode in pla
 
 The toolbar layout in `preferences.json` is an ordered list of built-in tool IDs. Searches in the editor stay in memory. Private copies the layout when the session starts, substitutes Private options for Passwords and omits Saved sessions, Reading list and New tab background. Edits and menu pins in Private last until you end that session.
 
+Keyboard shortcuts apply inside Elysium. The editor reads a new combination while its recording dialog is open. Applying changes saves the modified tool IDs and their assigned shortcuts in plain text in `preferences.json`. An empty assignment disables the shortcut. Elysium does not save the editor’s search text or a history of keys you pressed. A website can handle a combination once you release it. Private uses a temporary copy, and assigning a shortcut cannot make a regular-only tool available in Private.
+
 Group names and tab membership stay in memory unless you enable startup restore or explicitly save a session. **Group by site** compares the hostnames of open tabs locally. Collapsing a group hides the tabs from the strip and allows loaded sites to keep running. Saving a group to bookmarks creates an ordinary bookmark folder in the current library. In a regular Space this saves the folder name and links in plain text, even if session restore is off.
 
 ## New tab backgrounds

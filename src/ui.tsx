@@ -28,6 +28,7 @@ import {
 import { splitToolbar } from './toolbar-model.ts'
 import { BookmarkBar } from './bookmark-bar.tsx'
 import { ToolbarButtons } from './toolbar-buttons.tsx'
+import { ariaShortcut, toolTitle } from './toolbar-items.tsx'
 import { PeekPanel } from './peek-panel.tsx'
 import { LinkTarget } from './link-target.tsx'
 import { NavigationButton } from './navigation-button.tsx'
@@ -94,7 +95,7 @@ function Address({ tab, state, tools }: { tab: Tab; state: State; tools: ReturnT
           <Search />
         ) : (
           <IconButton
-            title="Site controls (Ctrl + Shift + Y)"
+            title={toolTitle(state.prefs.hotkeys, 'sites')}
             className="site-trigger"
             aria-pressed={state.panel === 'sites'}
             onClick={() => panel(state.panel === 'sites' ? null : 'sites')}
@@ -119,7 +120,11 @@ function Address({ tab, state, tools }: { tab: Tab; state: State; tools: ReturnT
         )}
         {tab.url && !tab.error && (
           <IconButton
-            title={state.panel === 'reader' ? 'Exit reader (F9)' : 'Reader mode (F9)'}
+            title={toolTitle(
+              state.prefs.hotkeys,
+              'reader',
+              state.panel === 'reader' ? 'Exit reader' : undefined,
+            )}
             className={'read-icon' + (state.panel === 'reader' ? ' reading' : '')}
             onClick={() => panel(state.panel === 'reader' ? null : 'reader')}
           >
@@ -137,7 +142,7 @@ function Address({ tab, state, tools }: { tab: Tab; state: State; tools: ReturnT
           </button>
         )}
         <IconButton
-          title="Ad blocker"
+          title={toolTitle(state.prefs.hotkeys, 'blocker')}
           className={'shield' + (blocking ? ' on' : '')}
           onClick={() => panel(state.panel === 'blocker' ? null : 'blocker')}
         >
@@ -405,6 +410,7 @@ function Home({
 
 function Find({ state }: { state: State }) {
   const input = useRef<HTMLInputElement>(null)
+  const acrossShortcut = ariaShortcut(state.prefs.hotkeys, 'across')
   const [value, setValue] = useState(state.find?.query ?? '')
   const [matchCase, setMatchCase] = useState(state.find?.matchCase ?? false)
   const find = (next: boolean) => send({ type: 'find', value, next, matchCase })
@@ -462,7 +468,7 @@ function Find({ state }: { state: State }) {
         type="button"
         className="find-across"
         title="Find across tabs"
-        aria-keyshortcuts="Control+Shift+F"
+        aria-keyshortcuts={acrossShortcut === 'Control+Shift+G' ? undefined : acrossShortcut}
         onClick={() => panel('across')}
       >
         <Files /> Find across tabs
