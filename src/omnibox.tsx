@@ -9,9 +9,11 @@ import {
   Layers,
   Search,
   ShieldCheck,
+  Settings2,
   Star,
   SquareArrowOutUpRight,
 } from 'lucide-react'
+import { engineFor } from './search-engines.ts'
 import { EngineIcon, send } from './common.tsx'
 import type { State, SearchData } from './shared.ts'
 import { suggestions, scopes, type Choice } from './suggestions.ts'
@@ -46,6 +48,8 @@ export function Omnibox({
   const shell = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const request = useRef(0)
+  const resume = useRef<{ query: string; picker: boolean } | null>(null)
+  const provider = engineFor(state.prefs.engine, state.prefs.customEngines)
   const value = draft ?? current
   const query = draft ?? ''
   const visible = show && !state.panel
@@ -59,6 +63,10 @@ export function Omnibox({
         .toLowerCase()
         .startsWith(scope + ' ') || query.trim().toLowerCase() === scope,
   )
+  const siteSearch = query.trimStart().startsWith('!')
+  const terms = scope
+    ? query.trimStart().slice(scope.length).trimStart()
+    : query.trimStart().replace(/^!\S*\s*/u, '')
   const restricted = scope || query.trim().startsWith('=')
   function dismiss() {
     request.current++
@@ -103,10 +111,7 @@ export function Omnibox({
       if (!choice) return
     }
     if (choice.kind === 'prefix' || choice.kind === 'answer') {
-      const remaining = scope
-        ? query.trimStart().slice(scope.length).trimStart()
-        : query.replace(/^![a-z]*\s*/i, '')
-      replace(sitePicker ? choice.value + remaining : choice.value, choice.kind === 'answer')
+      replace(sitePicker ? choice.value + terms : choice.value, choice.kind === 'answer')
       return
     }
     field.current?.blur()
@@ -125,6 +130,15 @@ export function Omnibox({
   useEffect(() => {
     if (state.panel && show) field.current?.blur()
   }, [state.panel, show, field])
+  // The field is keyed to this tab. Never restore a query in a different Space or panel.
+  useLayoutEffect(() => {
+    if (state.panel === 'engines') return
+    const saved = resume.current
+    resume.current = null
+    if (!saved || state.panel) return
+    replace(saved.query)
+    setSitePicker(saved.picker)
+  }, [state.panel])
   useLayoutEffect(() => {
     const box = shell.current
     if (!box || !visible) return
@@ -153,7 +167,13 @@ export function Omnibox({
         data-editing={draft !== undefined}
         ref={field}
         aria-label={home ? 'Search the web' : 'Address bar'}
-        placeholder={home ? 'Search the web or enter a URL' : 'Search or enter an address'}
+        placeholder={
+          home
+            ? provider && provider.id !== 'Google'
+              ? 'Search ' + provider.name + ' or enter a URL'
+              : 'Search the web or enter a URL'
+            : 'Search or enter an address'
+        }
         role="combobox"
         aria-expanded={visible}
         aria-autocomplete="list"
@@ -225,8 +245,8 @@ export function Omnibox({
             <div className="suggest-tools">
               <button
                 type="button"
-                aria-pressed={!scope && !sitePicker}
-                onClick={() => replace(scope ? query.trimStart().slice(scope.length).trimStart() : query)}
+                aria-pressed={!scope && !sitePicker && !siteSearch}
+                onClick={() => replace(terms)}
               >
                 All
               </button>
@@ -235,11 +255,7 @@ export function Omnibox({
                   type="button"
                   key={filter}
                   aria-pressed={!sitePicker && scope === filter}
-                  onClick={() =>
-                    replace(
-                      filter + ' ' + (scope ? query.trimStart().slice(scope.length).trimStart() : query),
-                    )
-                  }
+                  onClick={() => replace(filter + ' ' + terms)}
                 >
                   {filter.slice(1)}
                 </button>
@@ -247,7 +263,7 @@ export function Omnibox({
               <button
                 type="button"
                 title="Search a site once"
-                aria-pressed={sitePicker || query.startsWith('!')}
+                aria-pressed={sitePicker || siteSearch}
                 onClick={() => {
                   setSitePicker(!sitePicker)
                   setCursor(0)
@@ -255,6 +271,20 @@ export function Omnibox({
               >
                 ! Sites
               </button>
+              {(sitePicker || siteSearch) && (
+                <button
+                  type="button"
+                  className="manage-engines"
+                  title="Manage search engines"
+                  aria-label="Manage search engines"
+                  onClick={() => {
+                    resume.current = { query, picker: sitePicker }
+                    send({ type: 'panel', panel: 'engines', resumeSearch: state.active })
+                  }}
+                >
+                  <Settings2 />
+                </button>
+              )}
               <span className="spacer" />
               <small>
                 <ShieldCheck />
@@ -289,11 +319,13 @@ export function Omnibox({
             </div>
             {!choices.length && (
               <div role="status" className="suggest-empty">
-                {scope || !query
-                  ? 'No matching pages here.'
-                  : restricted
-                    ? 'Enter an expression, like =42 / 7.'
-                    : 'Enter a web address or a search phrase.'}
+                {siteSearch
+                  ? 'Check the shortcut or choose ! Sites to see available engines.'
+                  : scope || !query
+                    ? 'No matching pages here.'
+                    : restricted
+                      ? 'Enter an expression, like =42 / 7.'
+                      : 'Enter a web address or a search phrase.'}
               </div>
             )}
             {!home && (

@@ -148,6 +148,16 @@ Address bar and new tab suggestions use local data. Entering text does not reque
 
 **Copy clean link** writes a URL to the operating system clipboard on request. The browser removes selected parameters such as `utm_*`, `gclid` and `fbclid`. Other URL data, including fragments and private access links, can remain. Removing parameters may break links that depend on the exact address. **Paste and open web address** reads the clipboard only when chosen and opens a recognized web address. Use ordinary Paste to review text first.
 
+## Search engines
+
+Regular Spaces share one default and up to 24 custom engines. Elysium saves the default ID, custom names, shortcuts and URL templates in plain text in `preferences.json`. These settings survive **Clear browsing data**. Avoid personal details, private links and account-specific parameters. **Use current search** copies the HTTPS site, path and one recognized search parameter name. It drops the original query values, other parameters and the fragment. Check the path for personal information.
+
+The editor builds its preview locally. A template must have one placeholder in the path or a parameter value. Elysium encodes the search phrase and checks that the resulting address still uses the configured HTTPS origin. A site can redirect a request or receive existing cookies. Check the destination before saving a template or setting it as your default.
+
+Submitting a search or choosing a search engine from the page selection menu sends your text in a URL to that provider. A submitted URL can appear in history, recently closed tabs, saved sessions and bookmarks. The editor does not write preview phrases to preferences. An unrecognized `!` shortcut does not fall back to another provider.
+
+Private starts with an empty custom library. It inherits the regular default if that engine is built in and otherwise starts with Google. Changes in Private stay in memory until Private ends. Switching to a regular Space keeps the Private session open.
+
 ## Find across tabs
 
 **Ctrl + Shift + F** searches loaded HTTP and HTTPS tabs in the current Space. Search starts when you enter a phrase or open the panel with a phrase from Find in page or the selection menu. Private searches only its own tabs. Searching leaves sleeping tabs alone. The panel does not request remote suggestions or reload sites.

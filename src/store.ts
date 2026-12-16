@@ -4,7 +4,8 @@ import { readSiteRules, readDefaultZoom, validSiteHost } from './site-model.ts'
 import { loadBookmarks } from './bookmark-model.ts'
 import { readTabLayout } from './workspace.ts'
 import { readerSettings } from './reading.ts'
-import { defaults, engines, themes, webURL, type Preferences, type Link } from './shared.ts'
+import { engineFor, readEngines } from './search-engines.ts'
+import { defaults, themes, webURL, type Preferences, type Link } from './shared.ts'
 
 export function writeAtomic(file: string, data: string | Buffer) {
   const temp = file + '.' + randomUUID() + '.tmp'
@@ -35,7 +36,8 @@ export function loadPrefs(file: string): Preferences {
     prefs.tabLayout = readTabLayout(data.tabLayout)
     prefs.reader = readerSettings(data.reader) ?? prefs.reader
     if (themes.includes(data.theme)) prefs.theme = data.theme
-    if (Object.hasOwn(engines, data.engine)) prefs.engine = data.engine
+    prefs.customEngines = readEngines(data.customEngines)
+    prefs.engine = engineFor(data.engine, prefs.customEngines)?.id ?? defaults.engine
     prefs.siteRules = readSiteRules(data.siteRules)
     prefs.defaultZoom = readDefaultZoom(data.defaultZoom)
     if (Array.isArray(data.allowedSites))

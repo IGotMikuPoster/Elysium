@@ -1,0 +1,97 @@
+.home[hidden] {
+  display: none;
+}
+.home:has(.engine .dropdown) footer {
+  visibility: hidden;
+}
+.preview-nav div {
+  min-width: 0;
+}
+.preview-nav div span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.engine-setting select {
+  max-width: min(145px, 42%);
+  margin-left: auto;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.engine-setting > label,
+.engine-setting .icon {
+  flex: none;
+}
+.engine-setting .icon {
+  color: var(--muted);
+}
+.engine .dropdown {
+  width: min(294px, 65vw);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+.engine .dropdown.above {
+  top: auto;
+  bottom: 46px;
+}
+.engine .dropdown button {
+  gap: 10px;
+}
+.engine .dropdown .engine-manage {
+  position: sticky;
+  top: -6px;
+  color: var(--accent);
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+  border-radius: 0;
+}
+.engine .dropdown .engine-manage:hover {
+  background: var(--highlight);
+}
+.engine .dropdown .lucide {
+  margin-left: 0;
+}
+.engine .dropdown .lucide-check {
+  color: var(--accent);
+}
+.engine .dropdown button[aria-pressed='true'] {
+  color: var(--accent);
+}
+.engine .dropdown button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.engine .dropdown button small {
+  margin-left: auto;
+  color: var(--muted);
+  font: 12px monospace;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.engine .dropdown :is(svg, .bing) {
+  flex-shrink: 0;
+  width: 17px;
+}
+.engine .dropdown svg {
+  height: 17px;
+}
+.engine .dropdown button {
+  scroll-margin-top: 44px;
+}
+.suggest-tools button.manage-engines {
+  padding: 4px 7px;
+}
+.manage-engines svg {
+  width: 15px;
+  height: 15px;
+}
+@media (max-width: 950px) {
+  .suggest-tools:has(.manage-engines) small {
+    display: none;
+  }
+}

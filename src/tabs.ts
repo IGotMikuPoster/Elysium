@@ -11,8 +11,9 @@ import {
 import type { SiteSettings } from './site-settings.ts'
 import type { SiteRequest } from './site-model.ts'
 import { TabSleep } from './tab-sleep.ts'
+import { builtins, engineFor, searchURL, type SearchEngine } from './search-engines.ts'
 import { acrossQuery } from './across-model.ts'
-import type { FindOptions, MemoryRequest, MemoryResult } from './shared.ts'
+import type { Preferences, FindOptions, MemoryRequest, MemoryResult } from './shared.ts'
 import type { Fullscreen } from './fullscreen.ts'
 import type { BrowsingHistory } from './history.ts'
 import { articleFrom } from './reading.ts'
@@ -29,6 +30,8 @@ import { CHROME_HEIGHT, clampRatio, panes } from './workspace.ts'
 import { tabColors, type TabGroup, type GroupChange, type GroupResult } from './shared.ts'
 import { changeGroup, uniqueGroupName, type GroupState } from './group-actions.ts'
 import { groupName, reorderGrouped, tidyGroups } from './tab-groups.ts'
+
+type Environment = { web: Session; blocker: AdBlocker; sites: SiteSettings; prefs: Preferences }
 
 type SpaceLayout = Pick<SessionLayout, 'active' | 'tabGroups' | 'split'> & {
   pages: (SessionPage & { title?: string })[]
@@ -58,7 +61,7 @@ export type SpaceState = GroupState<Page> & {
 }
 
 export class Tabs {
-  private environment: () => { web: Session; blocker: AdBlocker; sites: SiteSettings }
+  private environment: () => Environment
   private endPrivate: () => void
   private groups = new Map<string, SpaceState>()
   private current!: SpaceState
@@ -126,7 +129,7 @@ export class Tabs {
   constructor(
     host: BrowserWindow,
     history: BrowsingHistory,
-    environment: () => { web: Session; blocker: AdBlocker; sites: SiteSettings },
+    environment: () => Environment,
     endPrivate: () => void,
     changed: () => void,
     input: (event: Electron.Event, input: Input) => void,
@@ -616,7 +619,43 @@ export class Tabs {
           { label: 'Reload', click: () => wc.reload() },
         )
       if (!params.isEditable) {
-        const selection = acrossQuery(params.selectionText?.trim().replace(/\s+/gu, ' '))
+        const text = params.selectionText?.trim().replace(/\s+/gu, ' ')
+        if (text && text.length <= 2048) {
+          const { prefs } = this.environment()
+          const { engine, customEngines } = prefs
+          const primary = engineFor(engine, customEngines)
+          const revision = this.sleeper.revision(page)
+          const search = (provider: SearchEngine): Electron.MenuItemConstructorOptions => {
+            const name = provider.name.replaceAll('&', '&&')
+            const host = provider.id.startsWith('custom-') ? ' · ' + new URL(provider.template).host : ''
+            const target = searchURL(provider, text)
+            return {
+              label: (provider === primary ? 'Search with ' : '') + name + host,
+              enabled: !!target,
+              click: () => {
+                if (
+                  !target ||
+                  page !== this.active ||
+                  !this.attached.has(view) ||
+                  wc.isDestroyed() ||
+                  wc.getURL() !== source ||
+                  this.sleeper.revision(page) !== revision ||
+                  this.environment().prefs !== prefs ||
+                  engine !== prefs.engine ||
+                  engineFor(provider.id, prefs.customEngines) !== provider
+                )
+                  return
+                this.add(target, true, page.id)
+              },
+            }
+          }
+          if (primary) menu.push(search(primary))
+          menu.push({
+            label: 'Search selection with…',
+            submenu: [...builtins, ...customEngines].filter((item) => item !== primary).map(search),
+          })
+        }
+        const selection = acrossQuery(text)
         if (selection)
           menu.push({
             label: 'Find selection across tabs',

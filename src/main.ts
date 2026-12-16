@@ -40,8 +40,11 @@ import { highlightQuote } from './highlights.ts'
 import { readerSettings } from './reading.ts'
 import { Vault, type Protector } from './vault.ts'
 import { isLink, loadPrefs, writeAtomic } from './store.ts'
+import { changeEngines } from './engine-library.ts'
+import { engineFor } from './search-engines.ts'
 import {
-  engines,
+  type EngineRequest,
+  type EngineResult,
   cleanLink,
   siteURL,
   navigateTo,
@@ -113,6 +116,7 @@ const panels: Panel[] = [
   'split',
   'bookmarks',
   'history',
+  'engines',
   'themes',
   'wallpaper',
   'vault',
@@ -189,6 +193,7 @@ async function start() {
   })
   await history.load(catalog.spaces)
   const savedStore = protector ? new SavedStore(dir, protector) : null
+  let enginePanel: { id: string; space: string; resumeSearch?: number } | undefined
   let savedLibrary: SavedLibrary | undefined
   let across: AcrossSearch | undefined
   const shelf = protector
@@ -424,6 +429,7 @@ async function start() {
       groupIntent,
       across: across?.state,
       find: panel === 'find' ? tabs.findOptions : undefined,
+      enginesId: enginePanel?.id,
       savedId: savedLibrary?.id,
       siteId: siteSource?.id,
       captureId: capture?.id,
@@ -490,6 +496,7 @@ async function start() {
     }
     if (across && across.space !== tabs.space.id) return changePanel(null)
     if (panel === 'find' && (tabs.active.home || tabs.active.error)) return changePanel(null)
+    if (enginePanel && enginePanel.space !== tabs.space.id) return changePanel(null)
     if (savedLibrary && savedLibrary.space !== tabs.space.id) return changePanel(null)
     if (siteSource && !validSiteSource()) return changePanel(null)
     if ((printing && !printing.valid()) || (capture && !capture.valid())) return changePanel(null)
@@ -557,6 +564,8 @@ async function start() {
     if (next === 'vault' && tabs.privateMode) return message('Passwords are unavailable in Private.')
     if (next === 'find' && (tabs.active.home || tabs.active.error)) return
     const previous = panel
+    if (enginePanel?.resumeSearch === tabs.active.id && enginePanel?.space === tabs.space.id && !next)
+      focusPage = false
     if (previous !== next) {
       if (next === 'print' || next === 'capture') {
         const page = tabs.active
@@ -604,6 +613,7 @@ async function start() {
           : undefined
       if (next === 'find' && seed) tabs.findOptions = seed
       if (previous === 'saved') savedStore?.dismiss()
+      enginePanel = next === 'engines' ? { id: randomUUID(), space: tabs.space.id } : undefined
       savedLibrary = next === 'saved' ? new SavedLibrary(tabs) : undefined
       siteSource =
         next === 'sites'
@@ -660,6 +670,8 @@ async function start() {
       const prefs = {
         ...structuredClone({
           ...normalPrefs,
+          engine: engineFor(normalPrefs.engine)?.id ?? ('Google' as const),
+          customEngines: [],
           bookmarks: [],
           bookmarkFolders: [],
           siteRules: [],
@@ -873,6 +885,34 @@ async function start() {
       message(request.type === 'remove' ? 'Background removed.' : 'Background saved for this Space.')
     }
     return result
+  })
+  function applyEngines(request: EngineRequest): EngineResult {
+    const { prefs } = current()
+    const result = changeEngines(prefs, request)
+    if ('error' in result) return result
+    if (!tabs.privateMode) {
+      try {
+        writeAtomic(prefsPath, JSON.stringify({ ...prefs, ...result.next }, null, 2))
+      } catch {
+        return { error: 'Could not save search engines. Check available disk space and try again.' }
+      }
+    }
+    Object.assign(prefs, result.next)
+    update()
+    return { id: result.id }
+  }
+  ipcMain.handle('engines', (event, id: string, request: EngineRequest): EngineResult => {
+    if (
+      !trusted(event) ||
+      !ready ||
+      closing ||
+      panel !== 'engines' ||
+      !enginePanel ||
+      enginePanel.id !== id ||
+      enginePanel.space !== tabs.space.id
+    )
+      return { error: 'Reopen Search engines to make changes.' }
+    return applyEngines(request)
   })
   ipcMain.handle('themes', (event, space: string, request: ThemeRequest): ThemeResult => {
     if (!trusted(event) || closing || panel !== 'themes' || space !== tabs.space.id)
@@ -1369,6 +1409,8 @@ async function start() {
         return
       case 'panel':
         if (cmd.panel === null || panels.includes(cmd.panel)) changePanel(cmd.panel)
+        if (cmd.panel === 'engines' && enginePanel && cmd.resumeSearch === tabs.active.id)
+          enginePanel.resumeSearch = cmd.resumeSearch
         return
       case 'siteRule': {
         if (panel !== 'blocker' || typeof cmd.host !== 'string' || typeof cmd.allow !== 'boolean') return
@@ -1439,9 +1481,14 @@ async function start() {
         if (key === 'adBlock' && typeof value === 'boolean') {
           prefs.adBlock = value
           blocker.refresh()
-        } else if (key === 'engine' && typeof value === 'string' && Object.hasOwn(engines, value))
-          prefs.engine = value as typeof prefs.engine
-        else if (
+        } else if (key === 'engine') {
+          const provider = engineFor(value, prefs.customEngines)
+          if (provider) {
+            const result = applyEngines({ type: 'default', id: provider.id })
+            if (result.error) message(result.error)
+          }
+          return
+        } else if (
           (key === 'clock' || key === 'links' || key === 'glow' || key === 'favoriteShortcuts') &&
           typeof value === 'boolean'
         )
@@ -1516,7 +1563,8 @@ async function start() {
         return
       case 'pane': {
         if (panel && panel !== 'find') return
-        const url = cmd.value === undefined ? undefined : navigateTo(cmd.value, prefs.engine)
+        const url =
+          cmd.value === undefined ? undefined : navigateTo(cmd.value, prefs.engine, prefs.customEngines)
         if (url === null) return message('Enter an HTTP or HTTPS address, or a search phrase.')
         tabs.pane(cmd.id, url)
         return
@@ -1560,7 +1608,8 @@ async function start() {
         signal({ type: 'location', tab: tabs.active.id })
         return
       case 'split': {
-        const url = cmd.value === undefined ? undefined : navigateTo(cmd.value, prefs.engine)
+        const url =
+          cmd.value === undefined ? undefined : navigateTo(cmd.value, prefs.engine, prefs.customEngines)
         if (url === null) return message('Enter an HTTP or HTTPS address, or a search phrase.')
         tabs.pair(cmd.id, url)
         return
@@ -1604,7 +1653,7 @@ async function start() {
         tabs.home()
         return
       case 'navigate': {
-        const url = navigateTo(cmd.value, prefs.engine)
+        const url = navigateTo(cmd.value, prefs.engine, prefs.customEngines)
         if (!url) {
           message('Enter an HTTP or HTTPS address, or a search phrase.')
           return
@@ -1678,7 +1727,11 @@ async function start() {
     if (panel === 'print' && (key === 'escape' || (control && ['=', '+', '-', '0'].includes(key)))) return
     if ((panel === 'themes' || panel === 'wallpaper') && key === 'escape') return
     if (
-      (panel === 'downloads' || panel === 'memory' || panel === 'sites' || panel === 'saved') &&
+      (panel === 'downloads' ||
+        panel === 'memory' ||
+        panel === 'sites' ||
+        panel === 'saved' ||
+        panel === 'engines') &&
       (key === 'escape' || (control && key === 'f'))
     )
       return

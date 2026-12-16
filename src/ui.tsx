@@ -33,7 +33,8 @@ import {
 } from 'lucide-react'
 import { FullscreenBar } from './fullscreen-bar.tsx'
 import { themeProps } from './theme-style.tsx'
-import { cleanLink, engines, type Engine, type Preferences, type State, type Tab } from './shared.ts'
+import { builtins, engineFor } from './search-engines.ts'
+import { cleanLink, type Preferences, type State, type Tab } from './shared.ts'
 import { EngineIcon, IconButton, Mark, SiteIcon, panel, send } from './common.tsx'
 import { SplitView } from './split.tsx'
 import { TabStrip } from './tab-strip.tsx'
@@ -227,6 +228,25 @@ function Home({
 }) {
   const [open, setOpen] = useState(false)
   const search = useRef<HTMLInputElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const provider = engineFor(prefs.engine, prefs.customEngines)
+  useLayoutEffect(() => {
+    const box = menu.current
+    const anchor = box?.parentElement
+    if (!box || !anchor || !open) return
+    const size = () => {
+      const { top, bottom } = anchor.getBoundingClientRect()
+      const below = window.innerHeight - bottom
+      const above = below < 220 && top > below
+      box.classList.toggle('above', above)
+      box.style.maxHeight = Math.max(100, (above ? top : below) - 25) + 'px'
+    }
+    size()
+    const active = box.querySelector<HTMLButtonElement>('[aria-pressed=true]')
+    if (active) box.scrollTop = Math.max(0, active.offsetTop - box.clientHeight + active.offsetHeight + 8)
+    window.addEventListener('resize', size)
+    return () => window.removeEventListener('resize', size)
+  }, [open])
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (
@@ -248,7 +268,11 @@ function Home({
   }, [])
   const wallpaper = privateMode ? undefined : state.wallpaper
   return (
-    <main className={wallpaper ? 'home has-wallpaper' : 'home'} data-align={wallpaper?.settings.align}>
+    <main
+      hidden={state.panel === 'engines'}
+      className={wallpaper ? 'home has-wallpaper' : 'home'}
+      data-align={wallpaper?.settings.align}
+    >
       {wallpaper && <WallpaperLayer image={wallpaper} key={wallpaper.token} />}
       <div className="center">
         {privateMode ? (
@@ -275,25 +299,51 @@ function Home({
               if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
             }}
           >
-            <button type="button" title="Search engine" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <button
+              type="button"
+              title={
+                provider
+                  ? 'Search with ' + provider.name + ' · ' + new URL(provider.template).host
+                  : 'Search engine'
+              }
+              aria-label="Search engine"
+              aria-description={provider?.name}
+              aria-expanded={open}
+              onClick={() => setOpen(!open)}
+            >
               <EngineIcon engine={prefs.engine} />
               <ChevronDown />
             </button>
             {open && (
-              <div className="dropdown">
-                {(Object.keys(engines) as Engine[]).map((engine) => (
+              <div className="dropdown" ref={menu}>
+                <button
+                  type="button"
+                  className="engine-manage"
+                  onClick={() => {
+                    setOpen(false)
+                    panel('engines')
+                  }}
+                >
+                  <SlidersHorizontal />
+                  Manage search engines
+                </button>
+                {[...builtins, ...prefs.customEngines].map(({ id, name, alias, template }) => (
                   <button
                     type="button"
-                    key={engine}
+                    key={id}
+                    aria-pressed={id === prefs.engine}
+                    aria-label={name}
+                    title={new URL(template).origin}
                     onClick={() => {
-                      send({ type: 'pref', key: 'engine', value: engine })
+                      send({ type: 'pref', key: 'engine', value: id })
                       setOpen(false)
                       search.current?.focus()
                     }}
                   >
-                    <EngineIcon engine={engine} />
-                    {engine}
-                    {engine === prefs.engine && <Check />}
+                    <EngineIcon engine={id} />
+                    <span>{name}</span>
+                    {id === prefs.engine && <Check />}
+                    <small>{alias}</small>
                   </button>
                 ))}
               </div>
@@ -529,7 +579,7 @@ function Browser() {
         <div className="surface">
           {state.panel === 'find' && <Find state={state} key={state.active} />}
           {split && !covered && <SplitView width={rail.content} split={split} state={state} />}
-          {!split && !tab.url && !covered && (
+          {!split && !tab.url && (!covered || state.panel === 'engines') && (
             <Home
               state={state}
               privateMode={state.space === 'private'}

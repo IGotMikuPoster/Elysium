@@ -37,6 +37,7 @@ type Choice = {
 
 const hints: Partial<Record<Panel, string>> = {
   wallpaper: 'wallpaper picture local image photo customization',
+  engines: 'keyword alias !bang shortcuts search provider default site template',
   themes: 'colors theme appearance settings palette custom create edit glow',
   capture: 'screenshot clip snapshot full page visible area crop redact copy save png image',
   print: 'printer preview save as PDF export paper page portrait landscape',

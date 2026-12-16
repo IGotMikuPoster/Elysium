@@ -21,8 +21,8 @@ import {
   VenetianMask,
   X,
 } from 'lucide-react'
+import { builtins, engineFor } from './search-engines.ts'
 import {
-  engines,
   themes,
   type Preferences,
   type State,
@@ -74,17 +74,24 @@ function Settings({ prefs, space }: Pick<State, 'prefs' | 'space'>) {
           />
         </label>
       )}
-      <label className="line">
-        Search engine
+      <div className="line engine-setting">
+        <label htmlFor="search-default">Search engine</label>
         <select
+          id="search-default"
+          title={engineFor(prefs.engine, prefs.customEngines)?.name}
           value={prefs.engine}
           onChange={(event) => send({ type: 'pref', key: 'engine', value: event.target.value })}
         >
-          {Object.keys(engines).map((engine) => (
-            <option key={engine}>{engine}</option>
+          {[...builtins, ...prefs.customEngines].map(({ id, name, template }) => (
+            <option key={id} value={id} title={new URL(template).origin}>
+              {name}
+            </option>
           ))}
         </select>
-      </label>
+        <IconButton title="Manage search engines" onClick={() => panel('engines')}>
+          <SlidersHorizontal />
+        </IconButton>
+      </div>
       <div className="rule" />
       {(
         [
@@ -144,7 +151,7 @@ function Preview({
         <RotateCcw />
         <div>
           <Search />
-          Search with {prefs.engine}
+          <span>Search with {engineFor(prefs.engine, prefs.customEngines)?.name}</span>
         </div>
         <Ellipsis />
       </div>

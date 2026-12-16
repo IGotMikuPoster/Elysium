@@ -12,15 +12,32 @@ A Windows desktop browser built with Electron, React and TypeScript. Organize ta
 <summary>Explore Elysium</summary>
 
 - **Workspaces** · [Saved sessions](#saved-sessions) · [Spaces and Private](#spaces-and-privacy) · [Tab canvas and split view](#working-with-tabs) · [Tab groups](#tab-groups) · [Vertical tabs](#vertical-tabs)
-- **Browsing** · [Find across tabs](#find-across-tabs) · [Address bar and search](#address-bar-and-local-search) · [Bookmarks](#bookmarks) · [History](#history-and-recently-closed-tabs) · [Downloads](#downloads)
+- **Browsing** · [Search engines](#search-engines) · [Find across tabs](#find-across-tabs) · [Address bar and search](#address-bar-and-local-search) · [Bookmarks](#bookmarks) · [History](#history-and-recently-closed-tabs) · [Downloads](#downloads)
 - **Reading and viewing** · [Reader and offline articles](#reader-and-offline-articles) · [Highlights and notes](#highlights-and-notes) · [Page capture](#page-capture) · [Print and PDF](#print-and-save-as-pdf) · [Full screen](#full-screen)
 - **Preferences** · [Site controls](#site-controls) · [Color themes](#color-themes) · [New tab backgrounds](#new-tab-backgrounds) · [Memory saver](#memory-saver) · [Ad blocker](#ad-blocker) · [Passwords](#passwords)
 
 </details>
 
-## New in Elysium 0.20.0
+## New in Elysium 0.21.0
 
-### Highlights and notes
+### Search engines
+
+Type `!gh dark mode` in the address bar to search GitHub once. To give another site its own shortcut, open **Menu → Search engines** or press **Ctrl + K** and type **Search engines**. You can also use the engine picker on a new tab.
+
+![Elysium search engine manager showing the default site, its shortcut and a local preview of a sample query](docs/engines.png)
+
+1. Choose **Add engine**. Give the site a name and a shortcut, such as `!books`.
+2. On a compatible HTTPS results page, choose **Use current search**. Elysium keeps the site, path and search field name. Review the path before saving. You can also enter a template like `https://example.com/search?q={query}` using your site's address. A single `%s` works too.
+3. Try a **Preview query** to see the exact destination locally. Choose **Save engine**, then type `!books night sky` to search. **Make default** sends ordinary searches to this site.
+
+- **Switch sites while typing.** Choose **! Sites** to keep your words and change the destination. Type part of a shortcut and press **Tab** to complete it. Unknown shortcuts stay local.
+- **Search a selection.** Highlight text on a web page and right-click. Choose the default engine or pick another under **Search selection with…**. Results open in a linked tab. This option skips editable fields and selections over 2,048 characters.
+- **Manage up to 24 custom engines.** Filter by name, shortcut or site. Duplicate any engine to customize it. Deleting your current default switches back to Google.
+- **Keep Private separate.** Regular Spaces share a library. Private starts with the built-ins and uses Google if your regular default is custom. Its changes expire when you end Private.
+
+Regular engine settings are [stored as plain text](SECURITY.md#search-engines). Leave personal data out of names, shortcuts and URLs.
+
+## Highlights and notes
 
 Press **F9** on an article, select a passage and choose **Highlight**. Pick Gold, Mint, Sky or Rose and add an optional note. The first time, choose **Save article and highlight** to keep both in your [offline reading list](#reader-and-offline-articles). Later edits update the same copy.
 
@@ -286,7 +303,7 @@ Elysium uses [Mozilla Readability](https://github.com/mozilla/readability) on th
 | `= (22 + 15) * 2` | Calculate locally and press Enter to select the result |
 | `2 mi in km` or `68 F to C` | Convert units locally |
 
-Type **!** or click **! Sites** to pick Google (`!g`), DuckDuckGo (`!d`), Bing (`!b`), Brave (`!br`), YouTube (`!yt`), GitHub (`!gh`) or Wikipedia (`!w`). A search goes to that provider only when you open the result.
+Type **!** or click **! Sites** to pick Google (`!g`), DuckDuckGo (`!d`), Bing (`!b`), Brave (`!br`), YouTube (`!yt`), GitHub (`!gh`) or Wikipedia (`!w`), along with any [custom engines](#search-engines). A search goes to that provider only when you open the result.
 
 **Copy clean link** · Press **Ctrl + Shift + C** to copy the active page’s address with recognized tracking parameters removed. You can also right-click links on a page. This leaves your live page unchanged. Review links before sharing them because other query parameters and fragments can still contain private information.
 
@@ -341,7 +358,7 @@ The browser uses the [Ghostery filtering engine](https://github.com/ghostery/adb
 ## Browser essentials
 
 - Browse in Chromium tabs, move through page history, find text, zoom, switch tabs and reopen closed tabs.
-- Search with Google, DuckDuckGo, Bing or Brave. Right-click a shortcut to edit it.
+- Choose a default from seven built-in search engines or add your own. Right-click a new tab shortcut to edit its link.
 - Save bookmarks, search history by date and website, and manage downloads.
 - Capture a page as a PNG, print it or export selected pages to PDF.
 - Give each regular Space its own colors and optional new tab picture. Toggle the background glow, clock and shortcuts independently.
@@ -388,6 +405,8 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 | Find in Reader, next or previous match | Ctrl + F, Enter or Shift + Enter |
 | Adjust Reader text size, reset | Ctrl + Plus or Minus, Ctrl + 0 |
 | Select and open a suggestion | Up or Down, Enter |
+| Complete a site shortcut or a local search filter | Tab |
+| Find an engine in Search engines | Ctrl + F |
 | Open a result in a new tab or split | Alt + Enter, Shift + Enter |
 | Copy a clean link | Ctrl + Shift + C |
 | Focus new tab search | / |
@@ -443,12 +462,14 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 | `pnpm typecheck` | Check the TypeScript sources |
 | `pnpm test` | Run unit tests for browser behavior, storage, encryption, preferences, site rules, layouts, crop geometry and redacted pixels |
 | `pnpm test:memory` | Compare private memory across Elysium processes before and after sleeping eight of nine local test pages on an isolated Windows desktop. Results vary by machine and load |
-| `pnpm smoke` | Exercise the browser on isolated Windows desktops, including live tabs, downloads, the vault, filtering, restart behavior, Private, print preview, page capture, saved sessions, text search across tabs, picture backgrounds and Reader highlights |
+| `pnpm smoke` | Exercise the browser on isolated Windows desktops, including live tabs, downloads, the vault, filtering, restart behavior, Private, print preview, page capture, saved sessions, text search across tabs, picture backgrounds, Reader highlights and custom search engines |
 | `pnpm filters:update` | Refresh and compile both upstream lists. Review the [filter attribution and update notes](filters/README.md) |
 | `pnpm build` | Bundle the renderer and Electron code in `dist` |
 | `pnpm package:win` | Assemble a Windows folder with archive integrity verification |
 
 Set `$env:ELYSIUM_NETWORK_TEST='1'` before `pnpm smoke` to include a request to example.com. The Windows smoke suite first verifies a hidden window on a temporary [Win32 desktop](https://learn.microsoft.com/en-us/windows/win32/winstation/desktops). Each test launch uses a separate desktop and disposable browser profile. Windows checks each test window’s desktop before the window is shown. If isolation is unavailable, the run stops. The suite never switches your active desktop.
+
+Search engine tests use local responses to check for unexpected requests while typing or previewing. They cover keyboard completion, selection menus, split searches, restart behavior, failed writes and ending Private.
 
 Reader tests drag across formatted text, save notes, reopen articles offline and search several sources. They also cover older articles, Private, changed live pages and a save interrupted by closing Reader. The quote test replaces the system clipboard with a test double.
 
@@ -469,6 +490,8 @@ The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framew
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. The focused site can request full screen after a user action. Elysium denies other site permission requests, including camera, location and microphone. See [Site access](SECURITY.md#site-access) for details. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.20.0 source](https://github.com/IGotMikuPoster/Elysium/tree/7998e7cbba6432223ac65b8aaaf89fadb7b19788) for Reader highlights, notes and local search across saved articles.
 
 [View the 0.19.0 source](https://github.com/IGotMikuPoster/Elysium/tree/e2a0fd4f966b0d8234f8a18a6d591783ade9b52e) for local new tab pictures and matching color themes.
 

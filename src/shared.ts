@@ -1,7 +1,16 @@
+import {
+  builtins,
+  engineFor,
+  searchURL,
+  type Engine,
+  type EngineDraft,
+  type SearchEngine,
+} from './search-engines.ts'
 import type { SitePreferences, SiteRequest, SiteResult } from './site-model.ts'
 import type { CaptureRequest, CaptureResult } from './capture-model.ts'
 import type { PrintSettings } from './print-model.ts'
 
+export type { Engine, EngineDraft, SearchEngine }
 export type PrintRequest =
   { type: 'preview'; settings: PrintSettings } | { type: 'save' | 'print'; token: string }
 export type PrintResult = {
@@ -13,13 +22,9 @@ export type PrintResult = {
   printed?: boolean
 }
 
-export const engines = {
-  Google: 'https://www.google.com/search?q=',
-  DuckDuckGo: 'https://duckduckgo.com/?q=',
-  Bing: 'https://www.bing.com/search?q=',
-  Brave: 'https://search.brave.com/search?q=',
-}
-export type Engine = keyof typeof engines
+export type EngineRequest =
+  { type: 'save'; draft: EngineDraft; id?: Engine } | { type: 'default' | 'remove'; id: Engine }
+export type EngineResult = { error?: string; id?: Engine }
 export const themes = [
   'Amethyst',
   'Graphite',
@@ -208,6 +213,7 @@ export type Preferences = BookmarkLibrary &
     adBlock: boolean
     theme: Theme
     engine: Engine
+    customEngines: SearchEngine[]
     glow: boolean
     clock: boolean
     links: boolean
@@ -223,6 +229,7 @@ export const defaults: Preferences = {
   allowedSites: [],
   theme: 'Amethyst',
   engine: 'Google',
+  customEngines: [],
   glow: true,
   clock: true,
   links: true,
@@ -286,13 +293,19 @@ export function siteURL(raw: string) {
   return webURL((local ? 'http://' : 'https://') + value)
 }
 
-export function navigateTo(raw: string, engine: Engine): string | null {
+export function navigateTo(raw: string, engine: Engine, custom: SearchEngine[] = []): string | null {
   const value = raw.trim()
   if (!value || value.length > 16384) return null
+  if (value.startsWith('!')) {
+    const alias = value.split(/\s+/, 1)[0].toLowerCase()
+    const target = [...builtins, ...custom].find((item) => item.alias === alias)
+    return target ? searchURL(target, value.slice(alias.length)) : null
+  }
   const website = siteURL(value)
   if (website) return website.href
   if (/^[\w+.-]+:|^[/\\]{2}|^\S+@\S+\.[^\s]+$/.test(value)) return null
-  return engines[engine] + encodeURIComponent(value.toWellFormed())
+  const provider = engineFor(engine, custom)
+  return provider ? searchURL(provider, value) : null
 }
 
 export function httpsOrigin(raw: string) {
@@ -399,6 +412,7 @@ export type Panel =
   | 'blocker'
   | 'sites'
   | 'split'
+  | 'engines'
   | 'themes'
   | 'wallpaper'
   | 'vault'
@@ -436,6 +450,7 @@ export type FindOptions = { query: string; matchCase: boolean }
 export type State = {
   across?: FindOptions & { id: string; revision: number }
   find?: FindOptions
+  enginesId?: string
   savedId?: string
   wallpaper?: Wallpaper
   wallpaperId?: string
@@ -532,7 +547,7 @@ export type Command =
   | { type: 'reorder'; from: number; to: number }
   | { type: 'pane'; id: number; value?: string }
   | { type: 'download'; action: DownloadAction; id?: string }
-  | { type: 'panel'; panel: Panel | null }
+  | { type: 'panel'; panel: Panel | null; resumeSearch?: number }
   | { type: 'siteRule'; host: string; allow: boolean }
   | {
       type: 'pref'
@@ -572,6 +587,7 @@ export interface Bridge {
   memory(space: string, request: MemoryRequest): Promise<MemoryResult>
   memoryUsage(): Promise<number | null>
   wallpaper(id: string, request: WallpaperRequest): Promise<WallpaperResult>
+  engines(id: string, request: EngineRequest): Promise<EngineResult>
   themes(space: string, request: ThemeRequest): Promise<ThemeResult>
   history(space: string, request: HistoryRequest): Promise<HistoryResult>
   tabGroups(space: string, request: GroupChange): Promise<GroupResult>

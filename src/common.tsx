@@ -44,7 +44,11 @@ export function SiteIcon({ url }: { url: string }) {
 }
 export function EngineIcon({ engine }: { engine: Engine }) {
   if (engine === 'Bing') return <b className="bing">b</b>
-  if (engine !== 'Google') return <Brand icon={engine === 'Brave' ? siBrave : siDuckduckgo} />
+  if (engine === 'GitHub') return <Brand icon={siGithub} />
+  if (engine === 'YouTube') return <Brand icon={siYoutube} />
+  if (engine === 'DuckDuckGo') return <Brand icon={siDuckduckgo} />
+  if (engine === 'Brave') return <Brand icon={siBrave} />
+  if (engine !== 'Google') return <Globe2 />
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path

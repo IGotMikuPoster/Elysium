@@ -1,23 +1,15 @@
-import {
-  engines,
-  navigateTo,
-  siteURL,
-  type State,
-  type Engine,
-  type Bookmark,
-  type SearchData,
-} from './shared.ts'
+import { builtins, engineFor, searchURL, type SearchEngine } from './search-engines.ts'
+import { navigateTo, siteURL, type State, type Engine, type Bookmark, type SearchData } from './shared.ts'
 import { instantAnswer } from './answers.ts'
 
-export const providers: Record<string, { title: string; url: string }> = {
-  '!g': { title: 'Google', url: engines.Google },
-  '!d': { title: 'DuckDuckGo', url: engines.DuckDuckGo },
-  '!b': { title: 'Bing', url: engines.Bing },
-  '!br': { title: 'Brave', url: engines.Brave },
-  '!yt': { title: 'YouTube', url: 'https://www.youtube.com/results?search_query=' },
-  '!gh': { title: 'GitHub', url: 'https://github.com/search?q=' },
-  '!w': { title: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Special:Search?search=' },
+function caption(provider: SearchEngine) {
+  return (
+    'Search ' +
+    provider.name +
+    (provider.id.startsWith('custom-') ? ' · ' + new URL(provider.template).host : '')
+  )
 }
+
 export const scopes = ['@tabs', '@bookmarks', '@history'] as const
 type Category = 'tab' | 'bookmark' | 'history' | 'shortcut'
 export type Choice = {
@@ -149,27 +141,34 @@ export function suggestions(input: string, state: Context, data: SearchData): Ch
           value: scope + ' ',
         }))
   }
+  const { engine, customEngines } = state.prefs
   if (text.startsWith('!')) {
-    if (Object.hasOwn(providers, token) && rest) {
-      const provider = providers[token]
+    const options = [...builtins, ...customEngines].filter((item) => item.alias.startsWith(token))
+    if (rest) {
+      const provider = options.find((item) => item.alias === token)
+      if (!provider) return []
+      const value = searchURL(provider, rest)
+      if (!value) return []
       return [
         {
           kind: 'web',
           title: rest,
-          caption: 'Search ' + provider.title,
+          caption: caption(provider),
+          engine: provider.id,
           badge: token,
-          value: provider.url + encodeURIComponent(rest.toWellFormed()),
+          value,
         },
       ]
     }
-    const options = Object.entries(providers).filter(([alias]) => alias.startsWith(token))
-    if (options.length && !rest)
-      return options.map(([alias, provider]) => ({
+    return options
+      .sort((a, b) => Number(b.alias === token) - Number(a.alias === token))
+      .map((item) => ({
         kind: 'prefix',
-        title: alias,
-        caption: 'Search ' + provider.title,
+        title: item.alias,
+        caption: caption(item),
+        engine: item.id,
         badge: 'Use once',
-        value: alias + ' ',
+        value: item.alias + ' ',
       }))
   }
   const rows: Choice[] = []
@@ -184,7 +183,8 @@ export function suggestions(input: string, state: Context, data: SearchData): Ch
     })
   if (text.startsWith('=')) return rows
   const website = siteURL(text)
-  if (text && navigateTo(text, state.prefs.engine)) {
+  const destination = text && navigateTo(text, engine, customEngines)
+  if (destination) {
     if (website && !answer)
       rows.push({
         kind: 'open',
@@ -193,15 +193,21 @@ export function suggestions(input: string, state: Context, data: SearchData): Ch
         badge: 'Go',
         value: website.href,
       })
-    else
-      rows.push({
-        kind: 'web',
-        title: text,
-        caption: 'Search ' + state.prefs.engine,
-        badge: 'Search',
-        engine: state.prefs.engine,
-        value: engines[state.prefs.engine] + encodeURIComponent(text.toWellFormed()),
-      })
-  } else if (text) return []
+    else {
+      const provider = engineFor(engine, customEngines)
+      if (provider) {
+        const value = website ? searchURL(provider, text) : destination
+        if (value)
+          rows.push({
+            kind: 'web',
+            title: text,
+            caption: caption(provider),
+            badge: 'Search',
+            engine,
+            value,
+          })
+      }
+    }
+  } else if (text) return rows
   return [...rows, ...localResults(text, state, data)].slice(0, 7)
 }

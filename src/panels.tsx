@@ -29,6 +29,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
+import { EnginePanel } from './engine-panel.tsx'
 import { Customize } from './customize.tsx'
 import { siteURL, type Panel, type Preferences, type State, type Tab } from './shared.ts'
 import { IconButton, SiteIcon, panel, send } from './common.tsx'
@@ -69,6 +70,7 @@ const items = {
   blocker: ['Ad blocker', ShieldCheck, ''],
   vault: ['Passwords', KeyRound, 'Ctrl Shift P'],
   wallpaper: ['New tab background', ImagePlus, ''],
+  engines: ['Search engines', Search, ''],
   themes: ['Customize', Palette, 'Ctrl ,'],
 } as const
 
@@ -329,6 +331,7 @@ export function Panels({ state, tab, index }: { state: State; tab: Tab; index: n
   if (type === 'memory') return <MemoryPanel state={state} />
   if (type === 'history') return <HistoryPanel state={state} />
   if (type === 'wallpaper') return <WallpaperPanel state={state} key={state.wallpaperId} />
+  if (type === 'engines') return <EnginePanel key={state.enginesId} state={state} />
   if (type === 'themes') return <Customize state={state} key={state.space} />
   if (type === 'downloads') return <Downloads state={state} />
   if (type === 'commands') return <Commands state={state} active={tab} items={items} />
