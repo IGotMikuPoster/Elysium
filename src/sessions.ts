@@ -9,6 +9,7 @@ import {
   type TabGroup,
   type Theme,
 } from './shared.ts'
+import { readSleepMinutes } from './memory-model.ts'
 import { isTheme, readCustomThemes } from './theme-model.ts'
 import { readTabGroups, tidyGroups } from './tab-groups.ts'
 import { clampRatio, type Point } from './workspace.ts'
@@ -68,7 +69,9 @@ export function readCatalog(dir: string, theme: Theme): Catalog {
       )
         continue
       // A damaged or missing palette should never orphan a Space and its saved tabs.
+      const sleepMinutes = readSleepMinutes(entry.sleepMinutes)
       spaces.push({
+        ...(sleepMinutes ? { sleepMinutes } : {}),
         id: entry.id,
         name,
         icon: entry.icon,

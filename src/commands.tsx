@@ -105,9 +105,11 @@ function choices(
         hint:
           name === 'themes'
             ? 'colors theme appearance settings palette custom create edit glow'
-            : name === 'blocker'
-              ? 'ads trackers protection'
-              : '',
+            : name === 'memory'
+              ? 'sleep tabs wake inactive RAM performance background unload'
+              : name === 'blocker'
+                ? 'ads trackers protection'
+                : '',
         command: name === 'split' ? { type: 'toggleSplit' } : { type: 'panel', panel: name as Panel },
       })),
     { title: active.pinned ? 'Unpin tab' : 'Pin tab', icon: Pin, command: { type: 'pin', id: active.id } },

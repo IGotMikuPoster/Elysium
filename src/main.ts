@@ -51,6 +51,8 @@ import {
   type State,
   type Signal,
   type Panel,
+  type MemoryRequest,
+  type MemoryResult,
   type GroupChange,
   type GroupIntent,
   type GroupResult,
@@ -58,6 +60,7 @@ import {
   type HistoryResult,
   type VaultCommand,
 } from './shared.ts'
+import { isSleepMinutes } from './memory-model.ts'
 
 app.setName('Elysium')
 app.enableSandbox()
@@ -88,6 +91,7 @@ const panels: Panel[] = [
   'vault',
   'shortcut',
   'downloads',
+  'memory',
   'tabs',
   'find',
 ]
@@ -159,6 +163,7 @@ async function start() {
   }
   let panel: Panel | null = null
   let groupIntent: GroupIntent | undefined
+  let memoryIntent: number | undefined
   let previewWidth: { space: string; width: number } | undefined
   let suggestions: { id: number; height: number } | undefined
   let closing = false
@@ -244,9 +249,14 @@ async function start() {
   function refreshHistory() {
     if (ready && !closing && history.refresh()) sendState()
   }
-  const expiry = setInterval(refreshHistory, 60_000)
+  function maintainTabs() {
+    if (!ready || closing) return
+    if (history.refresh() || panel === 'memory') sendState()
+    void tabs.automaticSleep(() => ready && !closing)
+  }
+  const expiry = setInterval(maintainTabs, 60_000)
   expiry.unref()
-  powerMonitor.on('resume', refreshHistory)
+  powerMonitor.on('resume', maintainTabs)
   win.on('focus', refreshHistory)
   win.on('resize', layout)
   win.on('maximize', update)
@@ -298,6 +308,7 @@ async function start() {
     temporary?.downloads.dispose()
     vault.lock()
     clearInterval(expiry)
+    powerMonitor.off('resume', maintainTabs)
     const writes: Promise<void>[] = [history.close()]
     if (catalog.restore && protector && !restorePaused) writes.push(sessions.flush(tabs.layouts()))
     if (shelf) writes.push(shelf.flush())
@@ -340,6 +351,8 @@ async function start() {
       tabGroups: tabs.tabGroups,
       groupUndo: tabs.groupUndo,
       groupIntent,
+      memory: panel === 'memory' ? tabs.memoryRows() : [],
+      memoryIntent,
       tabs: tabs.pages.map((page) => tabs.snapshot(page)),
       active: tabs.active.id,
       split: tabs.split,
@@ -426,7 +439,7 @@ async function start() {
     if (ready && fullscreen.snapshot) fullscreen.reveal()
     signal({ type: 'message', text })
   }
-  function changePanel(next: Panel | null, focusPage = true, intent?: GroupIntent) {
+  function changePanel(next: Panel | null, focusPage = true, intent?: GroupIntent | number) {
     if (next === 'readingList' && tabs.privateMode)
       return message('Saved articles are unavailable in Private.')
     if (next === 'reader' && (tabs.active.home || tabs.active.error)) return message('Open an article first.')
@@ -447,7 +460,8 @@ async function start() {
       readingArticle = undefined
       readingId = undefined
     }
-    groupIntent = next === 'groups' ? intent : undefined
+    groupIntent = next === 'groups' && typeof intent === 'object' ? intent : undefined
+    memoryIntent = next === 'memory' && typeof intent === 'number' ? intent : undefined
     panel = next
     if (previous === 'vault' && next !== 'vault') vault.lock()
     if (previous === 'find' && next !== 'find') tabs.find('')
@@ -540,6 +554,38 @@ async function start() {
     }
   })
   ipcMain.handle('state', (event) => (trusted(event) ? state(true) : null))
+  ipcMain.handle('memoryUsage', (event): number | null => {
+    if (!trusted(event) || closing || panel !== 'memory') return null
+    // Use one total. A renderer process can be shared by multiple tabs.
+    try {
+      const metrics = app.getAppMetrics()
+      let kilobytes = 0
+      for (const { memory } of metrics) {
+        const value = memory.privateBytes
+        if (value === undefined || !Number.isSafeInteger(value) || value < 0) return null
+        kilobytes += value
+      }
+      return kilobytes > 0 ? Math.round(kilobytes / 1024) : null
+    } catch {
+      return null
+    }
+  })
+  ipcMain.handle('memory', async (event, space: string, request: MemoryRequest): Promise<MemoryResult> => {
+    const currentPanel = () => ready && !closing && panel === 'memory' && space === tabs.space.id
+    if (!trusted(event) || !currentPanel() || !request) return { error: 'Reopen Memory saver in this Space.' }
+    if (request.type !== 'timer') return tabs.memoryChange(request, currentPanel)
+    const sleepMinutes = request.minutes
+    if (!isSleepMinutes(sleepMinutes)) return { error: 'Choose an available delay.' }
+    if (!tabs.privateMode) {
+      const spaces = catalog.spaces.map((item) => (item === tabs.space ? { ...item, sleepMinutes } : item))
+      if (!saveCatalog({ ...catalog, spaces })) return { error: 'Could not save your sleep timer.' }
+    }
+    tabs.space.sleepMinutes = sleepMinutes
+    sendState()
+    return {
+      message: sleepMinutes ? 'Automatic sleep enabled in this Space.' : 'Automatic sleep turned off.',
+    }
+  })
   ipcMain.handle('themes', (event, space: string, request: ThemeRequest): ThemeResult => {
     if (!trusted(event) || closing || panel !== 'themes' || space !== tabs.space.id)
       return { error: 'Reopen Customize in this Space.' }
@@ -869,7 +915,7 @@ async function start() {
         if (cmd.id !== undefined) {
           const existing = catalog.spaces.find((space) => space.id === cmd.id)
           if (!existing) return
-          const spaces = catalog.spaces.map((item) => (item === existing ? meta : item))
+          const spaces = catalog.spaces.map((item) => (item === existing ? { ...existing, ...meta } : item))
           if (!saveCatalog({ ...catalog, spaces })) return
           Object.assign(existing, meta)
         } else {
@@ -1133,9 +1179,13 @@ async function start() {
         if (tabs.tabGroups.some((g) => g.id === cmd.id)) changePanel('groups', true, { edit: cmd.id })
         return
       case 'tabMenu':
-        tabs.tabMenu(cmd.id, (tab) => {
-          if (tabs.get(tab) && !tabs.get(tab)?.pinned) changePanel('groups', true, { tab })
-        })
+        tabs.tabMenu(
+          cmd.id,
+          (tab) => {
+            if (tabs.get(tab) && !tabs.get(tab)?.pinned) changePanel('groups', true, { tab })
+          },
+          (tab) => changePanel('memory', true, tab),
+        )
         return
       case 'duplicate':
         tabs.duplicate(cmd.id)
@@ -1227,7 +1277,8 @@ async function start() {
     )
       return
     if (panel === 'themes' && key === 'escape') return
-    if (panel === 'downloads' && (key === 'escape' || (control && key === 'f'))) return
+    if ((panel === 'downloads' || panel === 'memory') && (key === 'escape' || (control && key === 'f')))
+      return
     if (key === 'f9') cmd = { type: 'panel', panel: panel === 'reader' ? null : 'reader' }
     if (control && !input.alt) {
       const byKey: Record<string, Panel> = {
@@ -1248,6 +1299,7 @@ async function start() {
       if (input.shift && key === 'c' && !panel) cmd = { type: 'copyLink' }
       if (input.shift && key === 'n') cmd = { type: 'private' }
       if (input.shift && key === 'a') cmd = { type: 'filterTabs' }
+      if (input.shift && key === 'u') cmd = { type: 'panel', panel: panel === 'memory' ? null : 'memory' }
       if (input.shift && key === 'g') cmd = { type: 'panel', panel: panel === 'groups' ? null : 'groups' }
       if (input.shift && key === 'e') cmd = { type: 'panel', panel: panel === 'spaces' ? null : 'spaces' }
       if (input.shift && key === 's') cmd = { type: 'toggleSplit' }
@@ -1360,6 +1412,7 @@ async function start() {
       }
       // With no save path supplied, Electron asks the user where to save each file.
       item.setSaveDialogOptions({ title: 'Save download', properties: ['showOverwriteConfirmation'] })
+      tabs.trackDownload(item)
       downloads.start(item)
     })
   }

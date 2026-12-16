@@ -41,7 +41,8 @@ const target = (key) => join(profile, files[key].name)
 let app, page
 const errors = []
 const send = (cmd) => page.evaluate((cmd) => window.elysium.send(cmd), cmd)
-const entries = () => page.evaluate(async () => (await window.elysium.state()).downloads)
+const state = () => page.evaluate(() => window.elysium.state())
+const entries = async () => (await state()).downloads
 const panel = () => page.locator('.downloads-panel')
 const rows = () => panel().locator('.download-row')
 const row = (key) => rows().filter({ hasText: files[key].name })
@@ -128,6 +129,17 @@ async function waitFor(key, status, bytes = 0) {
   if (bytes) assert.equal(entry.received, bytes)
 }
 
+async function checkProtection(source, other, expected) {
+  await send({ type: 'panel', panel: 'memory' })
+  await page.getByRole('dialog', { name: 'Memory saver' }).waitFor()
+  const { active, memory } = await state()
+  assert.notEqual(active, source)
+  assert.notEqual(active, other)
+  assert.equal(memory.find((tab) => tab.id === source)?.status, expected, 'download source tab')
+  assert.equal(memory.find((tab) => tab.id === other)?.status, 'ready', 'another tab at the same address')
+  await send({ type: 'panel', panel: 'downloads' })
+}
+
 async function shot(name) {
   await page.mouse.move(30, 70)
   await page.evaluate(() => document.fonts.ready)
@@ -138,6 +150,7 @@ async function shot(name) {
 try {
   await open()
   await visit()
+  const source = (await state()).active
   for (const key of ['guide', 'photo']) {
     await begin(key)
     await receipt(key, 'completed')
@@ -245,11 +258,28 @@ try {
     [audio.id],
   )
   await waitFor('audio', 'paused')
+
+  // Leave two copies of the library in the background. Only one started the transfer.
+  await send({ type: 'navigate', value: host + '/library', target: 'new' })
+  await panel().waitFor({ state: 'detached' })
+  await page.locator('.tab.selected').getByTitle('Night sky collection', { exact: true }).waitFor()
+  await page.locator('.tab.selected .spin').waitFor({ state: 'detached' })
+  const other = (await state()).active
+  await send({ type: 'new' })
+  await page.getByLabel('Address bar').waitFor()
+  await page.locator('.home').waitFor()
+  await page.getByLabel('Address bar').press('Escape')
+  await checkProtection(source, other, 'download')
   await action('audio', 'Resume download')
   await waitFor('audio', 'progressing')
+  await checkProtection(source, other, 'download')
   streams.get('audio').end(Buffer.alloc(files.audio.size - files.audio.hold, 7))
   await receipt('audio', 'completed')
   await waitFor('audio', 'completed', files.audio.size)
+  await checkProtection(source, other, 'ready')
+  console.log(
+    'Only the transfer source stayed awake while paused and running, then became eligible for sleep',
+  )
   await page.locator('.download-count').waitFor({ state: 'hidden' })
   assert.ok((await readFile(target('audio'))).equals(Buffer.alloc(files.audio.size, 7)))
   console.log('Private list isolation, private cancellation and resumed file contents passed')

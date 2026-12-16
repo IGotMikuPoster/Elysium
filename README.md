@@ -1,10 +1,24 @@
 # Elysium
 
-A Windows desktop browser with themed Spaces, vertical tabs, tab groups, a zoomable canvas, live split view, offline reading and built-in ad blocking. Built with Electron, React and TypeScript.
+A Windows desktop browser with themed Spaces, vertical tabs, tab groups, a memory saver, a zoomable canvas, live split view, offline reading and built-in ad blocking. Built with Electron, React and TypeScript.
 
 ![Vertical tabs with three pins, two color groups and the Amethyst new tab page](docs/vertical-tabs.png)
 
-## New in Elysium 0.12.0
+## New in Elysium 0.13.0
+
+**Memory saver** · Press **Ctrl + Shift + U** or choose **Menu → Memory saver**. See which tabs in this Space can sleep, why others are protected and how long ready tabs have been idle. Sleeping releases the live page while keeping the tab in place.
+
+![Memory saver showing eight tabs, including an edited page, two ready tabs and one sleeping tab](docs/memory.png)
+
+- **Check the impact.** The header shows estimated [private memory](https://www.electronjs.org/docs/latest/api/structures/memory-info) across all Elysium processes in MiB. It refreshes every three seconds while the panel is open. The chart counts tabs in the current Space.
+- **Sleep one tab** from its right-click menu, or search for a title, site or group in Memory saver and choose **Sleep ready tabs**. The count applies to the matching rows. Confirm to proceed.
+- **Keep a tab awake** with the coffee cup or the tab's right-click menu. The choice lasts for the life of that tab. Elysium also skips the current tab in each Space, both split panes, pins, loading pages, detected edits, media playback and tabs with active or paused downloads.
+- **Set a timer** of 15, 30, 60 or 120 minutes for this Space. Automatic sleep starts **off**. Elysium checks once a minute and when Windows resumes, including in other Spaces with timers. Tabs already past the limit can sleep on the next check. Private forgets its timer when the session ends.
+- **Wake a tab** by selecting it. You can also find it under **Sleeping** or type `is:sleeping` in the vertical sidebar. Elysium reloads the address and tries to restore the page's scroll position and up to 50 Back and Forward entries including the current page.
+
+**Save important work first.** Some sites keep changes that Elysium cannot detect. A reload can lose unsaved work, reset a player or require a connection. Use **Keep awake** for a live session you need to preserve. See [what Memory saver keeps](SECURITY.md#memory-saver).
+
+## Full screen
 
 **Full screen** · Press **F11**, choose **Menu → Full screen** or search for it with **Ctrl + K**. The active tab fills the display. In split view, the other pane stays open. Press **Esc** or **F11** to restore both panes, the divider position and your tab layout.
 
@@ -261,13 +275,14 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 | Toggle horizontal and vertical tabs | Ctrl + Alt + V |
 | Collapse or expand the vertical sidebar | Ctrl + Alt + B |
 | Search tabs | Ctrl + Shift + A |
+| Open Memory saver | Ctrl + Shift + U |
+| Focus search in Memory saver | Ctrl + F |
 | Manage tab groups | Ctrl + Shift + G |
 | Search tabs or undo a group change in Tab groups | Ctrl + F, Ctrl + Z |
 | Open the command palette | Ctrl + K |
 | Start or exit split view | Ctrl + Shift + S |
 | Resize or center a focused split divider | ← / → or Home |
 | Switch pane | F6 |
-| Resize a focused divider, reset | Left or Right, Home |
 | Mute or unmute | Ctrl + Shift + M |
 | Move a tab | Ctrl + Shift + Page Up or Page Down |
 | Switch tabs | Ctrl + Tab, Ctrl + Shift + Tab |
@@ -298,8 +313,9 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 | Command | Purpose |
 | --- | --- |
 | `pnpm typecheck` | Check the TypeScript sources |
-| `pnpm test` | Test address parsing, preferences, encryption, locking, tab and sidebar geometry, tab filters, group ordering, session validation, local search, conversions, article validation, offline storage, bookmark migration, HTML round trips, download controls, progress estimates, history expiry, protected storage, color contrast, theme recovery and full screen state changes |
-| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands, ad filtering, Spaces, Private, session restore, the address bar, Reader, offline reopening, bookmarks, group editing, on-demand loading, sidebar resizing, tab filtering, live transfers, right-click saving, Private downloads, history across restarts, selective tab reopening, custom themes, F11, video and embedded players |
+| `pnpm test` | Test address parsing, preferences, encryption, locking, tab and sidebar geometry, tab filters, group ordering, session validation, local search, conversions, article validation, offline storage, bookmark migration, HTML round trips, download controls, progress estimates, history expiry, protected storage, color contrast, theme recovery, full screen state changes, tab sleep rules and navigation snapshots |
+| `pnpm test:memory` | Compare private memory across Elysium processes before and after sleeping eight of nine local test pages on an isolated Windows desktop. Results vary by machine and load |
+| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands, ad filtering, Spaces, Private, session restore, the address bar, Reader, offline reopening, bookmarks, group editing, on-demand loading, sidebar resizing, tab filtering, live transfers, right-click saving, Private downloads, history across restarts, selective tab reopening, custom themes, F11, video, embedded players, tab release, wake, edit protection and idle timers |
 | `pnpm filters:update` | Refresh and compile both upstream lists. Review the [filter attribution and update notes](filters/README.md) |
 | `pnpm build` | Bundle the renderer and Electron code in `dist` |
 | `pnpm package:win` | Assemble a Windows folder with archive integrity verification |
@@ -311,6 +327,8 @@ The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framew
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. The focused site can request full screen after a user action. Elysium denies other site permission requests, including camera, location and microphone. See [Site access](SECURITY.md#site-access) for details. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.12.0 source](https://github.com/IGotMikuPoster/Elysium/tree/66dd4d3bb90ea84eca3033b48d11e2888ad7f84c) for F11, full screen video and the temporary site address strip.
 
 [View the 0.11.0 source](https://github.com/IGotMikuPoster/Elysium/tree/66dc003ecc9030fcbda28d8486dc6af90b6582e6) for the custom theme editor, live preview and 12 color presets.
 

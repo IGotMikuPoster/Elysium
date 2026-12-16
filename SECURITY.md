@@ -24,7 +24,7 @@ In split view, the toolbar and password vault follow the active pane. Opening a 
 
 ## Spaces, session restore and Private
 
-Regular Spaces share one persistent site partition. Signing in to a website in one regular Space can sign you in elsewhere. Already loaded tabs can keep running in the background. The active regular Space, names, icons, themes and restore preference are stored in plain JSON in `spaces.json`. Keep sensitive details out of Space names and theme names.
+Regular Spaces share one persistent site partition. Signing in to a website in one regular Space can sign you in elsewhere. Already loaded tabs can keep running in the background. The active regular Space, names, icons, themes, automatic sleep timers and restore preference are stored in plain JSON in `spaces.json`. Keep sensitive details out of Space names and theme names.
 
 Custom themes contain a local ID, a name and three six-digit hex colors. The browser saves these with Space assignments in `spaces.json`. The picker and preview run locally. Themes cannot include scripts, remote images or arbitrary CSS. A missing palette falls back to Amethyst so its Space can still open. Private starts with an empty theme library in memory and discards it when Private ends.
 
@@ -39,6 +39,18 @@ Switching away keeps the private session alive. **End Private** closes its tabs,
 Regular Spaces share tab layout, sidebar position, width and compact mode in plain text in `preferences.json`. Private uses a temporary copy. Sidebar searches run locally on tabs in the current Space. Elysium does not save the filter text. The address match uses the hostname and path and leaves out query strings and fragments. Page titles may still contain search terms or other sensitive information.
 
 Group names and tab membership stay in memory unless you enable session restore. **Group by site** compares the hostnames of open tabs locally. Collapsing a group hides the tabs from the strip and allows loaded sites to keep running. Saving a group to bookmarks creates an ordinary bookmark folder in the current library. In a regular Space this saves the folder name and links in plain text, even if session restore is off.
+
+## Memory saver
+
+Automatic sleep is off by default. Each regular Space can save its own timer. The Private timer, **Keep awake** choices, idle times and edit flags stay in memory. Ending Private discards its settings and sleeping tabs.
+
+The memory estimate includes all Elysium processes, including other Spaces and Private. Only the aggregate total is sent to the browser panel. Measurements are local and are discarded when the panel closes.
+
+The isolated page preload signals an edit on the first input or change event in the main document. The signal contains no field names, values or keystrokes. Keyboard interaction in a subframe also protects the page. These checks can miss changes, including in embedded content and custom editors. Elysium asks Chromium to [respect a site's request to stay open](https://www.electronjs.org/docs/latest/api/web-contents#contentscloseopts). Save important changes and mark sensitive or unfinished sessions **Keep awake**.
+
+When a tab sleeps, Elysium retains scroll coordinates and a limited list of HTTP or HTTPS addresses and titles for [Back and Forward navigation](https://www.electronjs.org/docs/latest/api/navigation-history#navigationhistoryrestoreoptions). Full addresses can contain private information. The list includes the current page and holds up to 50 entries or 65,536 characters. Elysium leaves out Chromium's serialized [page state](https://www.electronjs.org/docs/latest/api/structures/navigation-entry) and does not add the navigation list or scroll position to saved sessions. The current URL can still appear in ordinary history or an enabled startup session.
+
+Waking loads the address again and may contact the site. Web app state, form submissions and unsaved content may be lost. Using Memory saver does not clear cookies or other site data.
 
 ## History and recently closed tabs
 

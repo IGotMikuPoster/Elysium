@@ -8,6 +8,8 @@ import {
   type Session,
   type Input,
 } from 'electron'
+import { TabSleep } from './tab-sleep.ts'
+import type { MemoryRequest, MemoryResult } from './shared.ts'
 import type { Fullscreen } from './fullscreen.ts'
 import type { BrowsingHistory } from './history.ts'
 import { articleFrom } from './reading.ts'
@@ -24,7 +26,7 @@ import { tabColors, type TabGroup, type GroupChange, type GroupResult } from './
 import { changeGroup, uniqueGroupName, type GroupState } from './group-actions.ts'
 import { groupName, reorderGrouped, tidyGroups } from './tab-groups.ts'
 
-type Page = {
+export type Page = {
   id: number
   view?: WebContentsView
   url: string
@@ -39,7 +41,7 @@ type Page = {
   group?: string
 }
 
-type SpaceState = GroupState<Page> & {
+export type SpaceState = GroupState<Page> & {
   meta: SpaceMeta
   active: Page
   split: Split | null
@@ -55,6 +57,8 @@ export class Tabs {
   private changed: () => void
   private input: (event: Electron.Event, input: Input) => void
   private nextId = 1
+  private sleeper: TabSleep
+  private sweeping = false
   private attached = new Set<WebContentsView>()
   // A native parent clips page views below the suggestions without resizing a site's viewport.
   private clip = new View()
@@ -119,6 +123,7 @@ export class Tabs {
   ) {
     this.fullscreen = fullscreen
     this.history = history
+    this.sleeper = new TabSleep(changed)
     this.environment = environment
     this.endPrivate = endPrivate
     this.host = host
@@ -317,6 +322,7 @@ export class Tabs {
   }
 
   layout(covered: boolean, finding: boolean, suggestions = 0, tabLayout?: TabLayout) {
+    this.sleeper.foreground(this.current)
     const fullscreenInset = this.fullscreen.inset
     const full = fullscreenInset !== undefined
     const split = full ? null : this.visibleSplit
@@ -342,7 +348,7 @@ export class Tabs {
       if (!page || page.home || page.error) return
       if (!page.view) {
         const wc = this.createView(page)
-        void wc.loadURL(page.url).catch(() => {
+        void this.sleeper.wake(page, wc).catch(() => {
           /* did-fail-load handles errors */
         })
       }
@@ -409,7 +415,8 @@ export class Tabs {
     page.title = page.view!.webContents.getTitle().slice(0, 256) || new URL(url).hostname
     page.error = undefined
     const group = this.owner(page)
-    if (group) page.visit = this.history.visit(group.meta.id, url, page.title)
+    if (!this.sleeper.isWake(page, url) && group)
+      page.visit = this.history.visit(group.meta.id, url, page.title)
     this.changed()
   }
 
@@ -432,6 +439,7 @@ export class Tabs {
     })
     page.view = view
     const wc = view.webContents
+    this.sleeper.watch(page, wc)
     this.fullscreen.watch(wc)
     this.environment().blocker.attach(wc)
     wc.setAudioMuted(page.muted)
@@ -596,6 +604,7 @@ export class Tabs {
     if (!page) return
     this.pages.splice(this.pages.indexOf(page), 1)
     page.pinned = !page.pinned
+    this.sleeper.touch(page)
     this.current.groupUndo = undefined
     page.group = undefined
     tidyGroups(this.pages, this.tabGroups)
@@ -623,9 +632,67 @@ export class Tabs {
     if (page) this.add(page.home ? '' : page.url, true, page.id, false, page.muted)
   }
 
-  tabMenu(id: number, manage: (tab: number) => void) {
+  memoryRows() {
+    const now = Date.now()
+    return this.pages.map((page) => this.sleeper.row(this.current, page, now))
+  }
+
+  trackDownload(item: Electron.DownloadItem) {
+    this.sleeper.download(this.active, item)
+  }
+
+  async memoryChange(
+    request: Exclude<MemoryRequest, { type: 'timer' }>,
+    valid: () => boolean,
+  ): Promise<MemoryResult> {
+    if (request.type === 'keep') return this.sleeper.keep(this.get(request.id), request.value)
+    if (
+      request.type !== 'sleep' ||
+      !Array.isArray(request.targets) ||
+      !request.targets.every(
+        (target) => Number.isSafeInteger(target?.id) && Number.isSafeInteger(target.revision),
+      )
+    )
+      return { error: 'Select tabs in this Space.' }
+    const ids = new Map(request.targets.map(({ id, revision }) => [id, revision]))
+    const candidates = this.pages.filter((page) => ids.has(page.id))
+    const count = await this.sleeper.batch(
+      this.current,
+      candidates,
+      false,
+      (page) => valid() && this.sleeper.revision(page) === ids.get(page.id),
+    )
+    if (!count) return { error: 'No tabs could sleep. The pages may have changed or become busy.' }
+    return {
+      message:
+        (count === 1 ? '1 tab is' : count + ' tabs are') +
+        ' now sleeping.' +
+        (count < ids.size ? ' Other tabs were kept awake.' : ''),
+    }
+  }
+
+  async automaticSleep(running: () => boolean) {
+    if (this.sweeping) return
+    this.sweeping = true
+    try {
+      for (const group of this.groups.values()) {
+        if (!group.meta.sleepMinutes || !running()) continue
+        await this.sleeper.batch(
+          group,
+          group.pages,
+          true,
+          () => running() && this.groups.get(group.meta.id) === group,
+        )
+      }
+    } finally {
+      this.sweeping = false
+    }
+  }
+
+  tabMenu(id: number, manage: (tab: number) => void, sleep: (tab: number) => void) {
     const page = this.get(id)
     if (!page) return
+    const memory = this.sleeper.row(this.current, page)
     Menu.buildFromTemplate([
       { label: 'New linked tab', click: () => this.add('', true, id) },
       { label: 'Duplicate tab', click: () => this.duplicate(id) },
@@ -663,6 +730,23 @@ export class Tabs {
       },
       { label: page.pinned ? 'Unpin tab' : 'Pin tab', click: () => this.togglePin(id) },
       { label: page.muted ? 'Unmute tab' : 'Mute tab', click: () => this.toggleMute(id) },
+      {
+        label: 'Keep awake',
+        type: 'checkbox',
+        visible: !!page.view && !page.home,
+        checked: memory.keepAwake,
+        click: (item) => {
+          this.sleeper.keep(this.get(id), item.checked)
+        },
+      },
+      {
+        label: 'Sleep tab…',
+        visible: !!page.view && !page.home,
+        enabled: memory.status === 'ready',
+        click: () => {
+          if (this.get(id) === page && this.sleeper.revision(page) === memory.revision) sleep(id)
+        },
+      },
       { type: 'separator' },
       {
         label: this.visibleSplit?.ids.includes(id)

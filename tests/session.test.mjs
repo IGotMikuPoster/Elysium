@@ -28,6 +28,18 @@ test('Spaces start with restore off, reject reserved IDs and normalize names', (
   )
   assert.deepEqual(readCatalog(dir, 'Graphite'), base)
 })
+test('Space timers load only supported numeric delays and otherwise stay off', (t) => {
+  const dir = profile(t)
+  const base = readCatalog(dir, 'Forest')
+  for (const delay of [0, 15, 30, 60, 120, '15', true, null, 2, -15, 150]) {
+    const spaces = [{ ...base.spaces[0], sleepMinutes: delay }]
+    writeFileSync(join(dir, 'spaces.json'), JSON.stringify({ ...base, spaces }))
+    assert.equal(
+      readCatalog(dir, 'Forest').spaces[0].sleepMinutes ?? 0,
+      [15, 30, 60, 120].includes(delay) ? delay : 0,
+    )
+  }
+})
 test('restored layouts only reference validated local pages', (t) => {
   const catalog = readCatalog(profile(t), 'Forest')
   const good = { id: 1, url: 'https://example.test/' }

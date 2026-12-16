@@ -1,8 +1,9 @@
+import './activity.ts'
 import './extract.ts'
 import { ipcRenderer } from 'electron'
 import type { Login } from './shared.ts'
 
-// Runs in the isolated world. No bridge, form monitoring, or access to vault storage.
+// Runs in the isolated world. No bridge or access to vault storage.
 if (process.isMainFrame)
   ipcRenderer.on('fill', (_event, token: string, login: Login & { password: string }) => {
     function fill() {

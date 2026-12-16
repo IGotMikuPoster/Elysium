@@ -31,7 +31,35 @@ export type ThemeRequest =
 export type ThemeResult = { error?: string }
 export const spaceIcons = ['Orbit', 'Work', 'Study', 'Games', 'Music', 'Code', 'Travel', 'Ideas'] as const
 export type SpaceIcon = (typeof spaceIcons)[number]
-export type SpaceMeta = { id: string; name: string; icon: SpaceIcon; theme: Theme }
+export type SleepMinutes = 0 | 15 | 30 | 60 | 120
+export type MemoryStatus =
+  | 'ready'
+  | 'sleeping'
+  | 'current'
+  | 'split'
+  | 'pinned'
+  | 'kept'
+  | 'playing'
+  | 'download'
+  | 'edited'
+  | 'loading'
+  | 'new'
+  | 'unavailable'
+  | 'closing'
+export type MemoryRow = { id: number; status: MemoryStatus; idleMinutes: number; keepAwake: boolean }
+export type SleepTarget = { id: number; revision: number }
+export type MemoryRequest =
+  | { type: 'sleep'; targets: SleepTarget[] }
+  | { type: 'keep'; id: number; value: boolean }
+  | { type: 'timer'; minutes: SleepMinutes }
+export type MemoryResult = { error?: string; message?: string }
+export type SpaceMeta = {
+  id: string
+  name: string
+  icon: SpaceIcon
+  theme: Theme
+  sleepMinutes?: SleepMinutes
+}
 export type SpaceSummary = SpaceMeta & { count: number; playing: boolean }
 export type Link = { title: string; url: string }
 export type Visit = Link & { id: string; time: number; count: number }
@@ -247,6 +275,7 @@ export type Download = {
 export type DownloadAction =
   'pause' | 'resume' | 'cancel' | 'remove' | 'show' | 'clear' | 'pauseAll' | 'resumeAll'
 export type Panel =
+  | 'memory'
   | 'reader'
   | 'readingList'
   | 'spaces'
@@ -269,6 +298,7 @@ export const FULLSCREEN_BAR_HEIGHT = 48
 
 export type State = {
   fullscreen: FullscreenState | null
+  memory: (MemoryRow & SleepTarget)[]
   starred: boolean
   favoriteLinks: Link[]
   bookmarkUndo: boolean
@@ -284,6 +314,7 @@ export type State = {
   tabGroups: TabGroup[]
   groupUndo: boolean
   groupIntent?: GroupIntent
+  memoryIntent?: number
   tabs: Tab[]
   active: number
   panel: Panel | null
@@ -376,6 +407,8 @@ export type VaultResult = { error?: string; entries?: Login[]; password?: string
 export type Signal = { type: 'location' | 'filterTabs' } | { type: 'message'; text: string }
 export interface Bridge {
   state(): Promise<State>
+  memory(space: string, request: MemoryRequest): Promise<MemoryResult>
+  memoryUsage(): Promise<number | null>
   themes(space: string, request: ThemeRequest): Promise<ThemeResult>
   history(space: string, request: HistoryRequest): Promise<HistoryResult>
   tabGroups(space: string, request: GroupChange): Promise<GroupResult>

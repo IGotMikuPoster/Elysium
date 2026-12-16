@@ -3,6 +3,8 @@ import type { Bridge } from './shared.ts'
 
 const bridge: Bridge = {
   state: () => ipcRenderer.invoke('state'),
+  memoryUsage: () => ipcRenderer.invoke('memoryUsage'),
+  memory: (space, request) => ipcRenderer.invoke('memory', space, request),
   themes: (space, request) => ipcRenderer.invoke('themes', space, request),
   history: (space, request) => ipcRenderer.invoke('history', space, request),
   tabGroups: (space, request) => ipcRenderer.invoke('tabGroups', space, request),
