@@ -1,9 +1,11 @@
+import { validBadge, type SiteBadge } from './badge-model.ts'
 import { webURL } from './shared.ts'
 
 export type SiteRule = {
   host: string
   zoom?: number
   muted?: true
+  badge?: SiteBadge
   motion?: true
   awake?: true
 }
@@ -15,6 +17,7 @@ export type SitePreferences = {
 export type SiteRequest =
   | { type: 'defaultZoom'; value: number }
   | { type: 'set'; host: string; key: 'muted' | 'motion' | 'awake' | 'allow'; value: boolean }
+  | { type: 'badge'; host: string; value: SiteBadge | null }
   | { type: 'zoom'; host: string; value: number | null }
   | { type: 'reset'; host: string }
 export type SiteResult = { error?: string; message?: string }
@@ -53,7 +56,7 @@ export function siteHost(url: string): string | undefined {
 }
 
 function hasSettings(rule: SiteRule) {
-  return rule.zoom !== undefined || rule.muted || rule.motion || rule.awake
+  return rule.badge !== undefined || rule.zoom !== undefined || rule.muted || rule.motion || rule.awake
 }
 
 export function readSiteRules(raw: unknown): SiteRule[] {
@@ -65,6 +68,7 @@ export function readSiteRules(raw: unknown): SiteRule[] {
     const { host } = item
     if (!validSiteHost(host) || seen.has(host)) continue
     const rule: SiteRule = { host }
+    if (Object.hasOwn(item, 'badge') && validBadge(item.badge)) rule.badge = { ...item.badge }
     if (Object.hasOwn(item, 'zoom') && isZoom(item.zoom)) rule.zoom = item.zoom
     for (const key of ['muted', 'motion', 'awake'] as const) {
       if (Object.hasOwn(item, key) && item[key] === true) rule[key] = true
@@ -109,6 +113,12 @@ export function changeSite(
         siteRules: siteRules.filter((entry) => entry.host !== host),
         allowedSites: allowedSites.filter((entry) => entry !== host),
       }
+    case 'badge':
+      if (!fields(request, 'type', 'host', 'value')) return invalid
+      if (request.value === null) delete rule.badge
+      else if (validBadge(request.value)) rule.badge = { ...request.value }
+      else return invalid
+      break
     case 'zoom':
       if (!fields(request, 'type', 'host', 'value')) return invalid
       if (request.value === null) delete rule.zoom

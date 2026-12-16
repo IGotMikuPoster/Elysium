@@ -110,7 +110,7 @@ function Details({ row }: { row: CleanupRow }) {
   return (
     <>
       <span className="cleanup-site">
-        <SiteIcon url={webURL(tab.url) ? tab.url : ''} />
+        <SiteIcon tab={tab.id} url={webURL(tab.url) ? tab.url : ''} />
       </span>
       <span className="cleanup-details">
         <bdi>{tab.title || tab.url || 'New tab'}</bdi>

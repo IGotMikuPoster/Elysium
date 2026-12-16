@@ -37,7 +37,7 @@ import { FullscreenBar } from './fullscreen-bar.tsx'
 import { themeProps } from './theme-style.tsx'
 import { builtins, engineFor } from './search-engines.ts'
 import { cleanLink, type Preferences, type State, type Tab } from './shared.ts'
-import { EngineIcon, IconButton, Mark, SiteIcon, panel, send } from './common.tsx'
+import { EngineIcon, IconButton, Mark, SiteIcon, SiteIcons, panel, send } from './common.tsx'
 import { SplitView } from './split.tsx'
 import { TabStrip } from './tab-strip.tsx'
 import { TabRail } from './tab-rail.tsx'
@@ -538,76 +538,78 @@ function Browser() {
   const rail = railLayout(width, layout)
   const showRail = layout.vertical && !covered && !state.fullscreen
   return (
-    <div
-      className={'app' + (state.prefs.glow ? ' glow' : '')}
-      data-fullscreen={state.fullscreen?.kind}
-      {...themeProps(state.prefs.theme, state.customThemes)}
-    >
-      <TabStrip key={'tabs-' + state.space} state={state} />
-      {state.peek ? (
-        <PeekPanel state={state} />
-      ) : (
-        <>
-          {state.picker ? (
-            <PickerBar state={state} key={state.picker.id} />
-          ) : (
-            <Address tools={tools} key={'address-' + state.space} tab={tab} state={state} />
-          )}
-          {state.bar && <BookmarkBar key={state.space} tab={tab} state={state} />}
-          {message && !state.fullscreen && (
-            <div className="toast" role="status">
-              {message}
-            </div>
-          )}
-          <div className="workspace" data-side={showRail ? layout.side : undefined}>
-            {showRail && (
-              <TabRail key={'rail-' + state.space} state={state} width={rail.width} max={rail.max} />
+    <SiteIcons state={state}>
+      <div
+        className={'app' + (state.prefs.glow ? ' glow' : '')}
+        data-fullscreen={state.fullscreen?.kind}
+        {...themeProps(state.prefs.theme, state.customThemes)}
+      >
+        <TabStrip key={'tabs-' + state.space} state={state} />
+        {state.peek ? (
+          <PeekPanel state={state} />
+        ) : (
+          <>
+            {state.picker ? (
+              <PickerBar state={state} key={state.picker.id} />
+            ) : (
+              <Address tools={tools} key={'address-' + state.space} tab={tab} state={state} />
             )}
-            <div className="surface">
-              {state.panel === 'find' && <Find state={state} key={state.active} />}
-              {split && !covered && <SplitView width={rail.content} split={split} state={state} />}
-              {!split &&
-                !tab.url &&
-                (!covered ||
-                  state.panel === 'engines' ||
-                  state.panel === 'bar' ||
-                  state.panel === 'trail') && (
-                  <Home
+            {state.bar && <BookmarkBar key={state.space} tab={tab} state={state} />}
+            {message && !state.fullscreen && (
+              <div className="toast" role="status">
+                {message}
+              </div>
+            )}
+            <div className="workspace" data-side={showRail ? layout.side : undefined}>
+              {showRail && (
+                <TabRail key={'rail-' + state.space} state={state} width={rail.width} max={rail.max} />
+              )}
+              <div className="surface">
+                {state.panel === 'find' && <Find state={state} key={state.active} />}
+                {split && !covered && <SplitView width={rail.content} split={split} state={state} />}
+                {!split &&
+                  !tab.url &&
+                  (!covered ||
+                    state.panel === 'engines' ||
+                    state.panel === 'bar' ||
+                    state.panel === 'trail') && (
+                    <Home
+                      state={state}
+                      privateMode={state.space === 'private'}
+                      key={tab.id}
+                      prefs={state.prefs}
+                      shortcut={(id) => {
+                        setIndex(id)
+                        panel('shortcut')
+                      }}
+                    />
+                  )}
+                {!split && tab.error && !covered && (
+                  <div className="error">
+                    <TriangleAlert />
+                    <h2>Couldn’t load this page</h2>
+                    <p>{tab.error}</p>
+                    <button className="primary" onClick={() => send({ type: 'reload' })}>
+                      Try again
+                    </button>
+                  </div>
+                )}
+                {covered && (
+                  <Panels
+                    overflow={tools.overflow}
+                    key={state.space + state.panel!}
                     state={state}
-                    privateMode={state.space === 'private'}
-                    key={tab.id}
-                    prefs={state.prefs}
-                    shortcut={(id) => {
-                      setIndex(id)
-                      panel('shortcut')
-                    }}
+                    tab={tab}
+                    index={index}
                   />
                 )}
-              {!split && tab.error && !covered && (
-                <div className="error">
-                  <TriangleAlert />
-                  <h2>Couldn’t load this page</h2>
-                  <p>{tab.error}</p>
-                  <button className="primary" onClick={() => send({ type: 'reload' })}>
-                    Try again
-                  </button>
-                </div>
-              )}
-              {covered && (
-                <Panels
-                  overflow={tools.overflow}
-                  key={state.space + state.panel!}
-                  state={state}
-                  tab={tab}
-                  index={index}
-                />
-              )}
+              </div>
             </div>
-          </div>
-          <FullscreenBar state={state} message={message} />
-        </>
-      )}
-    </div>
+            <FullscreenBar state={state} message={message} />
+          </>
+        )}
+      </div>
+    </SiteIcons>
   )
 }
 

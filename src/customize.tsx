@@ -123,6 +123,7 @@ function Settings({ prefs, space, active }: Pick<State, 'prefs' | 'space' | 'act
           ['links', 'Show shortcuts'],
           ['favoriteShortcuts', 'Use favorites as shortcuts'],
           ['clock', 'Show date and time'],
+          ['webIcons', 'Load icons from websites'],
         ] as const
       ).map(([key, title]) => (
         <label key={key} className="line">

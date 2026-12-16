@@ -1,4 +1,5 @@
 import './picker-preload.ts'
+import './icon-preload.ts'
 import './activity.ts'
 import './peek-preload.ts'
 import './across-preload.ts'

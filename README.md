@@ -6,7 +6,7 @@ A Windows desktop browser built with Electron, React and TypeScript. Organize ta
 
 **Experimental preview for Windows.** The app is unsigned and has no automatic updater or independent security review. Use test accounts and disposable passwords. Read [Security and data storage](SECURITY.md) before trying the vault.
 
-![Vertical tabs with three pins, two color groups and the Amethyst new tab page](docs/vertical-tabs.png)
+![Elysium in Amethyst with custom icons, pinned tabs, two tab groups and favorites on the new tab page](docs/icon-tabs.png)
 
 <details>
 <summary>Explore Elysium</summary>
@@ -14,13 +14,29 @@ A Windows desktop browser built with Electron, React and TypeScript. Organize ta
 - **Workspaces** · [Tab cleanup](#tab-cleanup) · [Saved sessions](#saved-sessions) · [Spaces and Private](#spaces-and-privacy) · [Tab canvas and split view](#working-with-tabs) · [Tab groups](#tab-groups) · [Vertical tabs](#vertical-tabs)
 - **Browsing** · [Hide page elements](#hide-page-elements) · [Link preview](#link-preview) · [Tab history](#tab-history) · [Bookmarks bar](#bookmarks-bar) · [Search engines](#search-engines) · [Find across tabs](#find-across-tabs) · [Address bar and search](#address-bar-and-local-search) · [Bookmarks](#bookmarks) · [History](#history-and-recently-closed-tabs) · [Downloads](#downloads)
 - **Reading and viewing** · [Media controls](#media-controls) · [Reader and offline articles](#reader-and-offline-articles) · [Highlights and notes](#highlights-and-notes) · [Page capture](#page-capture) · [Print and PDF](#print-and-save-as-pdf) · [Full screen](#full-screen)
-- **Preferences** · [Customize keyboard shortcuts](#customize-keyboard-shortcuts) · [Customize the toolbar](#customize-the-toolbar) · [Site controls](#site-controls) · [Color themes](#color-themes) · [New tab backgrounds](#new-tab-backgrounds) · [Memory saver](#memory-saver) · [Ad blocker](#ad-blocker) · [Passwords](#passwords)
+- **Preferences** · [Site icons](#site-icons) · [Customize keyboard shortcuts](#customize-keyboard-shortcuts) · [Customize the toolbar](#customize-the-toolbar) · [Site controls](#site-controls) · [Color themes](#color-themes) · [New tab backgrounds](#new-tab-backgrounds) · [Memory saver](#memory-saver) · [Ad blocker](#ad-blocker) · [Passwords](#passwords)
 
 </details>
 
-## New in Elysium 0.29.0
+## New in Elysium 0.30.0
 
-### Hide page elements
+### Site icons
+
+Give your calendar a mint rocket or your music player a pink note. Your choices appear on pinned tabs, in the sidebar, on new tab shortcuts and in the bookmarks bar. The preview shows how each design will look at tab size.
+
+![Site icon editor showing a mint rocket on a pinned tab and a regular tab](docs/site-icons.png)
+
+1. Visit a site and press **Ctrl + Shift + Y** to open [Site controls](#site-controls). Choose **Site icon**.
+2. Choose one of 19 symbols or type a single letter or digit. Pick one of 10 colors. You can use the arrow keys to browse each set.
+3. Choose **Save icon**. To undo a draft, press **Esc**. To remove an existing choice, use **Use default icon**. This keeps your other site settings.
+
+Your design applies to the exact hostname across regular Spaces. Private starts with an empty set of custom icons and forgets its changes when you end the session.
+
+**Automatic icons** come from the page you opened. When a tab has a usable icon, Elysium can also show it beside links from the same origin in that Space. Opening a list of bookmarks or history never asks those sites for icons. Sites without a usable icon get a built-in logo or a colored initial.
+
+To skip website icon requests, turn off **Customize → Load icons from websites**. Custom icons and local fallbacks still work. See [icon loading and storage](SECURITY.md#site-icons).
+
+## Hide page elements
 
 Hide a recurring newsletter box or a distracting sidebar on a site you visit often. Right-click it and choose **Hide this element…**, or open the **shield → Hide an element** and click the part of the page you want to hide.
 
@@ -233,6 +249,7 @@ Click the icon to the left of the web address or press **Ctrl + Shift + Y**. Fro
 
 ![Site controls showing a 110% default with 125% zoom, mute and reduced motion saved for observatory.test](docs/sites.png)
 
+- **Choose a [site icon](#site-icons).** Pick a symbol or initial and a color to recognize the site at a glance.
 - **Make a page easier to read.** Use **Ctrl + Plus** or **Ctrl + Minus** to zoom one tab. Choose **Use current zoom** to save that size for the site, or choose a size from 50% to 250%. **Ctrl + 0** restores the site’s saved zoom or the default.
 - **Mute a site.** All matching tabs start muted. To listen in one tab, unmute it with **Ctrl + Shift + M**. Visiting another hostname ends the override.
 - **Reduce motion.** Limit CSS animations, transitions and smooth scrolling on the main page. Videos, animated images, scripts and embedded content can still move or flash.
@@ -335,6 +352,8 @@ Regular Spaces share one download list. Private has its own. Each list keeps unf
 ## Vertical tabs
 
 **Vertical tabs** give each page room for a title and hostname. Press **Ctrl + Alt + V** to switch layouts without reloading open pages. Horizontal tabs remain the default. Choose **Customize → Tab layout** to put the sidebar on the left or right.
+
+![Vertical tabs with three pinned sites and two groups beside the default new tab shortcuts](docs/vertical-tabs.png)
 
 - **Make room for a page** with **Ctrl + Alt + B**. This switches between full labels and a narrow column of icons. Pin frequent sites at the top or drag a tab onto a colored group.
 - **Resize the sidebar** by dragging its inner edge. Press **Esc** during a drag to cancel. Double-click to reset to 260 pixels. With the divider focused, use Left and Right for 16-pixel steps, Home to reset or End to use the available maximum. Narrow windows temporarily limit the width.
@@ -533,6 +552,7 @@ This guide uses the defaults. Open [Keyboard shortcuts](#customize-keyboard-shor
 | Undo a capture edit | Ctrl + Z |
 | View capture at 100% or fit it to the preview | Ctrl + Plus or Ctrl + 0 |
 | Open Site controls | Ctrl + Shift + Y |
+| Browse symbols or colors in the site icon editor | Arrow keys, Home or End |
 | Open Print for the active web page | Ctrl + P |
 | Save the PDF from Print | Ctrl + S |
 | Change preview page | Page Up or Page Down |
@@ -620,6 +640,8 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 
 Set `$env:ELYSIUM_NETWORK_TEST='1'` before `pnpm smoke` to include a request to example.com. The Windows smoke suite first verifies a hidden window on a temporary [Win32 desktop](https://learn.microsoft.com/en-us/windows/win32/winstation/desktops). Each test launch uses a separate desktop and disposable browser profile. Windows checks each test window’s desktop before the window is shown. If isolation is unavailable, the run stops. The suite never switches your active desktop.
 
+Site icon tests compare the rendered pixels of two icons on the same origin, inspect local HTTP requests and exercise dynamic changes, redirects, embedded frames and a delayed response after navigation. Editor tests cover pinned and grouped tabs, bookmark and shortcut updates, keyboard controls, settings write failures, restart and Private isolation.
+
 Element picker tests use local pages to check selection, scrolling, preview and cancellation, including at 150% display scaling and 150% page zoom. Split view tests check that preview stays in one pane and that switching panes cancels it. Other tests cover pages replacing a selection, password fields appearing later, saved rule changes in other tabs, site exceptions, failed writes, restart and Private cleanup.
 
 Keyboard tests record and launch all 54 supported combinations on an isolated Windows desktop. They also check conflicts, simulate a failed save and restart with a disposable profile. Local sites check that unassigned keys reach the page, remapped actions work on live tabs and a link preview keeps page tools away from the original tab.
@@ -657,6 +679,8 @@ The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framew
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. The focused site can request full screen after a user action. Elysium denies other site permission requests, including camera, location and microphone. See [Site access](SECURITY.md#site-access) for details. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.29.0 source](https://github.com/IGotMikuPoster/Elysium/tree/d5bc1f968caee90829fef3a4e5d15a6c8ac78bd5) for the element picker, preview and per-site hiding rules.
 
 [View the 0.28.0 source](https://github.com/IGotMikuPoster/Elysium/tree/623216e6e0a6bc3ddaf84eedd0a6ccdc38fe3a37) for customizable keyboard shortcuts and conflict handling.
 

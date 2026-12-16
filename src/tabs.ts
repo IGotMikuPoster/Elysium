@@ -403,6 +403,7 @@ export class Tabs {
     const history = wc?.navigationHistory
     return {
       id: page.id,
+      icon: wc && !page.home && !page.error ? this.environment().sites.icons.key(wc, page.url) : undefined,
       group: page.group,
       parent: page.parent,
       position: page.position,
@@ -565,7 +566,7 @@ export class Tabs {
     this.changed()
   }
 
-  private createView(page: Page) {
+  private createView(page: Page, preview = false) {
     const view = new WebContentsView({
       webPreferences: {
         session: this.environment().web,
@@ -589,6 +590,7 @@ export class Tabs {
     this.fullscreen.watch(wc)
     this.environment().blocker.attach(wc)
     this.environment().sites.attach(page, wc, this.changed)
+    this.environment().sites.icons.attach(wc, !preview, this.changed)
     wc.on('audio-state-changed', this.changed)
     wc.on('focus', () => {
       if (this.staged.has(view)) return this.host.webContents.focus()
@@ -875,7 +877,7 @@ export class Tabs {
   // stays out of history, tab searches, saved layouts and the closed list.
   previewPage(url: string) {
     const page = { ...this.blank(), url, title: new URL(url).host, home: false, muted: true }
-    this.createView(page)
+    this.createView(page, true)
     return page
   }
 
@@ -884,6 +886,7 @@ export class Tabs {
     // Dismissing the panel commits this layout once. Attaching the old page
     // between removal and insertion would briefly paint it over the kept tab.
     this.insertPage(page, parent.id, parent.group, target !== 'background')
+    this.environment().sites.icons.keep(page.view!.webContents)
     if (target === 'split') this.split = { ids: [parent.id, page.id], ratio: 0.5 }
     page.visit = this.history.visit(this.space.id, page.url, page.title)
   }

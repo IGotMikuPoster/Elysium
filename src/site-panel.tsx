@@ -5,6 +5,7 @@ import {
   Coffee,
   Globe2,
   Info,
+  Palette,
   PauseCircle,
   RotateCcw,
   Search,
@@ -17,6 +18,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { IconButton, SiteIcon, panel } from './common.tsx'
+import { BadgeEditor } from './badge-editor.tsx'
 import { webURL, type State, type Tab } from './shared.ts'
 import { siteHost, zoomLevels, type SiteRequest, type SiteRule } from './site-model.ts'
 
@@ -25,6 +27,7 @@ const batch = 80
 function summary(rule: SiteRule | undefined, allowed: boolean) {
   return (
     [
+      rule?.badge && 'Custom icon',
       rule?.zoom && rule.zoom + '%',
       rule?.muted && 'Muted',
       rule?.motion && 'Reduced motion',
@@ -93,8 +96,8 @@ function ResetSite({ host, close, reset }: { host: string; close: () => void; re
     >
       <h2 id="site-confirm-title">Reset site settings?</h2>
       <p id="site-confirm-detail">
-        <bdi>{host}</bdi> will use the default settings again. This also removes any ad blocker exception.
-        Cookies and site data will stay in place.
+        <bdi>{host}</bdi> will use the default settings again. This also removes any custom icon and ad
+        blocker exception. Cookies and site data will stay in place.
       </p>
       <div className="line">
         <button className="secondary" onClick={close}>
@@ -114,6 +117,7 @@ function SiteSettings({
   tab,
   state,
   edit,
+  customize,
   reset,
 }: {
   host: string
@@ -121,6 +125,7 @@ function SiteSettings({
   tab?: Tab
   state: State
   edit: (request: SiteRequest) => void
+  customize: () => void
   reset: () => void
 }) {
   const { prefs, protection } = state
@@ -133,7 +138,7 @@ function SiteSettings({
     <div className="site-settings">
       <div className="site-identity">
         <span className="site-mark">
-          <SiteIcon url={'https://' + host} />
+          <SiteIcon url={url?.href ?? 'https://' + host} tab={tab?.id} />
         </span>
         <div>
           <h3>
@@ -150,9 +155,19 @@ function SiteSettings({
             <small>Saved site</small>
           )}
         </div>
-        <button className="secondary" disabled={!rule && !allowed} onClick={reset}>
-          <RotateCcw /> Reset site
-        </button>
+        <span className="site-actions">
+          <button
+            className="secondary"
+            aria-label="Customize site icon"
+            title="Customize site icon"
+            onClick={customize}
+          >
+            <Palette /> Site icon
+          </button>
+          <button className="secondary" disabled={!rule && !allowed} onClick={reset}>
+            <RotateCcw /> Reset site
+          </button>
+        </span>
       </div>
       <div className="site-setting">
         <ZoomIn />
@@ -251,6 +266,7 @@ export function SitePanel({ state }: { state: State }) {
   const [query, setQuery] = useState('')
   const [limit, setLimit] = useState(batch)
   const [confirm, setConfirm] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const field = useRef<HTMLInputElement>(null)
@@ -263,14 +279,16 @@ export function SitePanel({ state }: { state: State }) {
   const host = selected && (selected === current || saved.has(selected)) ? selected : undefined
 
   async function edit(request: SiteRequest) {
-    if (busy) return
+    if (busy) return false
     setBusy(true)
     setNotice('')
     try {
       const result = await window.elysium.sites(state.siteId!, request)
       setNotice(result.error || result.message || '')
+      return !result.error
     } catch {
       setNotice('Could not update site settings.')
+      return false
     } finally {
       setBusy(false)
     }
@@ -294,7 +312,11 @@ export function SitePanel({ state }: { state: State }) {
         onClick={(event) => choose(name, event.detail === 0)}
       >
         <span className="site-mark">
-          <SiteIcon url={'https://' + name} />
+          {name === current && tab ? (
+            <SiteIcon url={tab.url} tab={tab.id} />
+          ) : (
+            <SiteIcon url={'https://' + name} />
+          )}
         </span>
         <span>
           <bdi>{name}</bdi>
@@ -309,11 +331,14 @@ export function SitePanel({ state }: { state: State }) {
     setLimit(batch)
   }, [query])
   useLayoutEffect(() => {
-    if (selected && !host) field.current?.focus()
+    if (selected && !host) {
+      setEditing(false)
+      field.current?.focus()
+    }
   }, [selected, host])
   useEffect(() => {
     function key(event: KeyboardEvent) {
-      if (confirm || event.isComposing) return
+      if (confirm || editing || event.isComposing) return
       if (event.key === 'Escape') {
         event.preventDefault()
         if (query) {
@@ -328,12 +353,12 @@ export function SitePanel({ state }: { state: State }) {
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [confirm, query])
+  }, [confirm, editing, query])
   return (
     <div
       className="shade"
       onMouseDown={(event) => {
-        if (!confirm && event.target === event.currentTarget) panel(null)
+        if (!confirm && !editing && event.target === event.currentTarget) panel(null)
       }}
     >
       <section role="dialog" aria-label="Site controls" className="dialog site-panel">
@@ -361,7 +386,7 @@ export function SitePanel({ state }: { state: State }) {
             <X />
           </IconButton>
         </header>
-        {notice && (
+        {notice && !editing && (
           <p className="site-notice" role="status">
             {notice}
           </p>
@@ -445,6 +470,10 @@ export function SitePanel({ state }: { state: State }) {
               tab={host === current ? tab : undefined}
               rule={rules.get(host)}
               edit={edit}
+              customize={() => {
+                setNotice('')
+                setEditing(true)
+              }}
               reset={() => setConfirm(true)}
             />
           ) : (
@@ -456,6 +485,24 @@ export function SitePanel({ state }: { state: State }) {
             </div>
           )}
         </div>
+        {editing && host && (
+          <BadgeEditor
+            key={host}
+            host={host}
+            title={host === current ? tab?.title : undefined}
+            saved={rules.get(host)?.badge}
+            privateMode={privateMode}
+            busy={busy}
+            error={notice}
+            close={() => {
+              setNotice('')
+              setEditing(false)
+            }}
+            save={async (value) => {
+              if (await edit({ type: 'badge', host, value })) setEditing(false)
+            }}
+          />
+        )}
         {confirm && host && (
           <ResetSite
             host={host}

@@ -56,7 +56,8 @@ const hints: Partial<Record<Panel, string>> = {
   cleanup: 'close tabs duplicate duplicates clean up inactive tidy other tabs to right bulk undo',
   memory: 'sleep tabs wake inactive RAM performance background unload',
   blocker: 'ads trackers protection',
-  sites: 'settings sound mute zoom reduce motion animations keep awake exceptions',
+  sites:
+    'settings sound mute zoom reduce motion animations keep awake exceptions customize site icon favicon badge letter',
 }
 
 function choices(state: State, active: Tab, items: Record<string, ToolEntry>, query: string) {
@@ -306,7 +307,7 @@ export function Commands({
           <button onClick={() => panel(null)}>Esc</button>
         </div>
         <div className="command-list" role="listbox" aria-label="Results" id="choices" ref={list}>
-          {results.map(({ title, icon: Icon, url, badge }, i) => (
+          {results.map(({ title, icon: Icon, url, badge, command }, i) => (
             <button
               key={i}
               tabIndex={-1}
@@ -318,7 +319,11 @@ export function Commands({
                 if (event.movementX || event.movementY) setCursor(i)
               }}
             >
-              {Icon ? <Icon /> : <SiteIcon url={url ?? ''} />}
+              {Icon ? (
+                <Icon />
+              ) : (
+                <SiteIcon url={url ?? ''} tab={command.type === 'select' ? command.id : undefined} />
+              )}
               <span className="grow">
                 <strong>{title}</strong>
                 {url && <small>{new URL(url).host}</small>}

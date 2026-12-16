@@ -239,7 +239,7 @@ export function TabList({
                     ) : tab.loading ? (
                       <LoaderCircle className="spin" />
                     ) : (
-                      <SiteIcon url={tab.url} />
+                      <SiteIcon tab={tab.id} url={tab.url} />
                     )}
                     {vertical && !tab.pinned ? (
                       <span className="rail-label">

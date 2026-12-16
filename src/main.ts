@@ -176,13 +176,16 @@ async function start() {
       url.host === 'shell' &&
       !url.search &&
       request.method === 'GET' &&
-      url.pathname.startsWith('/wallpaper/')
+      (url.pathname.startsWith('/wallpaper/') || url.pathname.startsWith('/site-icon/'))
     ) {
-      const bytes = wallpapers.bytes(tabs.space.id, url.pathname.slice('/wallpaper/'.length))
+      const icon = url.pathname.startsWith('/site-icon/')
+      const bytes = icon
+        ? current().sites.icons.bytes(url.pathname.slice('/site-icon/'.length))
+        : wallpapers.bytes(tabs.space.id, url.pathname.slice('/wallpaper/'.length))
       return new Response(bytes ? new Uint8Array(bytes) : null, {
         status: bytes ? 200 : 404,
         headers: {
-          'Content-Type': 'image/webp',
+          'Content-Type': icon ? 'image/png' : 'image/webp',
           'Cache-Control': 'no-store',
           'X-Content-Type-Options': 'nosniff',
         },
@@ -510,6 +513,7 @@ async function start() {
       ...historyState,
       ...wallpapers.snapshot(tabs.space.id),
       spaces: tabs.summaries(),
+      badges: current().sites.badges,
       customThemes: tabs.privateMode ? temporary!.customThemes : catalog.customThemes,
       space: tabs.space.id,
       restoreAvailable: !!protector,
@@ -1940,6 +1944,20 @@ async function start() {
       }
       case 'pref': {
         const { key, value } = cmd
+        if (key === 'webIcons' && typeof value === 'boolean') {
+          if (value === prefs.webIcons) return
+          if (!tabs.privateMode) {
+            try {
+              writeAtomic(prefsPath, JSON.stringify({ ...prefs, webIcons: value }, null, 2))
+            } catch {
+              message('Could not save your website icon setting.')
+              return update()
+            }
+          }
+          prefs.webIcons = value
+          current().sites.icons.refresh()
+          return update()
+        }
         if (key === 'adBlock' && typeof value === 'boolean') {
           prefs.adBlock = value
           blocker.refresh()

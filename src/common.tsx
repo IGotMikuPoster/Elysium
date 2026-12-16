@@ -1,4 +1,6 @@
-import type { ButtonHTMLAttributes } from 'react'
+import { createContext, useContext, useMemo, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { BadgeGlyph } from './badge-editor.tsx'
+import { suggestedBadge, type SiteBadge } from './badge-model.ts'
 import {
   siDiscord,
   siGithub,
@@ -10,7 +12,7 @@ import {
   siBrave,
 } from 'simple-icons'
 import { Globe2 } from 'lucide-react'
-import type { Engine, Panel } from './shared.ts'
+import type { Engine, Panel, State } from './shared.ts'
 
 export const send = window.elysium.send
 export const panel = (panel: Panel | null) => send({ type: 'panel', panel })
@@ -36,11 +38,58 @@ function Brand({ icon }: { icon: typeof siGithub }) {
     </svg>
   )
 }
-export function SiteIcon({ url }: { url: string }) {
+type IconLookup = {
+  badges: Map<string, SiteBadge>
+  tabs: Map<number, string>
+  pages: Map<string, string>
+  origins: Map<string, string>
+}
+
+const Icons = createContext<IconLookup | null>(null)
+
+// Use only live tabs in this Space. Lists can reuse an existing icon without
+// opening their entries, while two tabs at a single site keep distinct images.
+export function SiteIcons({ state, children }: { state: State; children: ReactNode }) {
+  const { badges, tabs } = state
+  const lookup = useMemo(() => {
+    const index: IconLookup = {
+      badges: new Map(badges),
+      tabs: new Map(),
+      pages: new Map(),
+      origins: new Map(),
+    }
+    for (const { id, url, icon } of tabs) {
+      if (!icon || !url) continue
+      index.tabs.set(id, icon)
+      const origin = new URL(url).origin
+      if (!index.pages.has(url)) index.pages.set(url, icon)
+      if (!index.origins.has(origin)) index.origins.set(origin, icon)
+    }
+    return index
+  }, [badges, tabs])
+  return <Icons.Provider value={lookup}>{children}</Icons.Provider>
+}
+
+export function SiteIcon({ url, tab }: { url: string; tab?: number }) {
+  const lookup = useContext(Icons)
   if (!url) return <Mark />
-  const host = new URL(url).hostname.replace(/^www\./, '')
+  const address = URL.parse(url)
+  if (!address?.hostname) return <Globe2 />
+  const badge = lookup?.badges.get(address.hostname)
+  if (badge) return <BadgeGlyph badge={badge} />
+  const key =
+    tab !== undefined
+      ? lookup?.tabs.get(tab)
+      : (lookup?.pages.get(url) ?? lookup?.origins.get(address.origin))
+  if (key)
+    return (
+      <svg className="site-favicon" viewBox="0 0 32 32" aria-hidden="true">
+        <image width="32" height="32" href={'elysium://shell/site-icon/' + key} />
+      </svg>
+    )
+  const host = address.hostname.replace(/^www\./, '')
   if (Object.hasOwn(icons, host)) return <Brand icon={icons[host]} />
-  return <Globe2 />
+  return <BadgeGlyph className="site-letter" badge={suggestedBadge(address.hostname)} />
 }
 export function EngineIcon({ engine }: { engine: Engine }) {
   if (engine === 'Bing') return <b className="bing">b</b>

@@ -61,7 +61,7 @@ function NodeCard({
           }}
         >
           <span className={'node-icon hue' + color}>
-            <SiteIcon url={tab.url} />
+            <SiteIcon tab={tab.id} url={tab.url} />
           </span>
           <span>
             <strong>{tab.title}</strong>

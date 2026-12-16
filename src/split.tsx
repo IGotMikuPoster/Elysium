@@ -53,7 +53,7 @@ export function SplitPicker({ state }: { state: State }) {
           <div className="results">
             {hits.map((tab) => (
               <button className="list-link" key={tab.id} onClick={() => send({ type: 'split', id: tab.id })}>
-                <SiteIcon url={tab.url} />
+                <SiteIcon tab={tab.id} url={tab.url} />
                 <span className="grow">
                   <strong>{tab.title}</strong>
                   <small>{tab.url}</small>

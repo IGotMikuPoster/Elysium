@@ -1,3 +1,4 @@
+import type { SiteBadge } from './badge-model.ts'
 import type { HiddenRule, HiddenAction, HiddenResult, PickerState, PickerAction } from './hide-model.ts'
 import type { Hotkeys } from './hotkey-model.ts'
 import type { CleanupState, CleanupRequest, CleanupResult } from './cleanup-model.ts'
@@ -228,6 +229,7 @@ export type Preferences = BookmarkLibrary &
     hotkeys: Hotkeys
     tabLayout: TabLayout
     reader: ReaderSettings
+    webIcons: boolean
     adBlock: boolean
     hiddenElements: HiddenRule[]
     theme: Theme
@@ -245,6 +247,7 @@ export const defaults: Preferences = {
   hotkeys: {},
   tabLayout: defaultTabLayout,
   reader: defaultReader,
+  webIcons: true,
   adBlock: true,
   hiddenElements: [],
   siteRules: [],
@@ -390,6 +393,7 @@ export type GroupResult = { error?: string; group?: string; message?: string }
 export type GroupIntent = { tab?: number; edit?: string }
 export type Split = { ids: [number, number]; ratio: number }
 export type Tab = Link & {
+  icon?: string
   group?: string
   position?: { x: number; y: number }
   parked: boolean
@@ -481,6 +485,7 @@ export type AcrossResult = {
 }
 export type FindOptions = { query: string; matchCase: boolean }
 export type State = {
+  badges: [string, SiteBadge][]
   cleanup?: CleanupState
   peek?: PeekState
   across?: FindOptions & { id: string; revision: number }

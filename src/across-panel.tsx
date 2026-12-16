@@ -350,7 +350,7 @@ export function AcrossPanel({ state }: { state: State }) {
                     onClick={() => void open(hit.key)}
                   >
                     <span className="across-icon">
-                      <SiteIcon url={tab.url} />
+                      <SiteIcon tab={tab.id} url={tab.url} />
                     </span>
                     <span className="across-content" id={'across-context-' + tab.id}>
                       <span className="across-meta">

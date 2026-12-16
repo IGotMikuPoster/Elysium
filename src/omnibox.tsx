@@ -1,29 +1,25 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import {
   ArrowRight,
-  Bookmark,
   Calculator,
   CornerDownLeft,
   Globe2,
-  History,
-  Layers,
   Search,
   ShieldCheck,
   Settings2,
-  Star,
   SquareArrowOutUpRight,
 } from 'lucide-react'
 import { engineFor } from './search-engines.ts'
-import { EngineIcon, send } from './common.tsx'
+import { EngineIcon, SiteIcon, send } from './common.tsx'
 import type { State, SearchData } from './shared.ts'
 import { suggestions, scopes, type Choice } from './suggestions.ts'
 
 const empty: SearchData = { history: [], otherTabs: [] }
 const glyphs = {
-  tab: Layers,
-  history: History,
-  bookmark: Bookmark,
-  shortcut: Star,
+  tab: null,
+  history: null,
+  bookmark: null,
+  shortcut: null,
   web: Search,
   open: Globe2,
   answer: Calculator,
@@ -305,7 +301,13 @@ export function Omnibox({
                     onClick={(event) => choose(choice, event.altKey, event.shiftKey)}
                   >
                     <span className="suggest-icon">
-                      {choice.engine ? <EngineIcon engine={choice.engine} /> : <Icon />}
+                      {choice.engine ? (
+                        <EngineIcon engine={choice.engine} />
+                      ) : Icon ? (
+                        <Icon />
+                      ) : (
+                        <SiteIcon url={choice.value} tab={choice.id} />
+                      )}
                     </span>
                     <span className="suggest-copy">
                       <strong dir="auto">{choice.title}</strong>

@@ -1,0 +1,212 @@
+.badge-letter {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  font:
+    800 22px/1 Manrope,
+    'Segoe UI',
+    sans-serif;
+  letter-spacing: normal;
+}
+.badge-letter::before {
+  content: attr(data-letter);
+}
+.site-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+  flex: none;
+}
+.bm-dialog.badge-editor {
+  width: min(492px, 92vw);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.badge-editor form {
+  max-height: none;
+  padding: 23px 24px;
+  gap: 20px;
+}
+.badge-heading,
+.badge-heading label,
+.badge-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.badge-heading {
+  justify-content: space-between;
+}
+.badge-heading > div {
+  min-width: 0;
+}
+.badge-heading small {
+  display: flex;
+  gap: 14px;
+}
+.badge-heading bdi,
+.badge-tab bdi {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.badge-heading small span {
+  flex: none;
+  color: var(--accent);
+}
+.badge-heading strong {
+  font-size: 13px;
+}
+.badge-heading label {
+  flex-direction: row;
+  font-size: 12px;
+  color: var(--muted);
+}
+.badge-editor .badge-heading input {
+  text-align: center;
+  width: 38px;
+  height: 30px;
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--edge);
+  background: var(--base);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 750;
+}
+.badge-editor .badge-heading input:focus {
+  border-color: var(--accent);
+}
+.badge-editor .badge-heading input[aria-invalid='true'] {
+  border-color: var(--danger, #eb6c72);
+}
+.badge-preview,
+.badge-pinned,
+.badge-tab {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--line);
+}
+.badge-preview {
+  background: var(--base);
+  border-radius: 15px;
+  justify-content: center;
+  padding: 18px;
+}
+.badge-preview > .site-badge {
+  width: 58px;
+  height: 58px;
+  margin-right: 22px;
+  box-shadow: 0 5px 16px #0001;
+}
+.badge-pinned,
+.badge-tab {
+  background: var(--hi);
+  height: 33px;
+  border-radius: 9px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge-pinned {
+  gap: 5px;
+}
+.badge-pinned > svg:last-child {
+  width: 10px;
+  height: 10px;
+  color: var(--accent);
+}
+.badge-tab {
+  background: color-mix(in srgb, var(--base) 89%, var(--accent));
+  width: 216px;
+  min-width: 0;
+  gap: 9px;
+}
+.badge-tab > svg:last-child {
+  margin-left: auto;
+  width: 13px;
+  height: 13px;
+}
+.badge-tab .site-badge,
+.badge-pinned .site-badge {
+  width: 16px;
+  height: 16px;
+}
+.badge-choices {
+  margin-top: 9px;
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 6px;
+}
+.badge-symbols button {
+  aspect-ratio: 1;
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  color: color-mix(in srgb, var(--ink) 85%, var(--base));
+  border: 1px solid transparent;
+  font-size: 18px;
+  font-weight: 750;
+}
+.badge-symbols button:hover:not(:disabled) {
+  background-color: var(--line);
+}
+.badge-symbols button[aria-pressed='true'] {
+  background-color: var(--highlight);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.badge-colors button,
+.badge-colors span {
+  border-radius: 50%;
+  aspect-ratio: 1;
+}
+.badge-colors span {
+  display: grid;
+  place-items: center;
+  width: calc(100% - 8px);
+  box-shadow: 0 0 0 1px #0001 inset;
+}
+.badge-colors svg {
+  stroke-width: 2.5;
+}
+.badge-colors button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.badge-choices button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.badge-editor .warning {
+  font-size: 13px;
+  color: var(--ink);
+  padding-left: 10px;
+  border-left: 3px solid #eb6c72;
+}
+.badge-actions {
+  padding-top: 17px;
+  border-top: 1px solid var(--line);
+}
+.badge-actions > button:first-child {
+  margin-right: auto;
+  padding: 10px 6px;
+  font-size: 12px;
+  gap: 6px;
+  color: var(--muted);
+}
+.badge-actions button:first-child svg {
+  width: 15px;
+  height: 15px;
+}
+@media (max-height: 600px) {
+  .badge-editor form {
+    padding-block: 15px;
+    gap: 13px;
+  }
+  .badge-actions {
+    padding-top: 12px;
+  }
+  .badge-preview {
+    padding-block: 11px;
+  }
+}

@@ -49,7 +49,7 @@ export function loadPrefs(file: string): Preferences {
     prefs.defaultZoom = readDefaultZoom(data.defaultZoom)
     if (Array.isArray(data.allowedSites))
       prefs.allowedSites = Array.from(new Set<string>(data.allowedSites.filter(validSiteHost)))
-    for (const key of ['adBlock', 'glow', 'clock', 'links', 'favoriteShortcuts'] as const)
+    for (const key of ['webIcons', 'adBlock', 'glow', 'clock', 'links', 'favoriteShortcuts'] as const)
       if (typeof data[key] === 'boolean') prefs[key] = data[key]
     if (Array.isArray(data.shortcuts)) prefs.shortcuts = data.shortcuts.filter(isLink).slice(0, 7)
     Object.assign(prefs, loadBookmarks(data))

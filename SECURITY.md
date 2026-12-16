@@ -40,6 +40,16 @@ Site rules match the top-level hostname across HTTP and HTTPS and all ports. The
 
 Temporary zoom uses [isolated tab zoom](https://www.electronjs.org/docs/latest/api/web-contents#contentssetzoommodemode). Temporary zoom and unmuting a site in one tab end when the tab changes hostname or closes. Elysium applies **Reduce motion** with a fixed [user stylesheet](https://www.electronjs.org/docs/latest/api/web-contents#contentsinsertcsscss-options) when the main document is ready. Some animation can occur before it takes effect. Scripts, frames, videos and animated images can still produce movement and flashes.
 
+## Site icons
+
+**Load icons from websites** starts on. Elysium looks for icon links declared by the top-level page. It accepts embedded images or files from that page’s exact HTTP or HTTPS origin, including the port. It skips icons hosted on other origins and makes no lookup at an external icon service. A link preview becomes eligible only when you keep it as a tab.
+
+An icon request can tell a site that you visited the page. A site may include identifying information in the icon address. Elysium uses [Fetch options](https://developer.mozilla.org/en-US/docs/Web/API/RequestInit) to omit credentials and referrers, avoid the HTTP cache and reject redirects. The site can still make its own requests. Disable **Customize → Load icons from websites** to stop Elysium’s icon lookups. Private starts with a copy of that switch.
+
+The page’s sandbox decodes eligible images up to 256 KiB. It skips images with a reported width or height over 1,024 pixels and tries up to 12 candidates per document. The browser receives a still 32 × 32 pixel frame and builds a new PNG for its interface. A live tab can supply that image to matching links in the current Space. Elysium discards the frame when the document is replaced, its tab closes or goes to sleep, or icon loading is disabled. A site chooses its own image. Always check the address before entering sensitive information.
+
+**Custom site icons** take precedence over automatic icons and skip the lookup for that hostname. The hostname, color, symbol and single letter or digit are ordinary site preferences in `preferences.json`. Use **Site icon → Use default icon** to remove a choice without losing other site settings. Private has its own temporary choices.
+
 ## Spaces, session restore and Private
 
 Regular Spaces share one persistent site partition. Signing in to a website in one regular Space can sign you in elsewhere. Already loaded tabs can keep running in the background. The active regular Space, names, icons, themes, automatic sleep timers and restore preference are stored in plain JSON in `spaces.json`. Keep sensitive details out of Space names and theme names.

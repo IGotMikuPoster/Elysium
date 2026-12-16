@@ -381,7 +381,7 @@ export function GroupPanel({ state }: { state: State }) {
         />
         <button className="tg-open" title={url || title} onClick={select}>
           <span className="tg-site">
-            {tab.loading ? <LoaderCircle className="spin" /> : <SiteIcon url={url} />}
+            {tab.loading ? <LoaderCircle className="spin" /> : <SiteIcon tab={id} url={url} />}
           </span>
           <span className="tg-text">
             <strong>

@@ -1,3 +1,5 @@
+import { PageIcons } from './page-icons.ts'
+import type { SiteBadge } from './badge-model.ts'
 import type { WebContents } from 'electron'
 import type { Page } from './tabs.ts'
 import { siteHost, zoomLevels, type SitePreferences, type SiteRequest, type SiteRule } from './site-model.ts'
@@ -52,13 +54,20 @@ export class SiteSettings {
   private motion = new Motion()
   private ready = new WeakSet<WebContents>()
 
-  constructor(prefs: SitePreferences) {
+  readonly icons: PageIcons
+  badges: [string, SiteBadge][] = []
+
+  constructor(prefs: SitePreferences & { webIcons: boolean }) {
+    this.icons = new PageIcons((host) => prefs.webIcons && !this.rules.get(host)?.badge)
     this.prefs = prefs
     this.rebuild()
   }
 
   rebuild() {
     this.rules = new Map(this.prefs.siteRules.map((rule) => [rule.host, rule]))
+    this.badges = []
+    for (const { host, badge } of this.prefs.siteRules) if (badge) this.badges.push([host, badge])
+    this.icons.refresh()
   }
 
   private local(page: Page) {

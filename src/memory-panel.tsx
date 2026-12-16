@@ -378,7 +378,7 @@ export function MemoryPanel({ state }: { state: State }) {
                         onClick={() => open(id)}
                       >
                         <span className="memory-favicon">
-                          <SiteIcon url={url} />
+                          <SiteIcon tab={id} url={url} />
                         </span>
                         <span>
                           <bdi>{title}</bdi>
