@@ -1,0 +1,318 @@
+.recovery-panel {
+  height: 100%;
+  display: flex;
+  overflow: auto;
+  container: recovery / size;
+}
+.recovery-panel[data-compact='true'] {
+  height: calc(100% - 38px);
+}
+.recovery-layout {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: clamp(24px, 5cqw, 72px);
+  margin: auto;
+  width: min(100%, 990px);
+  overflow: clip;
+  padding: clamp(22px, 5cqw, 50px);
+}
+.recovery-content {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.recovery-host {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: top;
+  gap: 9px;
+  max-width: 100%;
+  color: var(--accent);
+  font-weight: 700;
+}
+.recovery-host svg {
+  width: 20px;
+  height: 20px;
+}
+.recovery-panel[data-kind='secure'] .recovery-host {
+  color: #ff91a4;
+}
+[data-tone='light'] .recovery-panel[data-kind='secure'] .recovery-host {
+  color: #ba1745;
+}
+.recovery-host span,
+.recovery-saved bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recovery-content h2 {
+  margin-block: 14px 12px;
+  font-size: clamp(27px, 3cqw, 36px);
+  font-weight: 760;
+  line-height: 1.17;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.recovery-content p {
+  color: var(--muted);
+  line-height: 1.6;
+  font-size: 15px;
+  text-wrap: pretty;
+}
+.recovery-content code {
+  margin-top: 24px;
+  padding: 0;
+  background: none;
+  color: var(--muted);
+  font:
+    12px/1.4 Consolas,
+    monospace;
+  user-select: text;
+}
+.recovery-actions {
+  margin-top: 27px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.recovery-panel button {
+  transition: none;
+}
+.recovery-panel .primary:focus-visible {
+  outline-offset: 3px;
+}
+.recovery-saved {
+  margin-top: 22px;
+  display: flex;
+  width: 100%;
+  gap: 13px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background-color: var(--card);
+  text-align: left;
+}
+.recovery-saved:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--accent) 6%, var(--card));
+  border-color: var(--accent);
+}
+.recovery-saved > svg {
+  color: var(--accent);
+}
+.recovery-saved > svg:first-child {
+  width: 40px;
+  height: 40px;
+  padding: 10px;
+  background: var(--highlight);
+  border-radius: 11px;
+}
+.recovery-saved > span {
+  flex: 1;
+  min-width: 0;
+}
+.recovery-saved small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 3px;
+  font-weight: 500;
+}
+.recovery-saved time {
+  flex: none;
+}
+.recovery-saved time::before {
+  content: '·';
+  padding-right: 8px;
+}
+
+/* A still, ringed planet in the active Space's palette. Clip the front
+   half of the ring over the disc and let the back half pass behind it. */
+.recovery-orbit {
+  --halo: color-mix(in srgb, var(--accent) 40%, transparent);
+  --sand: color-mix(in srgb, var(--accent) 64%, white);
+  position: relative;
+  flex: none;
+  width: min(35cqw, 356px);
+  aspect-ratio: 1;
+  transform: rotate(-26deg);
+  color: var(--accent);
+  background:
+    radial-gradient(circle at 8% 62%, currentColor 0.6%, transparent 0.95%),
+    radial-gradient(circle at 75% 15%, var(--halo) 1%, transparent 1.4%),
+    radial-gradient(circle at 26% 74%, var(--halo) 1%, transparent 1.4%),
+    radial-gradient(circle at 70% 85%, var(--halo) 0.6%, transparent 1%),
+    radial-gradient(closest-side, var(--highlight), transparent);
+}
+.recovery-track {
+  position: absolute;
+  inset: 14% 1%;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+}
+.recovery-track::before,
+.recovery-track::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+}
+.recovery-track::before {
+  left: 12%;
+  top: 8%;
+  width: 9%;
+  aspect-ratio: 1;
+  background: radial-gradient(circle at 36% 16%, var(--sand), var(--accent) 32%, var(--cool) 90%);
+}
+.recovery-track::after {
+  inset: 6% 3%;
+  border: 1px dashed var(--halo);
+  transform: rotate(17deg);
+}
+.recovery-planet {
+  position: absolute;
+  inset: 24%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 26% 0%, #fff8, transparent 47%),
+    radial-gradient(ellipse at 42% 23%, transparent 34%, #130d3940 80%, #130d3966),
+    linear-gradient(175deg, var(--accent) 12%, var(--tint) 63%, var(--cool));
+  box-shadow: inset 1px 2px 2px #ffffff42;
+}
+.recovery-orbit::before,
+.recovery-orbit::after {
+  content: '';
+  position: absolute;
+  inset: 41% 7%;
+  border: clamp(3px, 0.54cqw, 7px) solid var(--sand);
+  border-radius: 50%;
+  outline: 1px solid var(--halo);
+  outline-offset: 4px;
+}
+.recovery-orbit::after {
+  clip-path: inset(50% -6% -30%);
+}
+[data-tone='light'] .recovery-orbit::before,
+[data-tone='light'] .recovery-orbit::after {
+  border-color: color-mix(in srgb, var(--accent) 84%, var(--ink));
+}
+.recovery-orbit > svg {
+  position: absolute;
+  top: 18%;
+  right: 12%;
+  width: 8%;
+  height: 8%;
+  transform: rotate(26deg);
+  fill: currentColor;
+  stroke-width: 1;
+}
+.recovery-orbit > svg:last-child {
+  top: 76%;
+  right: 64%;
+  width: 5%;
+  height: 5%;
+}
+
+@container recovery (width < 940px) {
+  .recovery-actions button {
+    font-size: 12px;
+    padding: 9px 11px;
+    gap: 7px;
+  }
+}
+@container recovery (width < 760px) {
+  .recovery-layout {
+    flex-direction: column;
+    width: min(100%, 480px);
+    gap: 8px;
+    padding: 22px;
+    text-align: center;
+  }
+  .recovery-content {
+    flex: none;
+    width: 100%;
+  }
+  .recovery-content p {
+    font-size: 14px;
+    text-wrap: balance;
+  }
+  .recovery-actions {
+    justify-content: center;
+    margin-top: 20px;
+  }
+  .recovery-orbit {
+    width: min(42cqw, 26cqh, 216px);
+  }
+  .recovery-content code,
+  .recovery-saved {
+    margin-top: 18px;
+  }
+}
+@container recovery (width < 420px) or (height < 470px) {
+  .recovery-content h2 {
+    font-size: clamp(19px, 5.5cqw, 27px);
+    margin-block: 10px 8px;
+  }
+  .recovery-content p {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .recovery-actions {
+    gap: 7px;
+    margin-top: 16px;
+  }
+  .recovery-saved {
+    padding: 10px;
+    margin-top: 14px;
+    gap: 10px;
+    font-size: 13px;
+  }
+  .recovery-content code {
+    font-size: 11px;
+    margin-top: 14px;
+  }
+}
+@container recovery (width < 760px) and (height < 475px) {
+  .recovery-orbit {
+    display: none;
+  }
+}
+@container recovery (width < 390px) {
+  .recovery-layout {
+    padding: 14px;
+  }
+  .recovery-saved small {
+    display: grid;
+    gap: 2px;
+  }
+  .recovery-saved time::before,
+  .recovery-actions svg {
+    display: none;
+  }
+  .recovery-actions button {
+    padding: 8px;
+  }
+}
+@container recovery (width < 300px) {
+  .recovery-layout {
+    padding: 12px;
+  }
+  .recovery-host {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .recovery-host svg {
+    width: 16px;
+    height: 16px;
+  }
+  .recovery-actions button {
+    flex: 1 1 88px;
+    padding: 7px 4px;
+  }
+  .recovery-saved {
+    text-align: center;
+  }
+  .recovery-saved svg {
+    display: none;
+  }
+}

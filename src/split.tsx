@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import type { State, Tab, Split } from './shared.ts'
 import { clampRatio, GUTTER, panes } from './workspace.ts'
+import { RecoveryPanel } from './recovery-panel.tsx'
 import { Mark, IconButton, SiteIcon, send } from './common.tsx'
 
 export function SplitPicker({ state }: { state: State }) {
@@ -145,16 +146,7 @@ function Pane({ tab, active, state }: { tab: Tab; active: boolean; state: State 
           )}
         </div>
       )}
-      {tab.error && (
-        <div className="error">
-          <TriangleAlert />
-          <h2>Couldn’t load this page</h2>
-          <p>{tab.error}</p>
-          <button className="primary" onClick={() => go(tab.url)}>
-            Try again
-          </button>
-        </div>
-      )}
+      {tab.error && <RecoveryPanel tab={tab} compact />}
     </section>
   )
 }

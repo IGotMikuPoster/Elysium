@@ -5,6 +5,7 @@ import { createPackage, getRawHeader } from '@electron/asar'
 import { flipFuses, FuseVersion, FuseV1Options as Fuse } from '@electron/fuses'
 import { NtExecutable, NtExecutableResource, Data, Resource } from 'resedit'
 import electron from 'electron'
+import { writeNotices } from './notices.mjs'
 
 if (process.platform !== 'win32') throw new Error('Package Elysium on Windows.')
 const target = resolve('release', 'Elysium')
@@ -65,4 +66,5 @@ await flipFuses(path, {
   [Fuse.OnlyLoadAppFromAsar]: true,
   [Fuse.GrantFileProtocolExtraPrivileges]: false,
 })
+await writeNotices(join(target, 'THIRD-PARTY-NOTICES.txt'))
 console.log('Packaged ' + path)

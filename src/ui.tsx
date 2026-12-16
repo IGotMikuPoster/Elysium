@@ -44,28 +44,43 @@ import { TabRail } from './tab-rail.tsx'
 import { railLayout } from './workspace.ts'
 import { Omnibox } from './omnibox.tsx'
 import { WallpaperLayer } from './wallpaper-panel.tsx'
+import { RecoveryPanel } from './recovery-panel.tsx'
 import { Panels } from './panels.tsx'
 
 function Address({ tab, state, tools }: { tab: Tab; state: State; tools: ReturnType<typeof splitToolbar> }) {
   const input = useRef<HTMLInputElement>(null)
-  const addressTarget = useRef<number | null>(null)
+  const [addressTarget, setAddressTarget] = useState<number>()
+  const failed = useRef<number | undefined>(undefined)
   useLayoutEffect(() => {
-    addressTarget.current = state.panel ? null : tab.id
-  }, [tab.id, state.panel])
+    // Restore page shortcuts after a successful retry, but leave a focused
+    // address field or any other browser control in the user's hands.
+    if (
+      failed.current === tab.id &&
+      !tab.error &&
+      tab.url &&
+      !state.panel &&
+      document.activeElement === document.body
+    )
+      send({ type: 'focusPage', id: tab.id })
+    failed.current = tab.error && !state.panel ? tab.id : undefined
+  }, [tab.id, tab.error, tab.url, state.panel])
+  useLayoutEffect(() => {
+    if (addressTarget === undefined) return
+    // React can still be rendering the newly selected pane when the request
+    // arrives. Focus only the matching input after that render commits.
+    if (!state.panel && addressTarget === tab.id) {
+      input.current?.focus()
+      input.current?.select()
+    }
+    setAddressTarget(undefined)
+  }, [addressTarget, tab.id, state.panel])
   const blocking =
     state.prefs.adBlock && (!tab.url || !state.prefs.allowedSites.includes(new URL(tab.url).hostname))
   const starred = state.starred
   useEffect(
     () =>
       window.elysium.onSignal((signal) => {
-        if (signal.type === 'location') {
-          requestAnimationFrame(() => {
-            // A new panel or tab may have taken focus since the location request.
-            if (addressTarget.current !== signal.tab) return
-            input.current?.focus()
-            input.current?.select()
-          })
-        }
+        if (signal.type === 'location') setAddressTarget(signal.tab)
       }),
     [],
   )
@@ -585,16 +600,7 @@ function Browser() {
                       }}
                     />
                   )}
-                {!split && tab.error && !covered && (
-                  <div className="error">
-                    <TriangleAlert />
-                    <h2>Couldn’t load this page</h2>
-                    <p>{tab.error}</p>
-                    <button className="primary" onClick={() => send({ type: 'reload' })}>
-                      Try again
-                    </button>
-                  </div>
-                )}
+                {!split && tab.error && !covered && <RecoveryPanel tab={tab} />}
                 {covered && (
                   <Panels
                     overflow={tools.overflow}

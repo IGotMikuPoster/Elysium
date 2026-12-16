@@ -1,3 +1,4 @@
+import type { RecoveryAction } from './recovery-model.ts'
 import type { SwitcherState, SwitchMode, SwitchAction } from './switcher-model.ts'
 import type { SiteBadge } from './badge-model.ts'
 import type { HiddenRule, HiddenAction, HiddenResult, PickerState, PickerAction } from './hide-model.ts'
@@ -202,6 +203,7 @@ export type SavedArticle = Link & {
   highlightCount?: number
 }
 export type ReadingRequest =
+  | { type: 'recover'; id: string }
   | { type: 'extract' | 'list' }
   | { type: 'copyQuote'; reader: string; id: string }
   | { type: 'annotate'; reader: string; change: HighlightChange; progress: number }
@@ -396,6 +398,7 @@ export type GroupResult = { error?: string; group?: string; message?: string }
 export type GroupIntent = { tab?: number; edit?: string }
 export type Split = { ids: [number, number]; ratio: number }
 export type Tab = Link & {
+  recovery?: { id: string; back: boolean; saved?: { title: string; time: number } }
   icon?: string
   group?: string
   position?: { x: number; y: number }
@@ -489,6 +492,7 @@ export type AcrossResult = {
 }
 export type FindOptions = { query: string; matchCase: boolean }
 export type State = {
+  recoveryReader?: string
   switcher?: SwitcherState
   previousTab?: number
   badges: [string, SiteBadge][]
@@ -555,6 +559,7 @@ export type State = {
 }
 export type SearchData = Pick<State, 'otherTabs'> & { history: Link[]; bookmarks?: Bookmark[] }
 export type Command =
+  | { type: 'recover'; tab: number; id: string; action: RecoveryAction }
   | { type: 'switchTab'; id: string; action: SwitchAction }
   | { type: 'previousTab' }
   | { type: 'fullscreen' | 'exitFullscreen' | 'fullscreenControls' }
@@ -586,7 +591,6 @@ export type Command =
         | 'maximize'
         | 'quit'
         | 'clearData'
-        | 'focusPage'
         | 'swap'
         | 'unsplit'
         | 'nextPane'
@@ -609,6 +613,7 @@ export type Command =
   | { type: 'ratio'; value: number }
   | { type: 'stepRatio'; step: -1 | 1 }
   | { type: 'reorder'; from: number; to: number }
+  | { type: 'focusPage'; id?: number }
   | { type: 'pane'; id: number; value?: string }
   | { type: 'download'; action: DownloadAction; id?: string }
   | { type: 'panel'; panel: Panel | null; resumeSearch?: number }

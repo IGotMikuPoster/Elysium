@@ -403,15 +403,13 @@ label input:not([type='checkbox']):focus {
     );
 }
 .home,
-.error,
 .empty {
   display: flex;
   align-items: center;
   justify-content: center;
   flex-direction: column;
 }
-.home,
-.error {
+.home {
   height: 100%;
 }
 .center {
@@ -648,17 +646,6 @@ footer {
 .custom:hover:not(:disabled) {
   border-color: var(--edge);
   background: var(--highlight);
-}
-.error {
-  gap: 15px;
-  color: var(--muted);
-}
-.error > svg {
-  width: 42px;
-  height: 42px;
-}
-.error h2 {
-  color: var(--ink);
 }
 
 .shade {
@@ -1033,8 +1020,7 @@ code {
   border-left: 1px solid var(--edge);
   padding-left: 10px;
 }
-.pane-home,
-.pane > .error {
+.pane-home {
   display: flex;
   align-items: center;
   justify-content: center;

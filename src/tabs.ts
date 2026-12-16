@@ -54,6 +54,7 @@ export type Page = {
   view?: WebContentsView
   url: string
   error?: string
+  failure?: string
   visit?: { id: string; time: number }
   title: string
   home: boolean
@@ -413,7 +414,7 @@ export class Tabs {
       audible: wc?.isCurrentlyAudible() ?? false,
       title: page.home ? 'New Tab' : page.title || page.url,
       url: page.home ? '' : page.url,
-      loading: !page.home && !!wc?.isLoading(),
+      loading: !page.home && !!(page.error ? wc?.isLoadingMainFrame() : wc?.isLoading()),
       error: page.home ? undefined : page.error,
       forward: page.home ? !!wc : !!history?.canGoForward(),
     }
@@ -560,6 +561,7 @@ export class Tabs {
     page.url = url
     page.title = page.view!.webContents.getTitle().slice(0, 256) || new URL(url).hostname
     page.error = undefined
+    page.failure = undefined
     const group = this.owner(page)
     if (!this.sleeper.isWake(page, url) && group)
       page.visit = this.history.visit(group.meta.id, url, page.title)
@@ -647,20 +649,27 @@ export class Tabs {
       if (main) this.visit(page, url)
     })
     wc.on('page-title-updated', (_event, title) => {
+      if (page.error || page.view !== view) return
       page.title = title.slice(0, 256)
       const group = this.owner(page)
       if (group && page.visit) this.history.retitle(group.meta.id, page.visit, page.title)
       this.changed()
     })
     wc.on('did-fail-load', (_event, code, error, url, main) => {
-      if (main && code !== -3) {
-        if (webURL(url)) page.url = url
-        page.error = error || 'Page unavailable'
-        page.title = 'Unable to load page'
-        this.changed()
-      }
+      if (!main || code === -3 || page.view !== view) return
+      // An error document is a native navigation entry but not a visit.
+      // Its title must never rename the last working page in History.
+      page.visit = undefined
+      if (webURL(url)) page.url = url
+      page.failure = randomUUID()
+      page.error = error || 'Page unavailable'
+      page.title = 'Unable to load page'
+      this.changed()
     })
     wc.on('render-process-gone', () => {
+      if (page.view !== view) return
+      page.visit = undefined
+      page.failure = randomUUID()
       page.error = 'Tab stopped responding'
       this.changed()
     })
@@ -1181,12 +1190,13 @@ export class Tabs {
   navigate(url: string, page = this.active) {
     if (!webURL(url)) return
     // While an existing page is visible, keep its committed address until navigation succeeds.
-    if (!page.view || page.error) {
+    if (!page.view) {
       page.url = url
       page.title = new URL(url).hostname
     }
+    // Leave the native error document detached until a working page commits.
+    // If the user stops a retry, the original recovery screen is still usable.
     page.home = false
-    page.error = undefined
     const wc = page.view?.webContents ?? this.createView(page)
     void wc.loadURL(url).catch(() => {
       /* did-fail-load handles errors */
@@ -1225,7 +1235,7 @@ export class Tabs {
 
   reload() {
     if (this.active.home) return
-    if (this.active.error) this.navigate(this.active.url)
+    if (this.active.error && !this.contents?.isLoadingMainFrame()) this.navigate(this.active.url)
     else if (this.contents?.isLoading()) this.contents.stop()
     else this.contents?.reload()
   }

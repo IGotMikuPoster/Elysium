@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { IconButton, SiteIcon } from './common.tsx'
 import { peekBounds, type PeekAction } from './peek-model.ts'
+import { recoveryMessage } from './recovery-model.ts'
 import { linkTarget } from './peek-target.ts'
 import { webURL, type State } from './shared.ts'
 
@@ -49,6 +50,7 @@ export function PeekPanel({ state }: { state: State }) {
   const address = webURL(peek.url)
   const source = webURL(peek.source)
   const hover = peek.hover && linkTarget(peek.hover)
+  const failure = peek.error && recoveryMessage(peek.error)
   const pending = peek.loading || !!peek.error || !address
   const sound = peek.muted ? 'Unmute preview' : 'Mute preview'
   const title = peek.loading ? 'Loading…' : peek.error ? 'Preview unavailable' : peek.title || address?.host
@@ -183,11 +185,12 @@ export function PeekPanel({ state }: { state: State }) {
             </small>
           </div>
         )}
-        {peek.error && (
+        {failure && (
           <div className="peek-error" role="alert">
             <TriangleAlert className="warning" />
-            <h2>Couldn’t load this preview</h2>
-            <small>{peek.error}</small>
+            <h2>{failure.title}</h2>
+            <small>{failure.detail}</small>
+            {failure.code && <small className="muted">{failure.code}</small>}
             <button className="secondary" onClick={() => act('reload')}>
               <RotateCw />
               Try again

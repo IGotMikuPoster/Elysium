@@ -709,19 +709,22 @@ function Reader({
 
 export function ReaderPanel({ state }: { state: State }) {
   const offline = state.panel === 'readingList'
+  const recovery = state.recoveryReader
   const [data, setData] = useState<ReadingResult>()
   const [showingCopy, setShowingCopy] = useState(false)
   const [library, setLibrary] = useState<LibraryView>({ query: '', offset: 0, highlights: false })
   useEffect(() => {
     if (offline) return
     let live = true
-    void window.elysium.reading({ type: 'extract' }).then((result) => {
-      if (live) setData(result)
-    })
+    void window.elysium
+      .reading(recovery ? { type: 'recover', id: recovery } : { type: 'extract' })
+      .then((result) => {
+        if (live) setData(result)
+      })
     return () => {
       live = false
     }
-  }, [offline])
+  }, [offline, recovery])
   useEffect(() => {
     if (data?.article || offline) return
     const close = (event: KeyboardEvent) => {
@@ -736,7 +739,7 @@ export function ReaderPanel({ state }: { state: State }) {
         key={data.reader}
         data={data}
         state={state}
-        offline={offline || showingCopy}
+        offline={offline || showingCopy || !!recovery}
         openSaved={(result) => {
           setShowingCopy(true)
           setData(result)

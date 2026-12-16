@@ -23,6 +23,7 @@ import { PrintSession } from './printing.ts'
 import { Fullscreen } from './fullscreen.ts'
 import { LinkPreview } from './link-preview.ts'
 import { isPeekAction, peekShortcut, type PeekAction } from './peek-model.ts'
+import { PageRecovery, type RecoveryCopy } from './page-recovery.ts'
 import { TabSwitcher } from './tab-switcher.ts'
 import { readSwitchMode } from './switcher-model.ts'
 import { TabCleanup, type CleanupIntent } from './tab-cleanup.ts'
@@ -235,7 +236,10 @@ async function start() {
   const shelf = protector
     ? new Shelf(dir, protector, () => message('Could not save reading progress.'))
     : null
-  let readingSource: { id: number; url: string; space: string } | undefined
+  const recovery = new PageRecovery(shelf, () => {
+    if (ready && !closing) sendState()
+  })
+  let readingSource: { id: number; url: string; space: string; copy?: RecoveryCopy } | undefined
   let readingGeneration = 0
   let reader: { token: string; article: Article; bookId?: string; changed?: boolean } | undefined
   let highlightSearch = 0
@@ -589,7 +593,12 @@ async function start() {
       cleanup: cleanup?.snapshot,
       memory: panel === 'memory' || panel === 'cleanup' ? tabs.memoryRows() : [],
       memoryIntent,
-      tabs: tabs.pages.map((page) => tabs.snapshot(page)),
+      recoveryReader: readingSource?.copy?.id,
+      tabs: tabs.pages.map((page) => {
+        const tab = tabs.snapshot(page)
+        if (tab.error) tab.recovery = recovery.snapshot(page)
+        return tab
+      }),
       active: tabs.active.id,
       split: tabs.split,
       protection: blocker.snapshot(tabs.active.home ? undefined : tabs.contents, panel === 'blocker'),
@@ -652,6 +661,14 @@ async function start() {
     )
     if (panel === 'switcher' && !switcher.snapshot) return changePanel(null)
     fullscreen.sync()
+    const split = tabs.visibleSplit
+    const visible =
+      panel && panel !== 'find'
+        ? []
+        : split
+          ? tabs.pages.filter((page) => split.ids.includes(page.id))
+          : [tabs.active]
+    recovery.sync(visible, tabs.privateMode)
     if (wallpapers.space !== tabs.space.id) {
       void wallpapers.select(tabs.space.id).then(() => {
         if (ready && !win.isDestroyed()) sendState()
@@ -679,7 +696,9 @@ async function start() {
           (readingSource.id !== tabs.active.id ||
             tabs.active.url !== readingSource.url ||
             tabs.active.home ||
-            tabs.active.error)))
+            (readingSource.copy
+              ? tabs.privateMode || !tabs.active.error || tabs.active.failure !== readingSource.copy.failure
+              : tabs.active.error))))
     ) {
       changePanel(null)
       return
@@ -725,7 +744,8 @@ async function start() {
   function changePanel(
     next: Panel | null,
     focusPage = true,
-    intent?: GroupIntent | CleanupIntent | { point: { x: number; y: number } } | number,
+    intent?:
+      GroupIntent | CleanupIntent | { point: { x: number; y: number } } | { copy: RecoveryCopy } | number,
     seed?: FindOptions,
     direction: TrailDirection = 'all',
   ) {
@@ -733,7 +753,14 @@ async function start() {
     if (next === 'saved' && tabs.privateMode) return message('Saved sessions are unavailable in Private.')
     if (next === 'readingList' && tabs.privateMode)
       return message('Saved articles are unavailable in Private.')
-    if (next === 'reader' && (tabs.active.home || tabs.active.error)) return message('Open an article first.')
+    const copy = next === 'reader' && typeof intent === 'object' && 'copy' in intent ? intent.copy : undefined
+    if (next === 'reader' && (tabs.active.home || (tabs.active.error && !copy)))
+      return message('Open an article first.')
+    if (
+      copy &&
+      (tabs.privateMode || !shelf || tabs.active.failure !== copy.failure || tabs.active.url !== copy.url)
+    )
+      return
     if (next === 'vault' && tabs.privateMode) return message('Passwords are unavailable in Private.')
     if (next === 'find' && (tabs.active.home || tabs.active.error)) return
     const previous = panel
@@ -856,7 +883,7 @@ async function start() {
           : undefined
       readingSource =
         next === 'reader' || next === 'readingList'
-          ? { id: tabs.active.id, url: tabs.active.url, space: tabs.space.id }
+          ? { id: tabs.active.id, url: tabs.active.url, space: tabs.space.id, copy }
           : undefined
       readingGeneration++
       reader = undefined
@@ -864,7 +891,11 @@ async function start() {
     trail = next === 'trail' ? createTrail(tabs, direction) : undefined
     const intentObject = typeof intent === 'object' ? intent : undefined
     groupIntent =
-      next === 'groups' && intentObject && !('anchor' in intentObject) && !('point' in intentObject)
+      next === 'groups' &&
+      intentObject &&
+      !('anchor' in intentObject) &&
+      !('point' in intentObject) &&
+      !('copy' in intentObject)
         ? intentObject
         : undefined
     cleanup =
@@ -1538,7 +1569,44 @@ async function start() {
   ipcMain.handle('reading', async (event, request: ReadingRequest): Promise<ReadingResult> => {
     if (!trusted(event) || closing || !request || (panel !== 'reader' && panel !== 'readingList')) return {}
     const page = tabs.active
+    const copy = readingSource?.copy
+    if (request.type === 'recover') {
+      if (
+        !copy ||
+        panel !== 'reader' ||
+        copy.id !== request.id ||
+        page.failure !== copy.failure ||
+        copy.url !== page.url ||
+        page.home ||
+        !page.error ||
+        tabs.privateMode ||
+        !shelf
+      )
+        return {}
+      const generation = ++readingGeneration
+      reader = undefined
+      try {
+        const result = await shelf.open(copy.book)
+        if (
+          closing ||
+          generation !== readingGeneration ||
+          page !== tabs.active ||
+          page.failure !== copy.failure ||
+          copy.url !== page.url ||
+          readingSource?.copy !== copy ||
+          tabs.privateMode
+        )
+          return {}
+        if (result.article.url !== copy.url || result.book.url !== copy.url)
+          return { error: 'The saved address has changed.' }
+        reader = { token: randomUUID(), article: result.article, bookId: result.book.id }
+        return { ...result, reader: reader.token }
+      } catch {
+        return { error: 'Could not open this saved copy. Check your Reading list.' }
+      }
+    }
     if (request.type === 'extract' || request.type === 'open' || request.type === 'list') {
+      if (copy) return {}
       if (request.type === 'open' && panel === 'reader' && (!reader?.changed || reader.bookId !== request.id))
         return {}
       if (
@@ -1780,6 +1848,27 @@ async function start() {
 
   function command(cmd: Command) {
     if (closing) return
+    if (cmd.type === 'recover') {
+      if (!win.isFocused() || (panel && panel !== 'find')) return
+      const page = tabs.get(cmd.tab)
+      if (!page || (page !== tabs.active && !tabs.visibleSplit?.ids.includes(page.id))) return
+      const request = recovery.resolve(page, cmd.id, cmd.action)
+      if (!request) return
+      if (panel) changePanel(null, false)
+      if (page !== tabs.active) tabs.select(page.id)
+      switch (request.action) {
+        case 'retry':
+          return tabs.reload()
+        case 'stop':
+          return tabs.contents?.stop()
+        case 'back':
+          return tabs.move(-1)
+        case 'edit':
+          return showAddress()
+        case 'offline':
+          return changePanel('reader', true, { copy: request.copy })
+      }
+    }
     if (cmd.type === 'switchTab') {
       if (panel === 'switcher' && win.isFocused()) switcher.action(cmd.id, cmd.action)
       return
@@ -1934,6 +2023,11 @@ async function start() {
         win.close()
         return
       case 'focusPage':
+        if (
+          cmd.id !== undefined &&
+          (cmd.id !== tabs.active.id || panel || !win.isFocused() || suggestions || switcher.pending)
+        )
+          return
         tabs.focus()
         return
       case 'panel':

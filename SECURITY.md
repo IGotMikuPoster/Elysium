@@ -138,6 +138,14 @@ Each opted-in Space uses a separate `history-<space>.bin` file protected by [Ele
 
 **Recently closed** keeps up to 20 closed tabs per Space in memory, including their limited Back and Forward lists. Removing a visit leaves the recently closed list alone, and forgetting a closed tab leaves its visits in history. Clearing the whole Space’s history clears both lists. Switching to **Session only** clears both lists and removes the saved file. Merging a Space discards its history. Open pages, their Back and Forward lists, saved tab sessions, bookmarks, downloads and site data remain separate. Restoring a tab can record a new visit. The History panel shows no Private visits or closed tabs. **Ctrl + Shift + T** still works within an active Private session.
 
+## Page recovery
+
+The recovery screen displays the hostname and, when recognized, a short error code. The full address remains in the address bar and may appear in the tab’s navigation history or saved sessions. The browser offers no option to bypass a failed certificate check.
+
+When a failed tab or split pane is visible in a regular Space, Elysium checks its exact URL against the local [Reading list](#reader-and-offline-copies). This can build the in-memory article index from protected files. A match displays the saved title and date. Query strings and fragments are part of the match. Private and link previews skip this lookup.
+
+**Open saved copy** reads the local file and verifies its address again. It makes no request to the original website. Following links, choosing **Open original** or retrying the page can contact websites.
+
 ## Reader and offline copies
 
 Reader extracts a text snapshot on request from the active page’s main frame. It builds a separate document without scripts, forms, editable fields, images or embedded frames, then runs [Mozilla Readability](https://github.com/mozilla/readability). The main process validates the result and the source URL. The interface renders typed text blocks and web links. The original page remains open in the background and can continue making requests.
