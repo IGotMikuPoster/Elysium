@@ -484,16 +484,36 @@ export class Tabs {
       const menu: Electron.MenuItemConstructorOptions[] = []
       const url = params.linkURL
       const clean = cleanLink(url)
+      const source = wc.getURL()
+      const save = (target: string) => {
+        if (
+          page !== this.active ||
+          !this.attached.has(view) ||
+          !this.host.isFocused() ||
+          wc.isDestroyed() ||
+          wc.getURL() !== source ||
+          !webURL(target)
+        )
+          return
+        wc.downloadURL(target)
+      }
       if (clean)
         menu.push(
           { label: 'Open link in new tab', click: () => this.add(url, true, page.id) },
           { label: 'Open link in split view', click: () => this.pair(undefined, url) },
+          { label: 'Save link as…', click: () => save(url) },
           { label: 'Copy link address', click: () => void clipboard.writeText(url).catch(() => {}) },
           {
             label: 'Copy clean link',
             visible: !!clean.removed,
             click: () => void clipboard.writeText(clean.url).catch(() => {}),
           },
+          { type: 'separator' },
+        )
+      const media = params.mediaType
+      if ((media === 'image' || media === 'video' || media === 'audio') && webURL(params.srcURL))
+        menu.push(
+          { label: 'Save ' + media + ' as…', click: () => save(params.srcURL) },
           { type: 'separator' },
         )
       if (params.isEditable)

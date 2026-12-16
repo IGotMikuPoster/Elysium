@@ -1,0 +1,354 @@
+.download-button {
+  position: relative;
+}
+.download-count {
+  position: absolute;
+  right: -2px;
+  top: -1px;
+  font-size: 10px;
+  line-height: 15px;
+  min-width: 15px;
+  text-align: center;
+  font-weight: 800;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--contrast);
+  box-shadow: 0 0 0 2px var(--chrome);
+}
+.dialog.downloads-panel {
+  width: min(840px, 94vw);
+  height: min(660px, calc(100vh - 128px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  --dl-success: #69dbb5;
+  --dl-caution: #efbd7c;
+  --dl-error: #ff9aab;
+  --dl-blue: #8abfff;
+}
+[data-theme='Pearl'] .downloads-panel {
+  --dl-success: #15765e;
+  --dl-caution: #88510b;
+  --dl-error: #aa304e;
+  --dl-blue: #2a5ab1;
+}
+.downloads-panel header {
+  margin: 0;
+  padding: 24px 24px 18px 28px;
+  gap: 14px;
+}
+.dl-brand,
+.dl-glyph {
+  flex: none;
+  width: 43px;
+  height: 45px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  color: var(--accent);
+  background: var(--highlight);
+}
+.dl-brand svg {
+  width: 23px;
+  height: 23px;
+}
+.downloads-panel h2 {
+  font-size: 21px;
+  line-height: 1.28;
+}
+.downloads-panel header small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.downloads-panel header .icon {
+  margin-left: 0;
+}
+.dl-search,
+.dl-tools,
+.dl-filters,
+.download-row,
+.dl-name,
+.dl-details,
+.dl-actions,
+.dl-status,
+.dl-footer {
+  display: flex;
+  align-items: center;
+}
+.dl-search {
+  gap: 9px;
+  margin-left: auto;
+  width: min(295px, 42%);
+  padding: 0 10px 0 13px;
+  border-radius: 12px;
+  height: 40px;
+  background: var(--base);
+  border: 1px solid var(--edge);
+  color: var(--muted);
+  font-size: 13px;
+}
+.dl-search:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.dl-search svg {
+  width: 16px;
+  height: 16px;
+}
+.dl-search input {
+  flex: 1;
+  height: 100%;
+  color: var(--ink);
+}
+.dl-search .icon {
+  width: 26px;
+  height: 26px;
+}
+.dl-search kbd {
+  border: 1px solid var(--line);
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 10px;
+}
+.dl-tools {
+  padding: 0 22px 0 26px;
+  border-bottom: 1px solid var(--line);
+  min-height: 49px;
+  gap: 2px;
+}
+.dl-tools button,
+.dl-footer button,
+.dl-empty button {
+  color: var(--muted);
+  font-size: 12px;
+  padding: 8px 10px;
+  gap: 6px;
+  font-weight: 650;
+}
+.dl-tools button svg,
+.dl-footer svg {
+  width: 15px;
+  height: 15px;
+}
+.dl-filters {
+  align-self: stretch;
+  gap: 12px;
+}
+.dl-filters button {
+  padding: 0 5px;
+  height: 100%;
+  position: relative;
+  font-size: 13px;
+  border-radius: 5px 5px 0 0;
+}
+.dl-filters span {
+  font-size: 11px;
+  background: var(--hi);
+  min-width: 20px;
+  padding: 2px 5px;
+  line-height: 15px;
+  border-radius: 7px;
+  font-variant-numeric: tabular-nums;
+}
+.dl-filters button[aria-pressed='true'],
+.dl-empty button {
+  color: var(--accent);
+}
+.dl-filters button[aria-pressed='true'] span {
+  background: var(--highlight);
+}
+.dl-filters button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px 0;
+  height: 2px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.dl-list {
+  list-style: none;
+  padding: 4px 27px 12px;
+  margin: 0;
+  flex: 1;
+  overflow: auto;
+  scrollbar-color: var(--edge) transparent;
+  scrollbar-width: thin;
+}
+.download-row {
+  gap: 17px;
+  padding: 20px 0;
+  --status: var(--accent);
+}
+.download-row + .download-row {
+  border-top: 1px solid var(--line);
+}
+.download-row[data-state='paused'],
+.download-row[data-state='interrupted'] {
+  --status: var(--dl-caution);
+}
+.download-row[data-state='completed'] {
+  --status: var(--dl-success);
+}
+.download-row[data-state='cancelled'] {
+  --status: var(--muted);
+}
+.download-row[data-state='failed'],
+.download-row[data-state='missing'] {
+  --status: var(--dl-error);
+}
+.dl-glyph {
+  color: var(--accent);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.dl-glyph svg {
+  width: 22px;
+  height: 22px;
+}
+.dl-glyph[data-kind='Document'],
+.dl-glyph[data-kind='Code'] {
+  color: var(--dl-blue);
+}
+.dl-glyph[data-kind='Audio'],
+.dl-glyph[data-kind='Image'] {
+  color: var(--dl-success);
+}
+.dl-glyph[data-kind='Archive'] {
+  color: var(--dl-caution);
+}
+.dl-glyph[data-kind='App'],
+.dl-glyph[data-kind='Other'] {
+  color: var(--muted);
+}
+.dl-content {
+  flex: 1;
+  min-width: 0;
+}
+.dl-name {
+  justify-content: space-between;
+  gap: 16px;
+}
+.dl-name strong {
+  display: flex;
+  min-width: 0;
+  font-size: 14px;
+  user-select: text;
+}
+.dl-name bdi,
+.dl-details bdi,
+.dl-details span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dl-status {
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--status);
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.dl-status svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.4;
+}
+.dl-details {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 5px;
+  justify-content: space-between;
+  gap: 10px;
+}
+.dl-details bdi {
+  min-width: 60px;
+}
+.dl-details span {
+  white-space: pre;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+  max-width: 78%;
+}
+.dl-content progress {
+  display: block;
+  appearance: none;
+  height: 5px;
+  width: 100%;
+  border: 0;
+  margin-top: 12px;
+}
+.dl-content progress::-webkit-progress-bar {
+  background-color: var(--line);
+  border-radius: 10px;
+}
+.dl-content progress::-webkit-progress-value {
+  background: var(--status);
+  border-radius: 10px;
+}
+.dl-content progress:indeterminate::-webkit-progress-bar {
+  background: repeating-linear-gradient(110deg, var(--highlight) 0 7px, var(--line) 7px 14px);
+}
+.dl-actions {
+  width: 70px;
+  justify-content: end;
+  gap: 4px;
+}
+.dl-actions svg {
+  width: 17px;
+  height: 17px;
+}
+.dl-actions button[title='Resume download'] {
+  color: var(--accent);
+}
+.dl-actions button:last-child {
+  color: var(--muted);
+}
+.dl-actions button:last-child:hover {
+  color: var(--dl-error);
+}
+.dl-footer {
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 12px 21px 12px 28px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.dl-footer button {
+  margin-left: auto;
+  color: var(--ink);
+}
+.dl-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.dl-empty strong {
+  color: var(--ink);
+  font-size: 16px;
+}
+.dl-empty svg {
+  width: 35px;
+  height: 35px;
+  color: var(--accent);
+  margin-bottom: 12px;
+}
+@media (max-height: 680px) {
+  .downloads-panel header {
+    padding-block: 13px 6px;
+  }
+  .dl-tools {
+    min-height: 42px;
+  }
+  .download-row {
+    padding-block: 12px;
+  }
+  .dl-footer {
+    padding-block: 6px;
+  }
+}

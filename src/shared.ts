@@ -200,7 +200,22 @@ export type Tab = Link & {
   error?: string
   zoom: number
 }
-export type Download = { id: string; file: string; state: string; progress: number }
+export type Download = {
+  id: string
+  file: string
+  host: string
+  state: 'progressing' | 'paused' | 'interrupted' | 'completed' | 'cancelled' | 'failed'
+  progress: number
+  received: number
+  total: number
+  speed: number
+  started: number
+  finished?: number
+  resumable: boolean
+  missing?: boolean
+}
+export type DownloadAction =
+  'pause' | 'resume' | 'cancel' | 'remove' | 'show' | 'clear' | 'pauseAll' | 'resumeAll'
 export type Panel =
   | 'reader'
   | 'readingList'
@@ -242,6 +257,7 @@ export type State = {
   prefs: Preferences
   history: Link[]
   downloads: Download[]
+  downloadCount: number
   vault: VaultStatus
   matches: string
 }
@@ -269,7 +285,6 @@ export type Command =
         | 'quit'
         | 'clearHistory'
         | 'clearData'
-        | 'clearDownloads'
         | 'focusPage'
         | 'swap'
         | 'unsplit'
@@ -293,7 +308,7 @@ export type Command =
   | { type: 'ratio'; value: number }
   | { type: 'reorder'; from: number; to: number }
   | { type: 'pane'; id: number; value?: string }
-  | { type: 'cancelDownload'; value: string }
+  | { type: 'download'; action: DownloadAction; id?: string }
   | { type: 'panel'; panel: Panel | null }
   | { type: 'siteRule'; host: string; allow: boolean }
   | {

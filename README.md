@@ -4,7 +4,20 @@ A Windows desktop browser with themed Spaces, vertical tabs, tab groups, a zooma
 
 ![Vertical tabs with three pins, two color groups and the Amethyst new tab page](docs/vertical-tabs.png)
 
-## New in Elysium 0.8.0
+## New in Elysium 0.9.0
+
+**Downloads** · Press **Ctrl + J** or click the download arrow. Its badge counts unfinished transfers. The panel shows each file’s source host, bytes received and speed. When the server supplies the file size, Elysium also shows a percentage and estimates the time left while data is flowing.
+
+![Downloads with a live archive transfer, a paused audio file and two completed files](docs/downloads.png)
+
+- **Save without leaving a page.** Right-click a link, image, audio track or video with a direct web address and choose its **Save as** action. Pick a filename and destination. The panel uses your chosen filename.
+- **Pause or resume** one file or use **Pause all** and **Resume all**. Some servers [restart the transfer from the beginning](https://www.electronjs.org/docs/latest/api/download-item#downloaditemresume). Cancel stops a transfer. Up to four downloads can be active across regular and Private browsing, including paused ones.
+- **Find a file** with **Ctrl + F**. Combine words from its name and source site, or choose **Active**, **Completed** or **Stopped**. Stopped includes cancelled and failed downloads. Press **Esc** to clear the search and again to close Downloads.
+- **Show in folder** selects a completed file in File Explorer. Removing an entry or choosing **Clear finished** leaves files on disk. Bulk actions apply to the current session’s entire list, even when filtered.
+
+Regular Spaces share one download list. Private has its own. Each list keeps unfinished transfers and the latest 200 finished entries in memory. Ending Private cancels its unfinished transfers. If you quit Elysium with downloads in progress, you can keep the browser open or cancel them and quit. Closing the browser discards both lists.
+
+## Vertical tabs
 
 **Vertical tabs** give each page room for a title and hostname. Press **Ctrl + Alt + V** to switch layouts without reloading open pages. Horizontal tabs remain the default. Choose **Customize → Tab layout** to put the sidebar on the left or right.
 
@@ -212,6 +225,7 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 | Focus search in Bookmarks | Ctrl + F |
 | Undo the last library change outside a text field | Ctrl + Z |
 | History, downloads | Ctrl + H, Ctrl + J |
+| Search downloads, clear query | Ctrl + F, Esc |
 | Passwords | Ctrl + Shift + P |
 | Customize | Ctrl + , |
 | Zoom in, zoom out, reset | Ctrl + Plus, Ctrl + Minus, Ctrl + 0 |
@@ -228,8 +242,8 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 | Command | Purpose |
 | --- | --- |
 | `pnpm typecheck` | Check the TypeScript sources |
-| `pnpm test` | Test address parsing, preferences, encryption, locking, tab and sidebar geometry, tab filters, group ordering, session validation, local search, conversions, article validation, offline storage, bookmark migration and HTML round trips |
-| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands, ad filtering, Spaces, Private, session restore, the address bar, Reader, offline reopening, bookmarks, group editing, on-demand loading, sidebar resizing and tab filtering |
+| `pnpm test` | Test address parsing, preferences, encryption, locking, tab and sidebar geometry, tab filters, group ordering, session validation, local search, conversions, article validation, offline storage, bookmark migration, HTML round trips, download controls and progress estimates |
+| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands, ad filtering, Spaces, Private, session restore, the address bar, Reader, offline reopening, bookmarks, group editing, on-demand loading, sidebar resizing, tab filtering, live transfers, right-click saving and Private downloads |
 | `pnpm filters:update` | Refresh and compile both upstream lists. Review the [filter attribution and update notes](filters/README.md) |
 | `pnpm build` | Bundle the renderer and Electron code in `dist` |
 | `pnpm package:win` | Assemble a Windows folder with archive integrity verification |
@@ -241,6 +255,8 @@ The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framew
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. Site permission requests, including camera, location and microphone, are currently denied. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.8.0 source](https://github.com/IGotMikuPoster/Elysium/tree/97a5d7419183721bdad82ae3370c270aa4b04829) for the first resizable vertical tabs and sidebar filters.
 
 [View the 0.7.0 source](https://github.com/IGotMikuPoster/Elysium/tree/3882da474602e4b3c6607608de8939f3a9adcf09) for the first tab groups, automatic grouping by site and opening bookmark folders as groups.
 

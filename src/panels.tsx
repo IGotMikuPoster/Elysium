@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 import { engines, siteURL, themes, type Panel, type Preferences, type State, type Tab } from './shared.ts'
 import { IconButton, SiteIcon, panel, send } from './common.tsx'
+import { Downloads } from './downloads.tsx'
 import { GroupPanel } from './group-panel.tsx'
 import { Bookmarks } from './bookmarks.tsx'
 import { ReaderPanel } from './reader.tsx'
@@ -263,7 +264,7 @@ function EditShortcut({ prefs, index }: { prefs: Preferences; index: number }) {
   )
 }
 
-export function Library({ state, type }: { state: State; type: 'history' | 'tabs' | 'downloads' }) {
+export function Library({ state, type }: { state: State; type: 'history' | 'tabs' }) {
   const [q, setQ] = useState('')
   const entries = type === 'tabs' ? state.tabs : state.history
   const hits = entries.filter((item) => {
@@ -274,42 +275,6 @@ export function Library({ state, type }: { state: State; type: 'history' | 'tabs
     if ('id' in item) send({ type: 'select', id: Number(item.id) })
     else send({ type: 'navigate', value: item.url })
   }
-  if (type === 'downloads')
-    return (
-      <div className="stack">
-        <div className="results">
-          {state.downloads.map((item) => (
-            <div key={item.id} className="line entry">
-              <ArrowDownToLine />
-              <div className="grow">
-                <strong>{item.file}</strong>
-                <small>{item.state === 'progressing' ? item.progress + '%' : item.state}</small>
-              </div>
-              {item.state === 'progressing' && (
-                <IconButton
-                  title="Cancel download"
-                  onClick={() => send({ type: 'cancelDownload', value: item.id })}
-                >
-                  <X />
-                </IconButton>
-              )}
-            </div>
-          ))}
-          {!state.downloads.length && (
-            <div className="empty">
-              <ArrowDownToLine />
-              No downloads this session
-            </div>
-          )}
-        </div>
-        {!!state.downloads.length && (
-          <button className="secondary" onClick={() => send({ type: 'clearDownloads' })}>
-            Clear finished downloads
-          </button>
-        )}
-      </div>
-    )
-
   return (
     <div className="stack">
       <input
@@ -427,6 +392,7 @@ export function Panels({ state, tab, index }: { state: State; tab: Tab; index: n
   if (type === 'reader' || type === 'readingList') return <ReaderPanel state={state} />
   if (type === 'groups') return <GroupPanel state={state} />
   if (type === 'bookmarks') return <Bookmarks state={state} />
+  if (type === 'downloads') return <Downloads state={state} />
   if (type === 'commands') return <Commands state={state} active={tab} items={items} />
   if (type === 'tabs') return <TabCanvas state={state} list={<Library state={state} type="tabs" />} />
   const [title, Icon] =

@@ -9,12 +9,13 @@ import {
   protocol,
   safeStorage,
   session,
-  type DownloadItem,
+  shell,
   type Input,
 } from 'electron'
 import { join } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
+import { DownloadManager } from './download-manager.ts'
 import { BookmarkManager } from './bookmark-manager.ts'
 import { Tabs } from './tabs.ts'
 import { readTabLayout } from './workspace.ts'
@@ -46,7 +47,6 @@ import {
   type GroupChange,
   type GroupIntent,
   type GroupResult,
-  type Download,
   type VaultCommand,
 } from './shared.ts'
 
@@ -144,8 +144,8 @@ async function start() {
   let suggestions: { id: number; height: number } | undefined
   let ready = false
   let closing = false
-  const downloads: Download[] = []
-  const pending = new Map<string, DownloadItem>()
+  let confirmingQuit = false
+  let quitConfirmed = false
   const win = new BrowserWindow({
     title: 'Elysium',
     width: 1376,
@@ -175,14 +175,14 @@ async function start() {
     web: Electron.Session
     prefs: Preferences
     blocker: AdBlocker
-    downloads: Download[]
+    downloads: DownloadManager
   }
   const regular: Environment = {
     web,
     prefs: normalPrefs,
     manager: new BookmarkManager(normalPrefs, update, prefsPath),
     blocker: new AdBlocker(web, normalPrefs, update),
-    downloads,
+    downloads: createDownloads(),
   }
   let temporary: Environment | undefined
   function current(): Environment {
@@ -211,8 +211,36 @@ async function start() {
       event.preventDefault()
       return
     }
+    if (!quitConfirmed && pendingCount() && !chrome.isCrashed()) {
+      event.preventDefault()
+      if (confirmingQuit) return
+      confirmingQuit = true
+      void dialog
+        .showMessageBox(win, {
+          type: 'question',
+          title: 'Downloads in progress',
+          message: 'Cancel unfinished downloads and quit Elysium?',
+          detail: 'Closing Elysium stops all running and paused downloads, including any in Private.',
+          buttons: ['Keep downloading', 'Cancel downloads and quit'],
+          defaultId: 0,
+          cancelId: 0,
+        })
+        .then(({ response }) => {
+          confirmingQuit = false
+          if (response !== 1 || win.isDestroyed()) return
+          quitConfirmed = true
+          win.close()
+        })
+        .catch(() => {
+          confirmingQuit = false
+          message('Finish or cancel your downloads before quitting.')
+        })
+      return
+    }
     closing = true
     ready = false
+    regular.downloads.dispose()
+    temporary?.downloads.dispose()
     vault.lock()
     const writes: Promise<void>[] = []
     if (catalog.restore && protector && !restorePaused) writes.push(sessions.flush(tabs.layouts()))
@@ -270,7 +298,8 @@ async function start() {
       favoriteLinks:
         tabs.active.home && prefs.links && prefs.favoriteShortcuts ? current().manager.favoriteLinks : [],
       panel,
-      downloads,
+      downloads: full || panel === 'downloads' ? downloads.items : [],
+      downloadCount: downloads.activeCount,
       history: panel === 'history' || panel === 'commands' ? tabs.history : [],
       vault: vault.status,
       matches: tabs.matches,
@@ -299,6 +328,9 @@ async function start() {
     }
     layout()
     if (catalog.restore && !restorePaused && !restoreError) sessions.schedule(() => tabs.layouts())
+    sendState()
+  }
+  function sendState() {
     const next = state()
     if (panel === 'bookmarks' || panel === 'commands') {
       const { bookmarks, bookmarkFolders } = current().prefs
@@ -384,7 +416,7 @@ async function start() {
         prefs,
         manager: new BookmarkManager(prefs, update),
         blocker: new AdBlocker(privateWeb, prefs, update),
-        downloads: [],
+        downloads: createDownloads(),
       }
       watchDownloads(privateWeb, temporary.downloads)
     }
@@ -395,7 +427,7 @@ async function start() {
   function endPrivate() {
     if (!temporary) return
     const old = temporary
-    for (const entry of old.downloads) pending.get(entry.id)?.cancel()
+    old.downloads.dispose()
     tabs.discardPrivate(catalog.current)
     temporary = undefined
     changePanel(null)
@@ -555,7 +587,7 @@ async function start() {
   })
 
   async function clearData() {
-    if (pending.size) {
+    if (pendingCount()) {
       message('Wait for your downloads to finish first.')
       return
     }
@@ -569,14 +601,15 @@ async function start() {
       defaultId: 0,
       cancelId: 0,
     })
-    if (answer.response !== 1 || win.isDestroyed()) return
+    if (answer.response !== 1 || win.isDestroyed() || closing) return
+    if (pendingCount()) return message('Wait for your downloads to finish first.')
     changePanel(null)
     endPrivate()
     tabs.reset()
     restorePaused = false
     sessions.forget()
     regular.blocker.resetCounts()
-    downloads.length = 0
+    void regular.downloads.action('clear')
     update()
     try {
       await Promise.all([web.clearData(), web.clearAuthCache()])
@@ -873,12 +906,8 @@ async function start() {
         blocker.resetCounts()
         update()
         return
-      case 'clearDownloads':
-        downloads.splice(0, downloads.length, ...downloads.filter((item) => pending.has(item.id)))
-        update()
-        return
-      case 'cancelDownload':
-        pending.get(cmd.value)?.cancel()
+      case 'download':
+        if (panel === 'downloads' && win.isFocused()) void downloads.action(cmd.action, cmd.id)
         return
       case 'find':
         if (panel === 'find') {
@@ -1011,6 +1040,7 @@ async function start() {
       (key === 'escape' || (control && ['f', 'z'].includes(key)))
     )
       return
+    if (panel === 'downloads' && (key === 'escape' || (control && key === 'f'))) return
     if (key === 'f9') cmd = { type: 'panel', panel: panel === 'reader' ? null : 'reader' }
     if (control && !input.alt) {
       const byKey: Record<string, Panel> = {
@@ -1090,38 +1120,66 @@ async function start() {
     }
   }
 
-  function watchDownloads(partition: Electron.Session, downloads: Download[]) {
+  function pendingCount() {
+    return regular.downloads.activeCount + (temporary?.downloads.activeCount ?? 0)
+  }
+
+  function createDownloads() {
+    let count = 0
+    let refresh: ReturnType<typeof setTimeout> | undefined
+    const visible = (): boolean => ready && !win.isDestroyed() && current().downloads === manager
+    const manager: DownloadManager = new DownloadManager({
+      changed() {
+        const previous = count
+        count = manager.activeCount
+        if (!visible()) return
+        // Avoid re-laying out native pages or scheduling session writes for every progress event.
+        if (count !== previous) {
+          clearTimeout(refresh)
+          refresh = undefined
+          sendState()
+        } else if (panel === 'downloads' && !refresh) {
+          refresh = setTimeout(() => {
+            refresh = undefined
+            if (visible() && panel === 'downloads') sendState()
+          }, 100)
+        }
+      },
+      message(text) {
+        if (visible() && panel === 'downloads') message(text)
+      },
+      reveal(path) {
+        if (visible() && panel === 'downloads' && win.isFocused()) shell.showItemInFolder(path)
+      },
+    })
+    return manager
+  }
+  function watchDownloads(partition: Electron.Session, downloads: DownloadManager) {
     partition.on('will-download', (event, item, source) => {
       if (
+        !ready ||
+        closing ||
+        confirmingQuit ||
         !win.isFocused() ||
         source !== tabs.contents ||
+        current().downloads !== downloads ||
         panel ||
         tabs.active.home ||
-        !webURL(item.getURL()) ||
-        pending.size >= 4
+        !webURL(item.getURL())
       ) {
         event.preventDefault()
         return
       }
+      if (pendingCount() >= 4) {
+        event.preventDefault()
+        return message('Four downloads are already active. Finish or cancel one before downloading again.')
+      }
       // With no save path supplied, Electron asks the user where to save each file.
       item.setSaveDialogOptions({ title: 'Save download', properties: ['showOverwriteConfirmation'] })
-      const record = { id: randomUUID(), file: item.getFilename(), state: 'progressing', progress: 0 }
-      downloads.unshift(record)
-      pending.set(record.id, item)
-      const progress = () => {
-        record.progress = Math.round((100 * item.getReceivedBytes()) / (item.getTotalBytes() || Infinity))
-        update()
-      }
-      item.on('updated', progress)
-      item.once('done', (_event, status) => {
-        pending.delete(record.id)
-        record.state = status
-        update()
-      })
-      update()
+      downloads.start(item)
     })
   }
-  watchDownloads(web, downloads)
+  watchDownloads(web, regular.downloads)
   tabs.init(catalog, restored)
   restored = []
   await win.loadURL(shellURL)

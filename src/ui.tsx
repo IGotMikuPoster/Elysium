@@ -155,10 +155,12 @@ function Address({ tab, state }: { tab: Tab; state: State }) {
       </IconButton>
       <IconButton
         title="Downloads (Ctrl + J)"
-        className={state.downloads.some((item) => item.state === 'progressing') ? 'active' : ''}
-        onClick={() => panel('downloads')}
+        className={'download-button' + (state.downloadCount || state.panel === 'downloads' ? ' active' : '')}
+        aria-description={state.downloadCount ? state.downloadCount + ' active' : undefined}
+        onClick={() => panel(state.panel === 'downloads' ? null : 'downloads')}
       >
         <ArrowDownToLine />
+        {!!state.downloadCount && <span className="download-count">{state.downloadCount}</span>}
       </IconButton>
       <i className="divider" />
       <IconButton title="Menu" onClick={() => panel(state.panel === 'menu' ? null : 'menu')}>

@@ -52,6 +52,12 @@ Regular bookmarks, folders, favorite flags and notes are stored in plain text in
 
 **Export** writes the complete library, including titles, folder names, favorite flags, notes and full addresses, as readable HTML. Addresses may contain search terms, private links or personal information. Review the file before sharing it. Password vault entries, browsing history and saved article text are excluded.
 
+## Downloads
+
+The active page can start a download while the browser is focused and its panels are closed. Right-click saving uses [Electron’s page download API](https://www.electronjs.org/docs/latest/api/web-contents#contentsdownloadurlurl-options) for HTTP or HTTPS links and direct media addresses. The save dialog lets you choose the destination. A filename, extension or icon alone cannot establish what a file contains. Elysium does not open completed files automatically.
+
+Regular Spaces share one in-memory list. Private has a separate list and separate controls. The download panel receives filenames, source hosts, timestamps and transfer statistics. The main process keeps the save paths and native handles. **Show in folder** checks for a file at the recorded path and asks [File Explorer to select it](https://www.electronjs.org/docs/latest/api/shell#shellshowiteminfolderfullpath). If another file replaced the original at that path, Explorer can select the replacement. Removing a record or ending Private leaves completed files on disk.
+
 ## Filtering and local search
 
 Elysium uses bundled network and cosmetic rules. It matches requests in the browser process, without uploading browsing details to a filter service. It applies ordinary hiding CSS in the main document and does not execute filter scriptlets. The main-frame URL restriction stays in effect with filtering disabled.
