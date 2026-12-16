@@ -1,10 +1,34 @@
 # Elysium
 
-A Windows desktop browser with themed Spaces, a zoomable tab canvas, live split view, offline reading and built-in ad blocking. Built with Electron, React and TypeScript.
+A Windows desktop browser with themed Spaces, a zoomable tab canvas, live split view, a bookmark manager, offline reading and built-in ad blocking. Built with Electron, React and TypeScript.
 
 ![Elysium new tab in Amethyst](docs/elysium.png)
 
-## New in Elysium 0.5.0
+## New in Elysium 0.6.0
+
+**Bookmarks** · Press **Ctrl + D** to save the current page or remove its bookmark. Open the library with **Ctrl + B**. Use the pencil to add a searchable note or change the title, address or folder. Click the heart to mark a favorite.
+
+![Bookmark manager showing a nested folder, favorites, a note and multi-select controls](docs/bookmarks.png)
+
+- **Organize a project** by choosing **Save open tabs**. Pick a folder or create one for the current Space’s pages. Elysium skips blank tabs and addresses you already saved.
+- **Move a group** by checking several rows and dragging them to a folder, or choose **Move**. Selecting a parent folder shows its subfolders’ bookmarks too. Removing a folder keeps all the links and moves them up one level.
+- **Open several pages** by selecting up to 20 bookmarks and choosing **Open**. Ctrl-click or middle-click a single bookmark to open it in a background tab.
+- **Undo** restores the last library change, including an import, until the next change or restart.
+- **Use favorites as shortcuts** in **Customize** to show the first six favorites in library order on new tabs. Turn it off to return to your original shortcuts.
+
+### Bring your bookmarks along
+
+Choose **Import** and select a UTF-8 bookmarks HTML file exported by a browser such as Chrome, Edge or Firefox. Review the counts and sample links before saving. Existing addresses keep their original titles, folders and notes. Elysium accepts HTTP and HTTPS links and skips unsupported addresses.
+
+![Import preview with seven new links, three new folders, two duplicates and one skipped entry](docs/bookmark-import.png)
+
+**Export** saves a readable HTML file with full URLs and folders. Elysium also saves notes and favorite flags in the file. Other browsers may ignore these extra fields. Export groups links by folder, so their overall order may change. Keep the file private.
+
+Import accepts files up to 16 MiB. The library supports 20,000 bookmarks and 2,000 folders with up to 12 levels. Deeper imports keep links at the twelfth level. You can still organize and export an older library above those limits. Large exports can exceed the import file size limit.
+
+Private has a separate, temporary bookmark library. Import and export are disabled there. Ending Private discards its bookmarks and undo history.
+
+## Reader and offline articles
 
 **Reader mode** · Press **F9** or click the book in the address bar to open an article in a clean reading view. Jump between sections using the contents list or press **Ctrl + F** to find a passage. Choose the type icon to set the font, text size, column width and page color. Press **F9** again to return to the original page.
 
@@ -25,7 +49,7 @@ Elysium uses [Mozilla Readability](https://github.com/mozilla/readability) on th
 | Try typing | What happens |
 | --- | --- |
 | `@tabs sky` | Find matching open tabs by name, address or Space |
-| `@bookmarks guides` | Search saved bookmarks |
+| `@bookmarks guides` | Find bookmarks by title, site, path, folder or note |
 | `@history journal` | Search the current Space’s session history |
 | `!yt night sky` | Search YouTube once, keeping your usual default |
 | `= (22 + 15) * 2` | Calculate locally and press Enter to select the result |
@@ -140,7 +164,9 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 | Navigate back or forward | Alt + Left, Alt + Right |
 | Reload or stop | Ctrl + R, F5 |
 | Find in page | Ctrl + F |
-| Bookmark page, open bookmarks | Ctrl + D, Ctrl + B |
+| Toggle a bookmark, open the library | Ctrl + D, Ctrl + B |
+| Focus search in Bookmarks | Ctrl + F |
+| Undo the last library change outside a text field | Ctrl + Z |
 | History, downloads | Ctrl + H, Ctrl + J |
 | Passwords | Ctrl + Shift + P |
 | Customize | Ctrl + , |
@@ -158,8 +184,8 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 | Command | Purpose |
 | --- | --- |
 | `pnpm typecheck` | Check the TypeScript sources |
-| `pnpm test` | Test address parsing, preferences, encryption, locking, tab geometry, session validation, local search, conversions, article validation and offline storage |
-| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands, ad filtering, Spaces, Private, session restore, the address bar, Reader and offline reopening |
+| `pnpm test` | Test address parsing, preferences, encryption, locking, tab geometry, session validation, local search, conversions, article validation, offline storage, bookmark migration and HTML round trips |
+| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands, ad filtering, Spaces, Private, session restore, the address bar, Reader, offline reopening, bookmark organization and imports |
 | `pnpm filters:update` | Refresh and compile both upstream lists. Review the [filter attribution and update notes](filters/README.md) |
 | `pnpm build` | Bundle the renderer and Electron code in `dist` |
 | `pnpm package:win` | Assemble a Windows folder with archive integrity verification |
@@ -171,6 +197,8 @@ The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framew
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. Site permission requests, including camera, location and microphone, are currently denied. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.5.0 source](https://github.com/IGotMikuPoster/Elysium/tree/604d2e03495ede4cbbffdf1c01f4fe8455530591) for the first Reader mode and offline reading list.
 
 [View the 0.4.0 source](https://github.com/IGotMikuPoster/Elysium/tree/f82024ee988598df86ae696ab21f8fff99aba6d0) for the first local address suggestions, instant answers and isolated Windows test desktops.
 

@@ -179,7 +179,7 @@ function Address({ tab, state }: { tab: Tab; state: State }) {
   const input = useRef<HTMLInputElement>(null)
   const blocking =
     state.prefs.adBlock && (!tab.url || !state.prefs.allowedSites.includes(new URL(tab.url).hostname))
-  const starred = state.prefs.bookmarks.some((item) => item.url === tab.url)
+  const starred = state.starred
   useEffect(
     () =>
       window.elysium.onSignal((signal) => {
@@ -407,7 +407,41 @@ function Home({
           <i className="divider" />
           <Omnibox field={search} home state={state} />
         </div>
-        {prefs.links && (
+        {prefs.links && prefs.favoriteShortcuts && (
+          <div className="shortcuts" aria-label="Favorite bookmarks">
+            {state.favoriteLinks.map((link) => (
+              <button
+                className="launch"
+                key={link.url}
+                title={link.title + ' · ' + link.url}
+                onClick={(event) =>
+                  send({ type: 'navigate', value: link.url, target: event.ctrlKey ? 'new' : undefined })
+                }
+                onAuxClick={(event) => {
+                  if (event.button === 1) send({ type: 'navigate', value: link.url, target: 'new' })
+                }}
+              >
+                <span className="tile">
+                  <SiteIcon url={link.url} />
+                </span>
+                <span>
+                  <bdi>{link.title}</bdi>
+                </span>
+              </button>
+            ))}
+            <button
+              className="launch add"
+              title="Manage favorite bookmarks"
+              onClick={() => panel('bookmarks')}
+            >
+              <span className="tile">
+                <Bookmark />
+              </span>
+              <span>Library</span>
+            </button>
+          </div>
+        )}
+        {prefs.links && !prefs.favoriteShortcuts && (
           <div className="shortcuts">
             {prefs.shortcuts.map((link, index) => (
               <div key={index} className="shortcut">
@@ -497,7 +531,14 @@ function Browser() {
     setMessage('')
   }, [state?.space, state?.active])
   useEffect(() => {
-    const stop = window.elysium.onState(setState)
+    const stop = window.elysium.onState((next) =>
+      setState((previous) => {
+        if (!next.reuseBookmarks || previous?.space !== next.space || previous.panel !== next.panel)
+          return next
+        const { bookmarks, bookmarkFolders } = previous.prefs
+        return { ...next, prefs: { ...next.prefs, bookmarks, bookmarkFolders } }
+      }),
+    )
     let timer: ReturnType<typeof setTimeout>
     const signals = window.elysium.onSignal((event) => {
       if (event.type !== 'message') return
@@ -550,7 +591,7 @@ function Browser() {
             </button>
           </div>
         )}
-        {covered && <Panels key={state.panel!} state={state} tab={tab} index={index} />}
+        {covered && <Panels key={state.space + state.panel!} state={state} tab={tab} index={index} />}
       </div>
     </div>
   )

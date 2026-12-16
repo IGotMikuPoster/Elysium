@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import { engines, siteURL, themes, type Panel, type Preferences, type State, type Tab } from './shared.ts'
 import { IconButton, SiteIcon, panel, send } from './common.tsx'
+import { Bookmarks } from './bookmarks.tsx'
 import { ReaderPanel } from './reader.tsx'
 import { Spaces } from './spaces.tsx'
 import { Commands } from './commands.tsx'
@@ -165,6 +166,7 @@ function Themes({ prefs }: { prefs: Preferences }) {
         [
           ['glow', 'Background glow'],
           ['links', 'Show shortcuts'],
+          ['favoriteShortcuts', 'Use favorites as shortcuts'],
           ['clock', 'Show date and time'],
         ] as const
       ).map(([key, title]) => (
@@ -173,6 +175,7 @@ function Themes({ prefs }: { prefs: Preferences }) {
           <input
             type="checkbox"
             role="switch"
+            disabled={key === 'favoriteShortcuts' && !prefs.links}
             checked={prefs[key]}
             onChange={(event) => send({ type: 'pref', key, value: event.target.checked })}
           />
@@ -222,15 +225,9 @@ function EditShortcut({ prefs, index }: { prefs: Preferences; index: number }) {
   )
 }
 
-export function Library({
-  state,
-  type,
-}: {
-  state: State
-  type: 'bookmarks' | 'history' | 'tabs' | 'downloads'
-}) {
+export function Library({ state, type }: { state: State; type: 'history' | 'tabs' | 'downloads' }) {
   const [q, setQ] = useState('')
-  const entries = type === 'tabs' ? state.tabs : type === 'bookmarks' ? state.prefs.bookmarks : state.history
+  const entries = type === 'tabs' ? state.tabs : state.history
   const hits = entries.filter((item) => (item.title + ' ' + item.url).toLowerCase().includes(q.toLowerCase()))
   function open(item: (typeof entries)[number]) {
     if ('id' in item) send({ type: 'select', id: Number(item.id) })
@@ -301,24 +298,12 @@ export function Library({
                 <X />
               </IconButton>
             )}
-            {type === 'bookmarks' && (
-              <IconButton
-                title="Remove bookmark"
-                onClick={() => send({ type: 'unbookmark', value: item.url })}
-              >
-                <Trash2 />
-              </IconButton>
-            )}
           </div>
         ))}
         {!hits.length && (
           <div className="empty">
             {type === 'history' ? <Clock3 /> : <Search />}
-            {q
-              ? 'No matches'
-              : type === 'bookmarks'
-                ? 'Press Ctrl + D to bookmark a page'
-                : 'No pages visited this session'}
+            {q ? 'No matches' : 'No pages visited this session'}
           </div>
         )}
       </div>
@@ -399,6 +384,7 @@ export function Panels({ state, tab, index }: { state: State; tab: Tab; index: n
   const type = state.panel
   if (!type || type === 'find') return null
   if (type === 'reader' || type === 'readingList') return <ReaderPanel state={state} />
+  if (type === 'bookmarks') return <Bookmarks state={state} />
   if (type === 'commands') return <Commands state={state} active={tab} items={items} />
   if (type === 'tabs') return <TabCanvas state={state} list={<Library state={state} type="tabs" />} />
   const [title, Icon] =

@@ -40,6 +40,14 @@ The reading list works without a network connection. Following links and opening
 
 Remove an offline copy using the trash icon in **Reading list**, then choose **Remove**. Clearing browsing data leaves explicit saves intact. Unreadable files are reported and left on disk. Deleting a copy does not erase backups.
 
+## Bookmarks and file transfer
+
+Regular bookmarks, folders, favorite flags and notes are stored in plain text in `preferences.json`. All regular Spaces share this library. The most recent change can be undone from memory until the next edit or restart. Private starts with an empty library and disables file import and export.
+
+**Import** reads a UTF-8 bookmarks HTML file selected in the native file picker. Elysium parses text and link attributes locally without loading it as a website or requesting the linked pages. Review the preview before adding the links. The browser only accepts HTTP and HTTPS addresses without embedded usernames or passwords. Check the destination before opening an unfamiliar bookmark.
+
+**Export** writes the complete library, including titles, folder names, favorite flags, notes and full addresses, as readable HTML. Addresses may contain search terms, private links or personal information. Review the file before sharing it. Password vault entries, browsing history and saved article text are excluded.
+
 ## Filtering and local search
 
 Elysium uses bundled network and cosmetic rules. It matches requests in the browser process, without uploading browsing details to a filter service. It applies ordinary hiding CSS in the main document and does not execute filter scriptlets. The main-frame URL restriction stays in effect with filtering disabled.

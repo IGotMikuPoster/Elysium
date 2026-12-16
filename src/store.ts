@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
+import { loadBookmarks } from './bookmark-model.ts'
 import { readerSettings } from './reading.ts'
 import { defaults, engines, themes, webURL, type Preferences, type Link } from './shared.ts'
 
@@ -35,10 +36,10 @@ export function loadPrefs(file: string): Preferences {
           ),
         ),
       )
-    for (const key of ['adBlock', 'glow', 'clock', 'links'] as const)
+    for (const key of ['adBlock', 'glow', 'clock', 'links', 'favoriteShortcuts'] as const)
       if (typeof data[key] === 'boolean') prefs[key] = data[key]
     if (Array.isArray(data.shortcuts)) prefs.shortcuts = data.shortcuts.filter(isLink).slice(0, 7)
-    if (Array.isArray(data.bookmarks)) prefs.bookmarks = data.bookmarks.filter(isLink)
+    Object.assign(prefs, loadBookmarks(data))
   } catch {
     /* Start with usable defaults for a damaged preferences file. */
   }

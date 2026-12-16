@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowLeftRight,
@@ -91,6 +91,8 @@ function choices(
       command: { type: 'copyLink' },
     })
   if (paired) actions.push({ title: 'Swap sides', icon: ArrowLeftRight, command: { type: 'swap' } })
+  const normalized = query.trim().toLowerCase()
+  if (!normalized) return actions
   const pages: Choice[] = state.tabs
     .filter((tab) => tab.id !== active.id)
     .map((tab) => ({
@@ -107,21 +109,21 @@ function choices(
       hint: 'switch tab space',
       command: { type: 'jumpTab', id: tab.id },
     })
+  const saved = new Map(state.prefs.bookmarks.map((item) => [item.url, item]))
   const known = new Set([...state.tabs, ...state.otherTabs].map((tab) => tab.url))
   for (const entry of [...state.prefs.bookmarks, ...state.history]) {
     if (known.has(entry.url)) continue
     known.add(entry.url)
-    const bookmark = state.prefs.bookmarks.includes(entry)
+    const bookmark = saved.get(entry.url)
     pages.push({
       title: entry.title,
       url: entry.url,
       icon: bookmark ? Bookmark : History,
-      badge: bookmark ? 'Bookmark' : 'History',
+      badge: bookmark ? (bookmark.favorite ? 'Favorite' : 'Bookmark') : 'History',
+      hint: bookmark ? [bookmark.folder?.join(' '), bookmark.note, 'bookmark'].join(' ') : undefined,
       command: { type: 'navigate', value: entry.url },
     })
   }
-  const normalized = query.trim().toLowerCase()
-  if (!normalized) return actions
   const words = normalized.split(/\s+/)
   const results = [...actions, ...pages].filter((item) => {
     const searchable = [item.title, item.hint, item.url, item.badge].join(' ').toLowerCase()
@@ -148,7 +150,7 @@ export function Commands({
   const [query, setQuery] = useState('')
   const [cursor, setCursor] = useState(0)
   const list = useRef<HTMLDivElement>(null)
-  const results = choices(state, active, items, query)
+  const results = useMemo(() => choices(state, active, items, query), [state, active, items, query])
   const index = Math.max(0, Math.min(cursor, results.length - 1))
   useLayoutEffect(() => {
     list.current?.children[index]?.scrollIntoView({ block: 'nearest' })

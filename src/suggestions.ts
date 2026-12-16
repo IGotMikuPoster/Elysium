@@ -4,7 +4,7 @@ import {
   siteURL,
   type State,
   type Engine,
-  type Link,
+  type Bookmark,
   type SearchData,
 } from './shared.ts'
 import { instantAnswer } from './answers.ts'
@@ -29,61 +29,89 @@ export type Choice = {
   id?: number
   engine?: Engine
 }
-type Candidate = Link & { kind: Category; id?: number; spaceName?: string }
+type Source = Bookmark & { id?: number; spaceName?: string }
+type Candidate = { key: string; host: string; title: string; score: number; item: Choice }
 type Context = Pick<State, 'tabs' | 'prefs' | 'active' | 'space' | 'spaces'>
-const fold = (value: string) => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
 const labels = { tab: 'Switch tab', bookmark: 'Bookmark', history: 'History', shortcut: 'Shortcut' }
+const scores = { tab: 100, bookmark: 60, shortcut: 40, history: 20 }
+const indexes = new WeakMap<Bookmark[], { space: string; rows: Candidate[] }>()
 
-function localResults(query: string, state: Context, data: SearchData, filter?: Category): Choice[] {
-  if (query.length > 256) return []
-  const candidates: Candidate[] = []
-  const privateMode = state.space === 'private'
-  if (!filter || filter === 'tab') {
-    for (const tab of state.tabs)
-      if (tab.id !== state.active && tab.url) candidates.push({ ...tab, kind: 'tab' })
-    if (!privateMode) for (const tab of data.otherTabs) candidates.push({ ...tab, kind: 'tab' })
-  }
-  if (!filter || filter === 'bookmark')
-    for (const entry of state.prefs.bookmarks) candidates.push({ ...entry, kind: 'bookmark' })
-  if (!filter && query && state.prefs.links)
-    for (const entry of state.prefs.shortcuts) candidates.push({ ...entry, kind: 'shortcut' })
-  if (!privateMode && (!filter || filter === 'history'))
-    for (const entry of data.history) candidates.push({ ...entry, kind: 'history' })
-  const words = fold(query).split(/\s+/).filter(Boolean).slice(0, 12)
-  const ranked: { score: number; item: Choice }[] = []
-  const current = state.tabs.find((tab) => tab.id === state.active)?.url
-  for (const entry of candidates) {
-    if (!filter && entry.url === current) continue
-    const url = new URL(entry.url)
-    const address = url.host + (url.pathname === '/' ? '' : url.pathname)
-    const host = fold(url.hostname.replace(/^www\./, ''))
-    const title = fold(entry.title)
-    const key = title + ' ' + fold(address) + ' ' + fold(entry.spaceName ?? '')
-    if (!words.every((word) => key.includes(word))) continue
-    let score = { tab: 100, bookmark: 60, shortcut: 40, history: 20 }[entry.kind]
-    for (const word of words) {
-      if (host === word || title === word) score += 60
-      else if (host.startsWith(word) || title.startsWith(word)) score += 35
-    }
-    const item: Choice = {
-      kind: entry.kind,
+function fold(value: string) {
+  const lower = value.toLowerCase()
+  return /[^\x00-\x7f]/.test(lower) ? lower.normalize('NFD').replace(/\p{M}/gu, '') : lower
+}
+
+function candidate(entry: Source, kind: Category): Candidate {
+  const url = new URL(entry.url)
+  const address = url.host + (url.pathname === '/' ? '' : url.pathname)
+  const title = fold(entry.title)
+  const favorite = kind === 'bookmark' && entry.favorite
+  const extra =
+    kind === 'bookmark' ? (entry.folder?.join('/') ?? '') + ' ' + (entry.note ?? '') : (entry.spaceName ?? '')
+  return {
+    key: title + ' ' + fold(address + ' ' + extra),
+    host: url.hostname.replace(/^www\./, ''),
+    title,
+    score: scores[kind] + (favorite ? 12 : 0),
+    item: {
+      kind,
       id: entry.id,
       value: entry.url,
       title: entry.title || url.host,
       caption: address,
-      badge: entry.spaceName ? 'Switch · ' + entry.spaceName : labels[entry.kind],
+      badge: entry.spaceName ? 'Switch · ' + entry.spaceName : favorite ? 'Favorite' : labels[kind],
+    },
+  }
+}
+
+// Each focus receives an immutable snapshot. Release the index with the snapshot.
+function bookmarkIndex(bookmarks: Bookmark[], space: string) {
+  const cached = indexes.get(bookmarks)
+  if (cached?.space === space) return cached.rows
+  const rows = bookmarks.map((entry) => candidate(entry, 'bookmark'))
+  indexes.set(bookmarks, { space, rows })
+  return rows
+}
+
+function localResults(query: string, state: Context, data: SearchData, filter?: Category): Choice[] {
+  if (query.length > 256) return []
+  const privateMode = state.space === 'private'
+  const words = fold(query).split(/\s+/).filter(Boolean).slice(0, 12)
+  const ranked: { score: number; item: Choice }[] = []
+  const current = state.tabs.find((tab) => tab.id === state.active)?.url
+
+  function consider({ item, key, host, title, score }: Candidate) {
+    if (!filter && item.value === current) return
+    for (const word of words) {
+      if (!key.includes(word)) return
+      if (host === word || title === word) score += 60
+      else if (host.startsWith(word) || title.startsWith(word)) score += 35
+    }
+    // Keep only visible rows. Equal scores retain their original order.
+    if (ranked.length === 7 && score <= ranked[6].score) return
+    if (filter !== 'tab') {
+      const duplicate = ranked.findIndex((row) => row.item.value === item.value)
+      if (duplicate >= 0) {
+        if (ranked[duplicate].score >= score) return
+        ranked.splice(duplicate, 1)
+      }
     }
     ranked.push({ score, item })
+    ranked.sort((a, b) => b.score - a.score)
+    if (ranked.length > 7) ranked.pop()
   }
-  const seen = new Set<string>()
-  const rows: Choice[] = []
-  for (const { item } of ranked.sort((a, b) => b.score - a.score)) {
-    if (seen.has(item.value) && !(filter === 'tab' && item.kind === 'tab')) continue
-    seen.add(item.value)
-    rows.push(item)
-    if (rows.length === 7) break
+
+  if (!filter || filter === 'tab') {
+    for (const tab of state.tabs) if (tab.id !== state.active && tab.url) consider(candidate(tab, 'tab'))
+    if (!privateMode) for (const tab of data.otherTabs) consider(candidate(tab, 'tab'))
   }
-  return rows
+  if (!filter || filter === 'bookmark')
+    for (const row of bookmarkIndex(data.bookmarks ?? state.prefs.bookmarks, state.space)) consider(row)
+  if (!filter && query && state.prefs.links && !state.prefs.favoriteShortcuts)
+    for (const entry of state.prefs.shortcuts) consider(candidate(entry, 'shortcut'))
+  if (!privateMode && (!filter || filter === 'history'))
+    for (const entry of data.history) consider(candidate(entry, 'history'))
+  return ranked.map(({ item }) => ({ ...item }))
 }
 
 export function suggestions(input: string, state: Context, data: SearchData): Choice[] {

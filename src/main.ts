@@ -15,6 +15,7 @@ import {
 import { join } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
+import { BookmarkManager } from './bookmark-manager.ts'
 import { Tabs } from './tabs.ts'
 import { AdBlocker } from './blocker.ts'
 import { readCatalog, SessionStore, spaceName, validPosition, type SessionLayout } from './sessions.ts'
@@ -30,6 +31,8 @@ import {
   themes,
   spaceIcons,
   type SpaceMeta,
+  type BookmarkRequest,
+  type BookmarkResult,
   type ReadingRequest,
   type ReadingResult,
   type Article,
@@ -52,6 +55,7 @@ const files = new Map([
   ['/index.html', 'text/html'],
   ['/ui.js', 'text/javascript'],
   ['/ui.css', 'text/css'],
+  ['/bookmarks.css', 'text/css'],
   ['/reader.css', 'text/css'],
   ['/manrope.woff2', 'font/woff2'],
   ['/mark.svg', 'image/svg+xml'],
@@ -161,10 +165,17 @@ async function start() {
     },
   })
   const chrome = win.webContents
-  type Environment = { web: Electron.Session; prefs: Preferences; blocker: AdBlocker; downloads: Download[] }
+  type Environment = {
+    manager: BookmarkManager
+    web: Electron.Session
+    prefs: Preferences
+    blocker: AdBlocker
+    downloads: Download[]
+  }
   const regular: Environment = {
     web,
     prefs: normalPrefs,
+    manager: new BookmarkManager(normalPrefs, update, prefsPath),
     blocker: new AdBlocker(web, normalPrefs, update),
     downloads,
   }
@@ -211,7 +222,11 @@ async function start() {
     win.close()
   })
 
-  function state(): State {
+  // Page titles, network counters and downloads can change many times a second.
+  // Keep the last immutable library snapshot while the same panel stays open.
+  let sentLibrary:
+    (Pick<Preferences, 'bookmarks' | 'bookmarkFolders'> & { space: string; panel: Panel }) | undefined
+  function state(full = false): State {
     const { prefs, blocker, downloads } = current()
     return {
       spaces: tabs.summaries(),
@@ -225,7 +240,16 @@ async function start() {
       split: tabs.split,
       protection: blocker.snapshot(tabs.active.home ? undefined : tabs.contents, panel === 'blocker'),
       maximized: win.isMaximized(),
-      prefs: { ...prefs, theme: tabs.space.theme },
+      prefs: {
+        ...prefs,
+        theme: tabs.space.theme,
+        bookmarks: full || panel === 'bookmarks' || panel === 'commands' ? prefs.bookmarks : [],
+        bookmarkFolders: full || panel === 'bookmarks' ? prefs.bookmarkFolders : [],
+      },
+      starred: !tabs.active.home && current().manager.starred(tabs.active.url),
+      bookmarkUndo: current().manager.canUndo,
+      favoriteLinks:
+        tabs.active.home && prefs.links && prefs.favoriteShortcuts ? current().manager.favoriteLinks : [],
       panel,
       downloads,
       history: panel === 'history' || panel === 'commands' ? tabs.history : [],
@@ -254,7 +278,21 @@ async function start() {
     }
     layout()
     if (catalog.restore && !restorePaused && !restoreError) sessions.schedule(() => tabs.layouts())
-    chrome.send('state', state())
+    const next = state()
+    if (panel === 'bookmarks' || panel === 'commands') {
+      const { bookmarks, bookmarkFolders } = current().prefs
+      if (
+        sentLibrary?.panel === panel &&
+        sentLibrary.space === next.space &&
+        sentLibrary.bookmarks === bookmarks &&
+        sentLibrary.bookmarkFolders === bookmarkFolders
+      ) {
+        next.reuseBookmarks = true
+        next.prefs.bookmarks = []
+        next.prefs.bookmarkFolders = []
+      } else sentLibrary = { panel, space: next.space, bookmarks, bookmarkFolders }
+    } else sentLibrary = undefined
+    chrome.send('state', next)
   }
   function signal(event: Signal) {
     if (!chrome.isDestroyed()) chrome.send('signal', event)
@@ -270,6 +308,10 @@ async function start() {
     if (next === 'find' && (tabs.active.home || tabs.active.error)) return
     const previous = panel
     if (previous !== next) {
+      if (previous === 'bookmarks') {
+        regular.manager.dismiss()
+        temporary?.manager.dismiss()
+      }
       readingSource =
         next === 'reader' || next === 'readingList'
           ? { id: tabs.active.id, url: tabs.active.url, space: tabs.space.id }
@@ -310,13 +352,18 @@ async function start() {
       const privateWeb = session.fromPartition('private-' + randomUUID(), { cache: false })
       restrict(privateWeb)
       const prefs = {
-        ...structuredClone(normalPrefs),
-        bookmarks: [],
+        ...structuredClone({ ...normalPrefs, bookmarks: [], bookmarkFolders: [] }),
         allowedSites: [],
         adBlock: true,
         theme: 'Graphite' as const,
       }
-      temporary = { web: privateWeb, prefs, blocker: new AdBlocker(privateWeb, prefs, update), downloads: [] }
+      temporary = {
+        web: privateWeb,
+        prefs,
+        manager: new BookmarkManager(prefs, update),
+        blocker: new AdBlocker(privateWeb, prefs, update),
+        downloads: [],
+      }
       watchDownloads(privateWeb, temporary.downloads)
     }
     vault.lock()
@@ -355,10 +402,33 @@ async function start() {
   ipcMain.handle('searchData', (event, id) => {
     if (!trusted(event) || id !== tabs.active.id || closing) return { otherTabs: [], history: [] }
     if (panel) changePanel(null, false)
-    if (tabs.privateMode) return { otherTabs: [], history: [] }
-    return { otherTabs: tabs.otherTabs(), history: tabs.history }
+    const bookmarks = current().prefs.bookmarks
+    if (tabs.privateMode) return { otherTabs: [], history: [], bookmarks }
+    return { otherTabs: tabs.otherTabs(), history: tabs.history, bookmarks }
   })
-  ipcMain.handle('state', (event) => (trusted(event) ? state() : null))
+  ipcMain.handle('state', (event) => (trusted(event) ? state(true) : null))
+  ipcMain.handle('bookmarks', async (event, request: BookmarkRequest): Promise<BookmarkResult> => {
+    if (!trusted(event) || !request || closing || panel !== 'bookmarks')
+      return { error: 'Open Bookmarks first.' }
+    const manager = current().manager
+    return manager.run(request, {
+      pages: tabs.pages,
+      openTab: (url) => tabs.add(url, false),
+      async pickFile(save) {
+        const filters = [{ name: 'Bookmarks HTML', extensions: ['html', 'htm'] }]
+        const result = save
+          ? await dialog.showSaveDialog(win, {
+              title: 'Export bookmarks',
+              defaultPath: 'Elysium Bookmarks.html',
+              filters,
+              properties: ['showOverwriteConfirmation'],
+            })
+          : await dialog.showOpenDialog(win, { title: 'Import bookmarks', filters, properties: ['openFile'] })
+        if (result.canceled || closing || panel !== 'bookmarks' || manager !== current().manager) return
+        return 'filePaths' in result ? result.filePaths[0] : result.filePath
+      },
+    })
+  })
   ipcMain.on('command', (event, cmd: Command) => {
     if (trusted(event) && cmd) command(cmd)
   })
@@ -659,7 +729,10 @@ async function start() {
         else if (key === 'theme' && themes.includes(value as typeof prefs.theme)) {
           tabs.space.theme = prefs.theme = value as typeof prefs.theme
           if (!tabs.privateMode) saveCatalog()
-        } else if ((key === 'clock' || key === 'links' || key === 'glow') && typeof value === 'boolean')
+        } else if (
+          (key === 'clock' || key === 'links' || key === 'glow' || key === 'favoriteShortcuts') &&
+          typeof value === 'boolean'
+        )
           prefs[key] = value
         save()
         return
@@ -680,16 +753,10 @@ async function start() {
       case 'bookmark': {
         const { url, title, home } = tabs.active
         if (!webURL(url) || home) return changePanel('bookmarks')
-        const index = prefs.bookmarks.findIndex((item) => item.url === url)
-        if (index < 0) prefs.bookmarks.unshift({ title: (title || url).slice(0, 256), url })
-        else prefs.bookmarks.splice(index, 1)
-        save()
+        const result = current().manager.toggle(url, title)
+        if (result.error || result.message) message(result.error || result.message!)
         return
       }
-      case 'unbookmark':
-        prefs.bookmarks = prefs.bookmarks.filter((item) => item.url !== cmd.value)
-        save()
-        return
       case 'clearData':
         if (panel === 'menu' && !tabs.privateMode) void clearData()
         return
@@ -826,6 +893,7 @@ async function start() {
       (key === 'escape' || (control && ['f', '=', '+', '-', '0'].includes(key)))
     )
       return
+    if (panel === 'bookmarks' && (key === 'escape' || (control && ['f', 'z'].includes(key)))) return
     if (key === 'f9') cmd = { type: 'panel', panel: panel === 'reader' ? null : 'reader' }
     if (control && !input.alt) {
       const byKey: Record<string, Panel> = {

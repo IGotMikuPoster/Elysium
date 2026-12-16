@@ -12,6 +12,33 @@ export type SpaceIcon = (typeof spaceIcons)[number]
 export type SpaceMeta = { id: string; name: string; icon: SpaceIcon; theme: Theme }
 export type SpaceSummary = SpaceMeta & { count: number; playing: boolean }
 export type Link = { title: string; url: string }
+export type Bookmark = Link & { folder?: string[]; favorite?: boolean; note?: string }
+export type BookmarkLibrary = { bookmarks: Bookmark[]; bookmarkFolders: string[][] }
+export type BookmarkEdit =
+  | { type: 'edit'; original?: string; bookmark: Bookmark }
+  | { type: 'move'; urls: string[]; folder: string[] }
+  | { type: 'favorite'; urls: string[]; value: boolean }
+  | { type: 'remove'; urls: string[] }
+  | { type: 'createFolder' | 'removeFolder'; path: string[] }
+  | { type: 'renameFolder'; path: string[]; name: string }
+export type BookmarkRequest =
+  | BookmarkEdit
+  | { type: 'undo' | 'importFile' | 'commitImport' | 'cancelImport' | 'exportFile' }
+  | { type: 'saveTabs'; folder: string[] }
+  | { type: 'openTabs'; urls: string[] }
+export type ImportSummary = {
+  added: number
+  folders: number
+  duplicates: number
+  skipped: number
+  sample: Bookmark[]
+}
+export type BookmarkResult = {
+  error?: string
+  message?: string
+  preview?: ImportSummary
+  cancelled?: boolean
+}
 export type Protection = {
   blocked: number
   total: number
@@ -44,7 +71,7 @@ export type ReadingResult = {
   error?: string
   unreadable?: number
 }
-export type Preferences = {
+export type Preferences = BookmarkLibrary & {
   reader: ReaderSettings
   adBlock: boolean
   allowedSites: string[]
@@ -53,8 +80,8 @@ export type Preferences = {
   glow: boolean
   clock: boolean
   links: boolean
+  favoriteShortcuts: boolean
   shortcuts: Link[]
-  bookmarks: Link[]
 }
 export const defaults: Preferences = {
   reader: defaultReader,
@@ -65,7 +92,9 @@ export const defaults: Preferences = {
   glow: true,
   clock: true,
   links: true,
+  favoriteShortcuts: false,
   bookmarks: [],
+  bookmarkFolders: [],
   shortcuts: [
     { title: 'YouTube', url: 'https://www.youtube.com/' },
     { title: 'GitHub', url: 'https://github.com/' },
@@ -170,6 +199,10 @@ export type Panel =
   | 'find'
 export type VaultStatus = 'unavailable' | 'new' | 'locked' | 'open'
 export type State = {
+  starred: boolean
+  favoriteLinks: Link[]
+  bookmarkUndo: boolean
+  reuseBookmarks?: boolean
   spaces: SpaceSummary[]
   space: string
   restoreTabs: boolean
@@ -188,7 +221,7 @@ export type State = {
   vault: VaultStatus
   matches: string
 }
-export type SearchData = Pick<State, 'otherTabs' | 'history'>
+export type SearchData = Pick<State, 'otherTabs' | 'history'> & { bookmarks?: Bookmark[] }
 export type Command =
   | { type: 'readerSettings'; value: ReaderSettings }
   | { type: 'suggest'; id: number; height: number }
@@ -230,12 +263,12 @@ export type Command =
   | { type: 'ratio'; value: number }
   | { type: 'reorder'; from: number; to: number }
   | { type: 'pane'; id: number; value?: string }
-  | { type: 'unbookmark' | 'cancelDownload'; value: string }
+  | { type: 'cancelDownload'; value: string }
   | { type: 'panel'; panel: Panel | null }
   | { type: 'siteRule'; host: string; allow: boolean }
   | {
       type: 'pref'
-      key: keyof Omit<Preferences, 'bookmarks' | 'shortcuts' | 'allowedSites' | 'reader'>
+      key: keyof Omit<Preferences, 'bookmarks' | 'bookmarkFolders' | 'shortcuts' | 'allowedSites' | 'reader'>
       value: string | boolean
     }
   | { type: 'shortcut'; index: number; link?: Link }
@@ -250,6 +283,7 @@ export type VaultResult = { error?: string; entries?: Login[]; password?: string
 export type Signal = { type: 'location' } | { type: 'message'; text: string }
 export interface Bridge {
   state(): Promise<State>
+  bookmarks(request: BookmarkRequest): Promise<BookmarkResult>
   reading(request: ReadingRequest): Promise<ReadingResult>
   searchData(id: number): Promise<SearchData>
   send(command: Command): void
