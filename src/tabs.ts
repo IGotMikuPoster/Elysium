@@ -17,7 +17,10 @@ import { cleanLink, httpsOrigin, webURL, type Tab, type Split, type Login, type 
 
 import type { SpaceMeta } from './shared.ts'
 import type { Catalog, SessionLayout } from './sessions.ts'
-import { CHROME_HEIGHT, clampRatio, moveTab, panes } from './workspace.ts'
+import { CHROME_HEIGHT, clampRatio, panes } from './workspace.ts'
+import { tabColors, type TabGroup, type GroupChange, type GroupResult } from './shared.ts'
+import { changeGroup, uniqueGroupName, type GroupState } from './group-actions.ts'
+import { groupName, reorderGrouped, tidyGroups } from './tab-groups.ts'
 
 type Page = {
   id: number
@@ -30,22 +33,22 @@ type Page = {
   pinned: boolean
   muted: boolean
   position?: Tab['position']
+  group?: string
 }
 
-type Group = {
+type SpaceState = GroupState<Page> & {
   meta: SpaceMeta
-  pages: Page[]
   active: Page
   split: Split | null
   history: Link[]
-  closed: Pick<Page, 'url' | 'parent' | 'pinned' | 'muted'>[]
+  closed: (Pick<Page, 'url' | 'parent' | 'pinned' | 'muted' | 'group'> & { lastGroup?: TabGroup })[]
 }
 
 export class Tabs {
   private environment: () => { web: Session; blocker: AdBlocker }
   private endPrivate: () => void
-  private groups = new Map<string, Group>()
-  private current!: Group
+  private groups = new Map<string, SpaceState>()
+  private current!: SpaceState
   private host: BrowserWindow
   private changed: () => void
   private input: (event: Electron.Event, input: Input) => void
@@ -57,6 +60,24 @@ export class Tabs {
   private focusChanged: () => void
   get space() {
     return this.current.meta
+  }
+  get tabGroups() {
+    return this.current.tabGroups
+  }
+  get groupUndo() {
+    return !!this.current.groupUndo
+  }
+  updateGroup(request: GroupChange): GroupResult {
+    if (request.type === 'newTab') {
+      const group = this.tabGroups.find((g) => g.id === request.id)
+      if (!group) return { error: 'This group is no longer available.' }
+      group.collapsed = false
+      this.add('', true, undefined, false, false, group.id)
+      return {}
+    }
+    const result = changeGroup(this.current, request)
+    if (!result.error) this.changed()
+    return result
   }
   get privateMode() {
     return this.space.id === 'private'
@@ -105,14 +126,22 @@ export class Tabs {
     return { id: this.nextId++, url: '', title: '', home: true, pinned: false, muted: false }
   }
 
-  private makeGroup(meta: SpaceMeta, layout?: SessionLayout): Group {
+  private makeGroup(meta: SpaceMeta, layout?: SessionLayout): SpaceState {
     const pages = layout?.pages.map((page) => ({
       ...page,
       title: page.url ? new URL(page.url).hostname : '',
       home: !page.url,
     })) ?? [this.blank()]
     const active = pages.find((page) => page.id === layout?.active) ?? pages[0]
-    const group = { meta, pages, active, split: layout?.split ?? null, history: [], closed: [] }
+    const group: SpaceState = {
+      meta,
+      pages,
+      active,
+      tabGroups: layout?.tabGroups ?? [],
+      split: layout?.split ?? null,
+      history: [],
+      closed: [],
+    }
     this.groups.set(meta.id, group)
     return group
   }
@@ -145,6 +174,7 @@ export class Tabs {
           .filter((page) => !page.home)
           .map((page) => ({
             spaceName: group.meta.name,
+            groupName: group.tabGroups.find((g) => g.id === page.group)?.name,
             id: page.id,
             title: page.title || page.url,
             url: page.url,
@@ -171,7 +201,9 @@ export class Tabs {
         id: group.meta.id,
         active: group.active.id,
         split: group.split,
-        pages: group.pages.map(({ id, url, parent, pinned, muted, position, home }) => ({
+        tabGroups: group.tabGroups,
+        pages: group.pages.map(({ id, url, parent, pinned, muted, position, home, group }) => ({
+          group,
           id,
           url: home ? '' : url,
           parent,
@@ -206,8 +238,18 @@ export class Tabs {
     const source = this.groups.get(id)
     if (!source || source === target || id === 'private') return
     this.groups.delete(id)
-    target.pages.push(...source.pages)
-    target.pages.sort((a, b) => Number(b.pinned) - Number(a.pinned))
+    target.groupUndo = undefined
+    const remap = new Map<string, string>()
+    for (const group of source.tabGroups) {
+      const id = randomUUID()
+      remap.set(group.id, id)
+      target.tabGroups.push({ ...group, id, name: uniqueGroupName(group.name, target.tabGroups) })
+    }
+    for (const page of source.pages) {
+      if (page.group) page.group = remap.get(page.group)
+      target.pages.push(page)
+    }
+    tidyGroups(target.pages, target.tabGroups)
     if (source === this.current) {
       target.active = source.active
       if (source.split) target.split = source.split
@@ -220,6 +262,9 @@ export class Tabs {
     const target = this.groups.get(space)
     if (!page || !target || target === this.current || space === 'private' || this.privateMode) return
     this.pages.splice(this.pages.indexOf(page), 1)
+    this.current.groupUndo = target.groupUndo = undefined
+    page.group = undefined
+    tidyGroups(this.pages, this.tabGroups)
     for (const child of this.pages) if (child.parent === id) child.parent = page.parent
     page.parent = undefined
     page.position = undefined
@@ -247,6 +292,7 @@ export class Tabs {
     const history = wc?.navigationHistory
     return {
       id: page.id,
+      group: page.group,
       parent: page.parent,
       position: page.position,
       parked: !page.home && !page.view,
@@ -464,7 +510,15 @@ export class Tabs {
     return wc
   }
 
-  add(url = '', foreground = true, parent?: number, pinned = false, muted = false) {
+  add(
+    url = '',
+    foreground = true,
+    parent?: number,
+    pinned = false,
+    muted = false,
+    group: string | undefined = parent ? this.get(parent)?.group : undefined,
+  ) {
+    this.current.groupUndo = undefined
     const page: Page = {
       id: this.nextId++,
       url: '',
@@ -472,9 +526,14 @@ export class Tabs {
       home: true,
       pinned,
       muted,
+      group: !pinned && this.tabGroups.some((item) => item.id === group) ? group : undefined,
       parent: parent && this.get(parent) ? parent : undefined,
     }
-    const position = pinned ? this.pages.filter((p) => p.pinned).length : this.pages.length
+    const position = pinned
+      ? this.pages.filter((p) => p.pinned).length
+      : page.group && this.pages.some((item) => item.group === page.group)
+        ? this.pages.findLastIndex((item) => item.group === page.group) + 1
+        : this.pages.length
     this.pages.splice(position, 0, page)
     if (foreground) {
       this.focusChanged()
@@ -485,11 +544,34 @@ export class Tabs {
     return page
   }
 
+  openFolder(title: string, links: Link[]): GroupResult {
+    if (!links.length || links.length > 100)
+      return { error: 'Choose a folder with 1–100 bookmarks, including subfolders.' }
+    if (links.some((link) => !webURL(link.url)))
+      return { error: 'One of these bookmarks has an invalid address.' }
+    const id = randomUUID()
+    const name = uniqueGroupName(groupName(title.slice(0, 36)) || 'Bookmarks', this.tabGroups)
+    const color = tabColors[this.tabGroups.length % tabColors.length]
+    this.tabGroups.push({ id, name, color, collapsed: links.length > 6 })
+    // Leave the background pages parked like restored tabs. Layout creates a
+    // native view only when the page is actually displayed.
+    const pages = links.map(({ url, title }) => ({ ...this.blank(), group: id, url, title, home: false }))
+    this.current.groupUndo = undefined
+    this.pages.push(...pages)
+    this.focusChanged()
+    this.active = pages[0]
+    this.changed()
+    return { group: id }
+  }
+
   togglePin(id: number) {
     const page = this.get(id)
     if (!page) return
     this.pages.splice(this.pages.indexOf(page), 1)
     page.pinned = !page.pinned
+    this.current.groupUndo = undefined
+    page.group = undefined
+    tidyGroups(this.pages, this.tabGroups)
     this.pages.splice(this.pages.filter((item) => item.pinned).length, 0, page)
     this.changed()
   }
@@ -503,7 +585,9 @@ export class Tabs {
   }
 
   reorder(from: number, to: number) {
-    moveTab(this.pages, from, to)
+    if (!this.get(from) || !this.get(to) || from === to) return
+    this.current.groupUndo = undefined
+    reorderGrouped(this.pages, this.tabGroups, from, to)
     this.changed()
   }
 
@@ -512,12 +596,33 @@ export class Tabs {
     if (page) this.add(page.home ? '' : page.url, true, page.id, false, page.muted)
   }
 
-  tabMenu(id: number) {
+  tabMenu(id: number, manage: (tab: number) => void) {
     const page = this.get(id)
     if (!page) return
     Menu.buildFromTemplate([
       { label: 'New linked tab', click: () => this.add('', true, id) },
       { label: 'Duplicate tab', click: () => this.duplicate(id) },
+      {
+        label: 'Move to group',
+        enabled: !page.pinned,
+        submenu: [
+          { label: 'New group…', click: () => manage(id) },
+          ...this.tabGroups.map((group) => ({
+            label: group.name.replaceAll('&', '&&'),
+            enabled: page.group !== group.id,
+            click: () => {
+              this.updateGroup({ type: 'move', ids: [id], group: group.id })
+            },
+          })),
+          {
+            label: 'Remove from group',
+            visible: !!page.group,
+            click: () => {
+              this.updateGroup({ type: 'move', ids: [id] })
+            },
+          },
+        ],
+      },
       {
         label: 'Move to Space',
         visible: !this.privateMode && this.groups.size > 1,
@@ -610,10 +715,23 @@ export class Tabs {
     if (index < 0) return
     if (this.privateMode && this.pages.length === 1) return this.endPrivate()
     const [page] = this.pages.splice(index, 1)
+    this.current.groupUndo = undefined
+    const lastGroup =
+      page.group && !this.pages.some((other) => other.group === page.group)
+        ? this.tabGroups.find((g) => g.id === page.group)
+        : undefined
+    tidyGroups(this.pages, this.tabGroups)
     const sibling = this.split?.ids.includes(id) ? this.split.ids.find((other) => other !== id) : undefined
     if (sibling) this.split = null
     if (page.url) {
-      this.closed.unshift({ url: page.url, pinned: page.pinned, muted: page.muted, parent: page.parent })
+      this.closed.unshift({
+        url: page.url,
+        pinned: page.pinned,
+        muted: page.muted,
+        parent: page.parent,
+        group: page.group,
+        lastGroup,
+      })
       this.closed.length = Math.min(20, this.closed.length)
     }
     for (const child of this.pages) if (child.parent === id) child.parent = page.parent
@@ -626,7 +744,11 @@ export class Tabs {
 
   reopen() {
     const page = this.closed.shift()
-    if (page) this.add(page.url, true, page.parent, page.pinned, page.muted)
+    if (!page) return
+    if (page.lastGroup) {
+      this.tabGroups.push({ ...page.lastGroup, name: uniqueGroupName(page.lastGroup.name, this.tabGroups) })
+    }
+    this.add(page.url, true, page.parent, page.pinned, page.muted, page.group ?? '')
   }
   clearHistory() {
     this.closed.length = 0
@@ -638,6 +760,8 @@ export class Tabs {
       group.split = null
       group.active = this.blank()
       group.pages = [group.active]
+      group.tabGroups = []
+      group.groupUndo = undefined
       group.history = []
       group.closed = []
     }

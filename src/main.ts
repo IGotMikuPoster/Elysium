@@ -42,6 +42,9 @@ import {
   type State,
   type Signal,
   type Panel,
+  type GroupChange,
+  type GroupIntent,
+  type GroupResult,
   type Download,
   type VaultCommand,
 } from './shared.ts'
@@ -56,6 +59,7 @@ const files = new Map([
   ['/ui.js', 'text/javascript'],
   ['/ui.css', 'text/css'],
   ['/bookmarks.css', 'text/css'],
+  ['/groups.css', 'text/css'],
   ['/reader.css', 'text/css'],
   ['/manrope.woff2', 'font/woff2'],
   ['/mark.svg', 'image/svg+xml'],
@@ -67,6 +71,7 @@ const panels: Panel[] = [
   'readingList',
   'menu',
   'spaces',
+  'groups',
   'commands',
   'blocker',
   'split',
@@ -136,6 +141,7 @@ async function start() {
       'Restore paused. Your saved tabs could not be opened. Restart to retry, or turn off restore to delete that session.'
   }
   let panel: Panel | null = null
+  let groupIntent: GroupIntent | undefined
   let suggestions: { id: number; height: number } | undefined
   let ready = false
   let closing = false
@@ -235,6 +241,9 @@ async function start() {
       restoreError,
       otherTabs: panel === 'commands' ? tabs.otherTabs() : [],
       restoreTabs: catalog.restore,
+      tabGroups: tabs.tabGroups,
+      groupUndo: tabs.groupUndo,
+      groupIntent,
       tabs: tabs.pages.map((page) => tabs.snapshot(page)),
       active: tabs.active.id,
       split: tabs.split,
@@ -300,7 +309,7 @@ async function start() {
   function message(text: string) {
     signal({ type: 'message', text })
   }
-  function changePanel(next: Panel | null, focusPage = true) {
+  function changePanel(next: Panel | null, focusPage = true, intent?: GroupIntent) {
     if (next === 'readingList' && tabs.privateMode)
       return message('Saved articles are unavailable in Private.')
     if (next === 'reader' && (tabs.active.home || tabs.active.error)) return message('Open an article first.')
@@ -320,6 +329,7 @@ async function start() {
       readingArticle = undefined
       readingId = undefined
     }
+    groupIntent = next === 'groups' ? intent : undefined
     panel = next
     if (previous === 'vault' && next !== 'vault') vault.lock()
     if (previous === 'find' && next !== 'find') tabs.find('')
@@ -407,6 +417,43 @@ async function start() {
     return { otherTabs: tabs.otherTabs(), history: tabs.history, bookmarks }
   })
   ipcMain.handle('state', (event) => (trusted(event) ? state(true) : null))
+  ipcMain.handle('tabGroups', (event, space: string, request: GroupChange): GroupResult => {
+    if (!trusted(event) || closing || space !== tabs.space.id || !request)
+      return { error: 'Open the current Space first.' }
+    if (request.type === 'openFolder') {
+      const { bookmarks, bookmarkFolders } = current().prefs
+      const { path } = request
+      if (
+        panel !== 'bookmarks' ||
+        !Array.isArray(path) ||
+        !path.length ||
+        path.length > 12 ||
+        !bookmarkFolders.some(
+          (folder) => folder.length === path.length && folder.every((name, i) => name === path[i]),
+        )
+      )
+        return { error: 'Choose a bookmark folder.' }
+      const links = bookmarks.filter((item) => path.every((name, i) => item.folder?.[i] === name))
+      const result = tabs.openFolder(path.at(-1)!, links)
+      if (!result.error) changePanel(null)
+      return result
+    }
+    if (panel !== 'groups' && !['toggle', 'move', 'reorder'].includes(request.type))
+      return { error: 'Open Tab groups first.' }
+    if (request.type === 'save') {
+      const group = tabs.tabGroups.find((item) => item.id === request.id)
+      if (!group) return { error: 'This group is no longer available.' }
+      const pages = tabs.pages.filter((page) => page.group === group.id)
+      return current().manager.saveTabs(pages, [group.name])
+    }
+    const result = tabs.updateGroup(request)
+    if (request.type === 'newTab' && !result.error) {
+      changePanel(null)
+      chrome.focus()
+      signal({ type: 'location' })
+    }
+    return result
+  })
   ipcMain.handle('bookmarks', async (event, request: BookmarkRequest): Promise<BookmarkResult> => {
     if (!trusted(event) || !request || closing || panel !== 'bookmarks')
       return { error: 'Open Bookmarks first.' }
@@ -798,7 +845,7 @@ async function start() {
         return
       }
       case 'close':
-        if (panel === 'tabs') {
+        if (panel === 'tabs' || panel === 'groups') {
           tabs.close(cmd.id)
           chrome.focus()
           return
@@ -814,8 +861,13 @@ async function start() {
     }
     if (panel) changePanel(null)
     switch (cmd.type) {
+      case 'manageGroup':
+        if (tabs.tabGroups.some((g) => g.id === cmd.id)) changePanel('groups', true, { edit: cmd.id })
+        return
       case 'tabMenu':
-        tabs.tabMenu(cmd.id)
+        tabs.tabMenu(cmd.id, (tab) => {
+          if (tabs.get(tab) && !tabs.get(tab)?.pinned) changePanel('groups', true, { tab })
+        })
         return
       case 'duplicate':
         tabs.duplicate(cmd.id)
@@ -893,7 +945,11 @@ async function start() {
       (key === 'escape' || (control && ['f', '=', '+', '-', '0'].includes(key)))
     )
       return
-    if (panel === 'bookmarks' && (key === 'escape' || (control && ['f', 'z'].includes(key)))) return
+    if (
+      (panel === 'bookmarks' || panel === 'groups') &&
+      (key === 'escape' || (control && ['f', 'z'].includes(key)))
+    )
+      return
     if (key === 'f9') cmd = { type: 'panel', panel: panel === 'reader' ? null : 'reader' }
     if (control && !input.alt) {
       const byKey: Record<string, Panel> = {
@@ -916,6 +972,7 @@ async function start() {
       }
       if (input.shift && key === 'c' && !panel) cmd = { type: 'copyLink' }
       if (input.shift && key === 'n') cmd = { type: 'private' }
+      if (input.shift && key === 'g') cmd = { type: 'panel', panel: panel === 'groups' ? null : 'groups' }
       if (input.shift && key === 'e') cmd = { type: 'panel', panel: panel === 'spaces' ? null : 'spaces' }
       if (input.shift && key === 's') cmd = { type: 'toggleSplit' }
       if (input.shift && key === 'm') cmd = { type: 'mute', id: tabs.active.id }

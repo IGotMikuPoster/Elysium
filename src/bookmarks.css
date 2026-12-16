@@ -562,3 +562,16 @@
     gap: 4px;
   }
 }
+
+.bm-folder-open {
+  color: var(--accent);
+  background: var(--highlight);
+  font-size: 12px;
+  padding: 8px 11px;
+  margin-right: 5px;
+}
+@media (max-width: 980px) {
+  .bm-folder-open span {
+    display: none;
+  }
+}

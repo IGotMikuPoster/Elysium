@@ -29,9 +29,9 @@ export type Choice = {
   id?: number
   engine?: Engine
 }
-type Source = Bookmark & { id?: number; spaceName?: string }
+type Source = Bookmark & { id?: number; spaceName?: string; groupName?: string }
 type Candidate = { key: string; host: string; title: string; score: number; item: Choice }
-type Context = Pick<State, 'tabs' | 'prefs' | 'active' | 'space' | 'spaces'>
+type Context = Pick<State, 'tabs' | 'prefs' | 'active' | 'space' | 'spaces' | 'tabGroups'>
 const labels = { tab: 'Switch tab', bookmark: 'Bookmark', history: 'History', shortcut: 'Shortcut' }
 const scores = { tab: 100, bookmark: 60, shortcut: 40, history: 20 }
 const indexes = new WeakMap<Bookmark[], { space: string; rows: Candidate[] }>()
@@ -47,7 +47,9 @@ function candidate(entry: Source, kind: Category): Candidate {
   const title = fold(entry.title)
   const favorite = kind === 'bookmark' && entry.favorite
   const extra =
-    kind === 'bookmark' ? (entry.folder?.join('/') ?? '') + ' ' + (entry.note ?? '') : (entry.spaceName ?? '')
+    kind === 'bookmark'
+      ? (entry.folder?.join('/') ?? '') + ' ' + (entry.note ?? '')
+      : [entry.spaceName, entry.groupName].join(' ')
   return {
     key: title + ' ' + fold(address + ' ' + extra),
     host: url.hostname.replace(/^www\./, ''),
@@ -59,7 +61,13 @@ function candidate(entry: Source, kind: Category): Candidate {
       value: entry.url,
       title: entry.title || url.host,
       caption: address,
-      badge: entry.spaceName ? 'Switch · ' + entry.spaceName : favorite ? 'Favorite' : labels[kind],
+      badge: entry.spaceName
+        ? 'Switch · ' + entry.spaceName
+        : entry.groupName
+          ? 'Switch · ' + entry.groupName
+          : favorite
+            ? 'Favorite'
+            : labels[kind],
     },
   }
 }
@@ -102,7 +110,10 @@ function localResults(query: string, state: Context, data: SearchData, filter?: 
   }
 
   if (!filter || filter === 'tab') {
-    for (const tab of state.tabs) if (tab.id !== state.active && tab.url) consider(candidate(tab, 'tab'))
+    const names = new Map(state.tabGroups?.map((g) => [g.id, g.name]))
+    for (const tab of state.tabs)
+      if (tab.id !== state.active && tab.url)
+        consider(candidate({ ...tab, groupName: tab.group ? names.get(tab.group) : undefined }, 'tab'))
     if (!privateMode) for (const tab of data.otherTabs) consider(candidate(tab, 'tab'))
   }
   if (!filter || filter === 'bookmark')

@@ -22,13 +22,15 @@ In split view, the toolbar and password vault follow the active pane. Opening a 
 
 Regular Spaces share one persistent site partition. Signing in to a website in one regular Space can sign you in elsewhere. Already loaded tabs can keep running in the background. The active regular Space, names, icons, themes and restore preference are stored in plain JSON in `spaces.json`. Keep sensitive details out of Space names.
 
-**Restore tabs on startup** is off by default. When enabled, Elysium uses [Windows account protection through safeStorage](https://www.electronjs.org/docs/latest/api/safe-storage) for `tabs.session`. This file has no separate master passphrase. Other software running as the same Windows user may be able to read it. Full tab URLs can contain search terms, private links, query strings or fragments. The file also records regular tab IDs, order, parent links, active tabs, pins, mute flags, canvas positions and split layouts. Elysium excludes form contents, page snapshots, closed tabs and browsing history from this file. Restoring a page makes a new request to its site.
+**Restore tabs on startup** is off by default. When enabled, Elysium uses [Windows account protection through safeStorage](https://www.electronjs.org/docs/latest/api/safe-storage) for `tabs.session`. This file has no separate master passphrase. Other software running as the same Windows user may be able to read it. Full tab URLs can contain search terms, private links, query strings or fragments. The file also records regular tab IDs, order, parent links, active tabs, pins, mute flags, canvas positions, split layouts and tab group names, colors, membership and collapsed state. Elysium excludes form contents, page snapshots, closed tabs and browsing history from this file. Restoring a page makes a new request to its site.
 
 Writes are batched while the browser is running and flushed on normal close. Recent changes can be lost on a crash. If the file cannot be opened, restore pauses to preserve the saved session. Restart to retry, or turn the setting off to delete the file. File deletion cannot guarantee secure erasure of backups or other copies.
 
 Private uses a fresh [in-memory Electron session](https://www.electronjs.org/docs/latest/api/session#sessionfrompartitionpartition-options) with caching disabled. Private tabs share site data with one another. The vault is locked on entry and unavailable while Private is active. The private history list stays empty. Closed pages can be reopened within the current private session. Private bookmarks, site exceptions, download records and changes to browser preferences are temporary. Editing regular Spaces and the restore switch still changes the regular profile.
 
 Switching away keeps the private session alive. **End Private** closes its tabs, cancels remaining downloads, discards the session and requests cleanup of site data and connections. Closing its last tab also ends it. Saved files remain, and the operating system may retain traces of activity. Private does not hide traffic from websites, networks or monitoring software.
+
+Group names and tab membership stay in memory unless you enable session restore. **Group by site** compares the hostnames of open tabs locally. Collapsing a group hides the tabs from the strip and allows loaded sites to keep running. Saving a group to bookmarks creates an ordinary bookmark folder in the current library. In a regular Space this saves the folder name and links in plain text, even if session restore is off.
 
 ## Reader and offline copies
 
@@ -54,7 +56,7 @@ Elysium uses bundled network and cosmetic rules. It matches requests in the brow
 
 The ad blocker stores per-site exceptions by exact hostname in preferences. Blocked hostname counts are kept in memory for the current page. Clearing the history list resets the counters. To delete site exceptions, remove them in the shield panel. Filters are a dated snapshot and may miss ads or break pages.
 
-The tab canvas uses titles, addresses and parent relationships. The command palette can search tabs across regular Spaces. It excludes vault contents and keeps private and regular tab results separate. Neither feature sends queries to a search engine. Switching to a tab or navigating to a result can cause normal site requests.
+The tab canvas uses titles, addresses, group labels and parent relationships. The command palette can search tabs across regular Spaces. It excludes vault contents and keeps private and regular tab results separate. Neither feature sends queries to a search engine. Switching to a tab or navigating to a result can cause normal site requests.
 
 Address bar and new tab suggestions use local data. Entering text does not request remote completions. A submitted web search sends the query to the selected provider. Private searches exclude regular tabs, bookmarks and history. The search box can still show your configured start page shortcuts. Arithmetic and unit conversions run locally and are rounded to 12 significant digits.
 

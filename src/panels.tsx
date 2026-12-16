@@ -10,6 +10,7 @@ import {
   History,
   KeyRound,
   Layers,
+  Folders,
   Orbit,
   Minus,
   Palette,
@@ -23,6 +24,7 @@ import {
 } from 'lucide-react'
 import { engines, siteURL, themes, type Panel, type Preferences, type State, type Tab } from './shared.ts'
 import { IconButton, SiteIcon, panel, send } from './common.tsx'
+import { GroupPanel } from './group-panel.tsx'
 import { Bookmarks } from './bookmarks.tsx'
 import { ReaderPanel } from './reader.tsx'
 import { Spaces } from './spaces.tsx'
@@ -34,6 +36,7 @@ import { Passwords } from './passwords.tsx'
 const items = {
   spaces: ['Spaces', Orbit, 'Ctrl Shift E'],
   tabs: ['Tab canvas', Layers, 'Ctrl Space'],
+  groups: ['Tab groups', Folders, 'Ctrl Shift G'],
   split: ['Split view', Columns2, 'Ctrl Shift S'],
   reader: ['Reader mode', BookOpen, 'F9'],
   readingList: ['Reading list', LibraryBig, 'Ctrl Shift L'],
@@ -228,7 +231,10 @@ function EditShortcut({ prefs, index }: { prefs: Preferences; index: number }) {
 export function Library({ state, type }: { state: State; type: 'history' | 'tabs' | 'downloads' }) {
   const [q, setQ] = useState('')
   const entries = type === 'tabs' ? state.tabs : state.history
-  const hits = entries.filter((item) => (item.title + ' ' + item.url).toLowerCase().includes(q.toLowerCase()))
+  const hits = entries.filter((item) => {
+    const group = 'group' in item ? state.tabGroups.find((g) => g.id === item.group)?.name : ''
+    return [item.title, item.url, group].join(' ').toLowerCase().includes(q.toLowerCase())
+  })
   function open(item: (typeof entries)[number]) {
     if ('id' in item) send({ type: 'select', id: Number(item.id) })
     else send({ type: 'navigate', value: item.url })
@@ -384,6 +390,7 @@ export function Panels({ state, tab, index }: { state: State; tab: Tab; index: n
   const type = state.panel
   if (!type || type === 'find') return null
   if (type === 'reader' || type === 'readingList') return <ReaderPanel state={state} />
+  if (type === 'groups') return <GroupPanel state={state} />
   if (type === 'bookmarks') return <Bookmarks state={state} />
   if (type === 'commands') return <Commands state={state} active={tab} items={items} />
   if (type === 'tabs') return <TabCanvas state={state} list={<Library state={state} type="tabs" />} />

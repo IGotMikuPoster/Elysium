@@ -137,11 +137,16 @@ export function Bookmarks({ state }: { state: State }) {
     setEditor(undefined)
     setFeedback({})
   }
-  async function run(cmd: BookmarkRequest) {
+  async function run(cmd: BookmarkRequest | { type: 'openFolder'; path: string[] }) {
     if (busy) return
     setBusy(true)
     setFeedback({})
     try {
+      if (cmd.type === 'openFolder') {
+        const result = await window.elysium.tabGroups(state.space, cmd)
+        if (result.error) setFeedback({ error: result.error })
+        return
+      }
       const result = await window.elysium.bookmarks(cmd)
       if (result.cancelled) return
       if (result.preview) return edit({ type: 'commitImport', preview: result.preview })
@@ -404,6 +409,16 @@ export function Bookmarks({ state }: { state: State }) {
             </h2>
             {!!path.length && (
               <>
+                <button
+                  className="bm-folder-open"
+                  aria-label="Open folder as group"
+                  title="Open folder as group"
+                  disabled={busy || !counts.get(viewKey(view))}
+                  onClick={() => run({ type: 'openFolder', path })}
+                >
+                  <Layers />
+                  <span>Open as group</span>
+                </button>
                 <IconButton title="Rename folder" onClick={() => edit({ type: 'renameFolder' })}>
                   <Pencil />
                 </IconButton>

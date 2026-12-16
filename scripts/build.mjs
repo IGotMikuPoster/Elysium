@@ -16,7 +16,7 @@ const icon = mark.replace(
 await writeFile('dist/icon.png', new Resvg(icon, { fitTo: { mode: 'width', value: 256 } }).render().asPng())
 await Promise.all([
   buildFilters(),
-  ...['index.html', 'mark.svg', 'ui.css', 'reader.css', 'bookmarks.css'].map((name) =>
+  ...['index.html', 'mark.svg', 'ui.css', 'reader.css', 'bookmarks.css', 'groups.css'].map((name) =>
     copyFile('src/' + name, 'dist/' + name),
   ),
   copyFile(

@@ -3,6 +3,7 @@ import {
   Check,
   Columns2,
   GitFork,
+  Folders,
   LayoutGrid,
   List,
   Minus,
@@ -41,10 +42,12 @@ function NodeCard({
 }) {
   const active = tab.id === state.active
   const side = state.split?.ids.indexOf(tab.id) ?? -1
+  const group = state.tabGroups.find((g) => g.id === tab.group)
   const site = tab.url ? new URL(tab.url).hostname.replace(/^www\./, '') : 'Elysium'
   const color = [...site].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 6
   return (
     <article
+      data-tab-color={group?.color}
       className={'node' + (active ? ' current' : '') + (dim ? ' dimmed' : '')}
       style={{ left: point.x, top: point.y, width: CARD.width, height: CARD.height }}
     >
@@ -62,7 +65,10 @@ function NodeCard({
           </span>
           <span>
             <strong>{tab.title}</strong>
-            <small>{site}</small>
+            <small>
+              {group && <bdi className="tg-canvas-label">{group.name} · </bdi>}
+              {site}
+            </small>
           </span>
         </button>
         <IconButton title="Close tab" onClick={() => send({ type: 'close', id: tab.id })}>
@@ -130,8 +136,12 @@ export function TabCanvas({ state, list }: { state: State; list: ReactNode }) {
   const moved = useRef(false)
   const bounds = arrange(state.tabs, size.width / Math.max(1, size.height))
   for (const [id, point] of custom) if (bounds.has(id)) bounds.set(id, point)
+  const groups = new Map(state.tabGroups.map((g) => [g.id, g.name]))
   const hits = state.tabs.filter((tab) =>
-    (tab.title + ' ' + tab.url).toLowerCase().includes(query.trim().toLowerCase()),
+    [tab.title, tab.url, tab.group && groups.get(tab.group)]
+      .join(' ')
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
   )
   const matching = new Set(hits.map((item) => item.id))
   const fit = fitCanvas(
@@ -236,6 +246,9 @@ export function TabCanvas({ state, list }: { state: State; list: ReactNode }) {
           </div>
         )}
         <div className="spacer" />
+        <IconButton title="Tab groups" onClick={() => panel('groups')}>
+          <Folders />
+        </IconButton>
         <div className="view-switch">
           <IconButton title="Map view" aria-pressed={!asList} onClick={() => setList(false)}>
             <Network />

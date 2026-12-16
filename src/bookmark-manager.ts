@@ -163,6 +163,25 @@ export class BookmarkManager {
     }
   }
 
+  saveTabs(pages: Context['pages'], folder: string[]): BookmarkResult {
+    try {
+      const bookmarks = pages
+        .filter((page) => !page.home && webURL(page.url))
+        .map(({ url, title }) => ({
+          url,
+          title: (title.trim() || url).slice(0, 256),
+          folder: folder,
+        }))
+      if (!bookmarks.length) return { error: 'Open a website to save it here.' }
+      const next = mergeBookmarks(this.library, { bookmarks, bookmarkFolders: [] })
+      const added = next.bookmarks.length - this.prefs.bookmarks.length
+      if (!added) return { message: 'All open pages are already bookmarked.' }
+      return this.apply(next, 'Saved ' + added + ' open ' + (added === 1 ? 'tab.' : 'tabs.'))
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : 'Could not save open tabs.' }
+    }
+  }
+
   async run(cmd: BookmarkRequest, context: Context): Promise<BookmarkResult> {
     try {
       switch (cmd.type) {
@@ -182,20 +201,8 @@ export class BookmarkManager {
           return this.previous
             ? this.apply(this.previous, 'Last change undone.', true)
             : { error: 'There is nothing to undo.' }
-        case 'saveTabs': {
-          const bookmarks = context.pages
-            .filter((page) => !page.home && webURL(page.url))
-            .map(({ url, title }) => ({
-              url,
-              title: (title.trim() || url).slice(0, 256),
-              folder: cmd.folder,
-            }))
-          if (!bookmarks.length) return { error: 'Open a website to save it here.' }
-          const next = mergeBookmarks(this.library, { bookmarks, bookmarkFolders: [] })
-          const added = next.bookmarks.length - this.prefs.bookmarks.length
-          if (!added) return { message: 'All open pages are already bookmarked.' }
-          return this.apply(next, 'Saved ' + added + ' open ' + (added === 1 ? 'tab.' : 'tabs.'))
-        }
+        case 'saveTabs':
+          return this.saveTabs(context.pages, cmd.folder)
         case 'openTabs': {
           if (
             !Array.isArray(cmd.urls) ||

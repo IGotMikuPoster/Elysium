@@ -11,28 +11,20 @@ import {
   ChevronUp,
   Clock3,
   Columns2,
-  Pin,
-  Moon,
   VenetianMask,
-  Volume2,
-  VolumeX,
-  Copy,
   Ellipsis,
   History,
   House,
   KeyRound,
-  LoaderCircle,
   LockKeyhole,
   Link2,
   Menu,
-  Minus,
   Plus,
   RotateCw,
   Search,
   ShieldCheck,
   ShieldOff,
   SlidersHorizontal,
-  Square,
   Star,
   TriangleAlert,
   X,
@@ -40,140 +32,9 @@ import {
 import { cleanLink, engines, type Engine, type Preferences, type State, type Tab } from './shared.ts'
 import { EngineIcon, IconButton, Mark, SiteIcon, panel, send } from './common.tsx'
 import { SplitView } from './split.tsx'
-import { SpaceButton } from './spaces.tsx'
+import { TabStrip } from './tab-strip.tsx'
 import { Omnibox } from './omnibox.tsx'
 import { Panels } from './panels.tsx'
-
-function TabStrip({ state }: { state: State }) {
-  const selected = useRef<HTMLDivElement>(null)
-  const dragging = useRef<number | null>(null)
-  const [over, setOver] = useState<number>()
-  const order = state.tabs.map((tab) => tab.id).join(',')
-  useEffect(() => {
-    selected.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [state.active, order])
-  return (
-    <div
-      className="titlebar"
-      onDoubleClick={(event) => {
-        if (event.target === event.currentTarget) send({ type: 'maximize' })
-      }}
-    >
-      <button
-        className="emblem"
-        title="Tab canvas (Ctrl + Space)"
-        aria-label="Open tabs"
-        onClick={() => panel(state.panel === 'tabs' ? null : 'tabs')}
-      >
-        <Mark />
-      </button>
-      <SpaceButton state={state} />
-      <div
-        className="tabstrip"
-        onWheel={(event) => {
-          event.currentTarget.scrollLeft += event.deltaY
-        }}
-      >
-        {state.tabs.map((tab) => (
-          <div
-            key={tab.id}
-            className={[
-              'tab',
-              tab.id === state.active && 'selected',
-              tab.pinned && 'pinned',
-              state.split?.ids.includes(tab.id) && 'paired',
-              over === tab.id && 'drop',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            draggable
-            onDragStart={(event) => {
-              dragging.current = tab.id
-              event.dataTransfer.effectAllowed = 'move'
-              event.dataTransfer.setData('application/x-elysium-tab', String(tab.id))
-            }}
-            onDragOver={(event) => {
-              if (!dragging.current) return
-              event.preventDefault()
-              setOver(tab.id)
-            }}
-            onDrop={(event) => {
-              event.preventDefault()
-              if (dragging.current) send({ type: 'reorder', from: dragging.current, to: tab.id })
-              dragging.current = null
-              setOver(undefined)
-            }}
-            onDragEnd={() => {
-              dragging.current = null
-              setOver(undefined)
-            }}
-            onContextMenu={(event) => {
-              event.preventDefault()
-              send({ type: 'tabMenu', id: tab.id })
-            }}
-            ref={tab.id === state.active ? selected : undefined}
-            onAuxClick={(event) => {
-              if (event.button === 1) send({ type: 'close', id: tab.id })
-            }}
-          >
-            <button
-              title={tab.title}
-              className="tab-select"
-              onClick={() => send({ type: 'select', id: tab.id })}
-            >
-              {tab.parked ? (
-                <Moon className="muted" />
-              ) : tab.loading ? (
-                <LoaderCircle className="spin" />
-              ) : (
-                <SiteIcon url={tab.url} />
-              )}
-              {tab.pinned ? <Pin className="pin-glyph" /> : <span>{tab.title}</span>}
-            </button>
-            {(tab.audible || tab.muted) && (
-              <IconButton
-                title={tab.muted ? 'Unmute tab' : 'Mute tab'}
-                onClick={() => send({ type: 'mute', id: tab.id })}
-              >
-                {tab.muted ? <VolumeX /> : <Volume2 />}
-              </IconButton>
-            )}
-            {!tab.pinned && (
-              <IconButton title="Close tab" onClick={() => send({ type: 'close', id: tab.id })}>
-                <X />
-              </IconButton>
-            )}
-          </div>
-        ))}
-      </div>
-      <IconButton title="New tab (Ctrl + T)" onClick={() => send({ type: 'new' })}>
-        <Plus />
-      </IconButton>
-      <div className="spacer drag" />
-      <button
-        className="command-key"
-        title="Command palette (Ctrl + K)"
-        onClick={() => panel(state.panel === 'commands' ? null : 'commands')}
-      >
-        <Search />
-        <kbd>Ctrl K</kbd>
-      </button>
-      <IconButton className="win" title="Minimize" onClick={() => send({ type: 'minimize' })}>
-        <Minus />
-      </IconButton>
-      <IconButton
-        className="win"
-        title={state.maximized ? 'Restore' : 'Maximize'}
-        onClick={() => send({ type: 'maximize' })}
-      >
-        {state.maximized ? <Copy /> : <Square />}
-      </IconButton>
-      <IconButton className="win close" title="Close window" onClick={() => send({ type: 'quit' })}>
-        <X />
-      </IconButton>
-    </div>
-  )
-}
 
 function Address({ tab, state }: { tab: Tab; state: State }) {
   const input = useRef<HTMLInputElement>(null)
@@ -559,8 +420,8 @@ function Browser() {
   const split = state.split?.ids.includes(tab.id) ? state.split : null
   return (
     <div className={'app' + (state.prefs.glow ? ' glow' : '')} data-theme={state.prefs.theme}>
-      <TabStrip state={state} />
-      <Address key={state.space} tab={tab} state={state} />
+      <TabStrip key={'tabs-' + state.space} state={state} />
+      <Address key={'address-' + state.space} tab={tab} state={state} />
       {message && (
         <div className="toast" role="status">
           {message}

@@ -1,10 +1,31 @@
 # Elysium
 
-A Windows desktop browser with themed Spaces, a zoomable tab canvas, live split view, a bookmark manager, offline reading and built-in ad blocking. Built with Electron, React and TypeScript.
+A Windows desktop browser with themed Spaces, tab groups, a zoomable canvas, live split view, offline reading and built-in ad blocking. Built with Electron, React and TypeScript.
 
 ![Elysium new tab in Amethyst](docs/elysium.png)
 
-## New in Elysium 0.6.0
+## New in Elysium 0.7.0
+
+**Tab groups** · Press **Ctrl + Shift + G** or click the folders beside the command palette. Select tabs, click **New group**, and pick a name and color. Choose **Group by site** to preview sets of two or more ungrouped tabs with the same hostname. Uncheck any sites you want to leave alone.
+
+![Tab groups with a pink Editorial group, two groups by website and a pinned music tab](docs/tab-groups.png)
+
+- **Make room** by clicking a colored label in the tab strip. A collapsed group keeps the active page and both visible split panes in view. Use the scroll arrows when the strip fills up.
+- **Organize** by dragging a tab onto a group label or dragging one label onto another to reorder groups. Right-click a label to edit it. Linked tabs inherit their parent’s group. **Ctrl + T** starts a separate tab. Pinned tabs stay outside groups.
+- **Find a project** by typing its group name in the tab canvas, command palette or address bar with `@tabs`. Collapsed tabs remain searchable.
+- **Ungroup** keeps every page open. The organizer’s **Undo** restores the last group change while the tab collection stays the same. Adding, closing, moving between Spaces, individually reordering or pinning tabs clears this undo history.
+
+![Three collapsed tab groups beside a new tab in Amethyst](docs/group-strip.png)
+
+### Save a group for later
+
+Choose a group in the organizer and click **Save group to bookmarks**. This saves the group’s web addresses in a folder with the same name. Already bookmarked addresses keep their original folder. Drafts and page state stay in the live tabs.
+
+In **Bookmarks**, select a folder and click **Open as group**. Elysium creates new tabs in library order, loads the first page and waits to load the others until you select them. This works with up to 100 bookmarks including subfolders. Groups with more than six pages start collapsed.
+
+Each Space has its own groups. Moving one tab to another Space removes it from its group. Merging Spaces keeps both sets of groups and adds a number to conflicting names. Enable **Restore tabs on startup** to keep regular groups across restarts. Private groups last until you end Private.
+
+## Bookmarks
 
 **Bookmarks** · Press **Ctrl + D** to save the current page or remove its bookmark. Open the library with **Ctrl + B**. Use the pencil to add a searchable note or change the title, address or folder. Click the heart to mark a favorite.
 
@@ -48,7 +69,7 @@ Elysium uses [Mozilla Readability](https://github.com/mozilla/readability) on th
 
 | Try typing | What happens |
 | --- | --- |
-| `@tabs sky` | Find matching open tabs by name, address or Space |
+| `@tabs sky` | Find matching open tabs by name, address, group or Space |
 | `@bookmarks guides` | Find bookmarks by title, site, path, folder or note |
 | `@history journal` | Search the current Space’s session history |
 | `!yt night sky` | Search YouTube once, keeping your usual default |
@@ -69,7 +90,7 @@ Type **!** or click **! Sites** to pick Google (`!g`), DuckDuckGo (`!d`), Bing (
 
 ![Spaces with Personal and Studio, the Private control and session restore](docs/spaces.png)
 
-**Restore tabs on startup** · This switch in Spaces starts off. Enable it to save regular tab URLs, order, links between tabs, pins, mute settings, canvas positions and split layouts with Windows account protection. Elysium loads the visible pages first. Tabs with a moon icon wait until you open them. Pages reload from their addresses, so save your drafts before quitting. Turning restore off removes the saved session.
+**Restore tabs on startup** · This switch in Spaces starts off. Enable it to save regular tab URLs, order, links between tabs, groups, pins, mute settings, canvas positions and split layouts with Windows account protection. Elysium loads the visible pages first. Tabs with a moon icon wait until you open them. Pages reload from their addresses, so save your drafts before quitting. Turning restore off removes the saved session.
 
 **Private** · Press **Ctrl + Shift + N** to open or return to an isolated temporary Space. Private starts with ad blocking enabled and its own site storage. Its pages stay out of regular search, history and session restore. The vault is unavailable there. Switching away leaves Private open. Choose **End Private** or close its last tab to end it. Files you downloaded remain on disk. Websites and your network can still observe activity.
 
@@ -153,6 +174,8 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 | Switch regular Spaces | Ctrl + Alt + Left or Right |
 | Open or return to Private | Ctrl + Shift + N |
 | Open the tab canvas | Ctrl + Space |
+| Manage tab groups | Ctrl + Shift + G |
+| Search tabs or undo a group change in Tab groups | Ctrl + F, Ctrl + Z |
 | Open the command palette | Ctrl + K |
 | Start or exit split view | Ctrl + Shift + S |
 | Switch pane | F6 |
@@ -184,8 +207,8 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 | Command | Purpose |
 | --- | --- |
 | `pnpm typecheck` | Check the TypeScript sources |
-| `pnpm test` | Test address parsing, preferences, encryption, locking, tab geometry, session validation, local search, conversions, article validation, offline storage, bookmark migration and HTML round trips |
-| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands, ad filtering, Spaces, Private, session restore, the address bar, Reader, offline reopening, bookmark organization and imports |
+| `pnpm test` | Test address parsing, preferences, encryption, locking, tab geometry, group ordering, session validation, local search, conversions, article validation, offline storage, bookmark migration and HTML round trips |
+| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands, ad filtering, Spaces, Private, session restore, the address bar, Reader, offline reopening, bookmarks, group editing and on-demand loading |
 | `pnpm filters:update` | Refresh and compile both upstream lists. Review the [filter attribution and update notes](filters/README.md) |
 | `pnpm build` | Bundle the renderer and Electron code in `dist` |
 | `pnpm package:win` | Assemble a Windows folder with archive integrity verification |
@@ -197,6 +220,8 @@ The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framew
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. Site permission requests, including camera, location and microphone, are currently denied. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.6.0 source](https://github.com/IGotMikuPoster/Elysium/tree/339f5d73671893d118a9e34094cea45f6edf092e) for the first bookmark manager, HTML import and export, and favorite shortcuts.
 
 [View the 0.5.0 source](https://github.com/IGotMikuPoster/Elysium/tree/604d2e03495ede4cbbffdf1c01f4fe8455530591) for the first Reader mode and offline reading list.
 

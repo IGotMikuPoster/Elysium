@@ -93,12 +93,14 @@ function choices(
   if (paired) actions.push({ title: 'Swap sides', icon: ArrowLeftRight, command: { type: 'swap' } })
   const normalized = query.trim().toLowerCase()
   if (!normalized) return actions
+  const names = new Map(state.tabGroups.map((g) => [g.id, g.name]))
   const pages: Choice[] = state.tabs
     .filter((tab) => tab.id !== active.id)
     .map((tab) => ({
       title: tab.title,
       url: tab.url,
-      badge: 'Switch tab',
+      badge: (tab.group && names.get(tab.group)) || 'Switch tab',
+      hint: 'switch tab',
       command: { type: 'select', id: tab.id },
     }))
   for (const tab of state.otherTabs)
@@ -106,7 +108,7 @@ function choices(
       title: tab.title,
       url: tab.url,
       badge: tab.spaceName,
-      hint: 'switch tab space',
+      hint: [tab.groupName, 'switch tab space'].join(' '),
       command: { type: 'jumpTab', id: tab.id },
     })
   const saved = new Map(state.prefs.bookmarks.map((item) => [item.url, item]))

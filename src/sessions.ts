@@ -1,6 +1,15 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { spaceIcons, themes, webURL, type SpaceMeta, type Split, type Theme } from './shared.ts'
+import {
+  spaceIcons,
+  themes,
+  webURL,
+  type SpaceMeta,
+  type Split,
+  type TabGroup,
+  type Theme,
+} from './shared.ts'
+import { readTabGroups, tidyGroups } from './tab-groups.ts'
 import { clampRatio, type Point } from './workspace.ts'
 import { writeAtomic } from './store.ts'
 import type { Protector } from './vault.ts'
@@ -8,12 +17,19 @@ import type { Protector } from './vault.ts'
 export type SessionPage = {
   id: number
   url: string
+  group?: string
   parent?: number
   pinned: boolean
   muted: boolean
   position?: Point
 }
-export type SessionLayout = { id: string; pages: SessionPage[]; active: number; split: Split | null }
+export type SessionLayout = {
+  id: string
+  pages: SessionPage[]
+  tabGroups?: TabGroup[]
+  active: number
+  split: Split | null
+}
 export type Catalog = { spaces: SpaceMeta[]; current: string; restore: boolean }
 
 export function spaceName(value: unknown) {
@@ -78,7 +94,7 @@ export function parseLayouts(input: string, catalog: Catalog): SessionLayout[] {
   const used = new Set<number>()
   const layouts: SessionLayout[] = []
   for (const entry of raw.layouts) {
-    if (!entry || !known.delete(entry.id) || !Array.isArray(entry.pages)) continue
+    if (!entry || entry.id === 'private' || !known.delete(entry.id) || !Array.isArray(entry.pages)) continue
     const pages: SessionPage[] = []
     for (const page of entry.pages) {
       if (
@@ -94,6 +110,7 @@ export function parseLayouts(input: string, catalog: Catalog): SessionLayout[] {
       pages.push({
         id: page.id,
         url: page.url,
+        ...(typeof page.group === 'string' ? { group: page.group } : {}),
         parent: page.parent,
         pinned: page.pinned === true,
         muted: page.muted === true,
@@ -101,7 +118,9 @@ export function parseLayouts(input: string, catalog: Catalog): SessionLayout[] {
       })
     }
     if (!pages.length) continue
-    pages.sort((a, b) => Number(b.pinned) - Number(a.pinned))
+    // Older v1 sessions have no groups. Reconcile membership after filtering invalid pages.
+    const tabGroups = readTabGroups(entry.tabGroups)
+    tidyGroups(pages, tabGroups)
     const local = new Set(pages.map((page) => page.id))
     for (const page of pages)
       if (!page.parent || !local.has(page.parent) || page.parent >= page.id) page.parent = undefined
@@ -110,7 +129,13 @@ export function parseLayouts(input: string, catalog: Catalog): SessionLayout[] {
       Array.isArray(ids) && ids.length === 2 && local.has(ids[0]) && local.has(ids[1]) && ids[0] !== ids[1]
         ? { ids: [ids[0], ids[1]], ratio: clampRatio(entry.split.ratio) }
         : null
-    layouts.push({ id: entry.id, pages, active: local.has(entry.active) ? entry.active : pages[0].id, split })
+    layouts.push({
+      id: entry.id,
+      pages,
+      ...(tabGroups.length ? { tabGroups } : {}),
+      active: local.has(entry.active) ? entry.active : pages[0].id,
+      split,
+    })
   }
   return layouts
 }

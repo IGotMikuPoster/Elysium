@@ -166,8 +166,24 @@ export function httpsOrigin(raw: string) {
   return url?.protocol === 'https:' ? url.origin : null
 }
 
+export const tabColors = ['Violet', 'Blue', 'Teal', 'Green', 'Amber', 'Coral', 'Pink', 'Slate'] as const
+export type TabColor = (typeof tabColors)[number]
+export type TabGroup = { id: string; name: string; color: TabColor; collapsed: boolean }
+export type SiteGroup = { host: string; ids: number[] }
+export type GroupChange =
+  | { type: 'create'; ids: number[]; name: string; color: TabColor }
+  | { type: 'edit'; id: string; name: string; color: TabColor }
+  | { type: 'toggle' | 'ungroup' | 'newTab' | 'save'; id: string }
+  | { type: 'move'; ids: number[]; group?: string }
+  | { type: 'sites'; sites: SiteGroup[] }
+  | { type: 'openFolder'; path: string[] }
+  | { type: 'reorder'; from: string; to: string }
+  | { type: 'undo' }
+export type GroupResult = { error?: string; group?: string; message?: string }
+export type GroupIntent = { tab?: number; edit?: string }
 export type Split = { ids: [number, number]; ratio: number }
 export type Tab = Link & {
+  group?: string
   position?: { x: number; y: number }
   parked: boolean
   parent?: number
@@ -185,6 +201,7 @@ export type Panel =
   | 'reader'
   | 'readingList'
   | 'spaces'
+  | 'groups'
   | 'commands'
   | 'blocker'
   | 'split'
@@ -208,9 +225,12 @@ export type State = {
   restoreTabs: boolean
   restoreAvailable: boolean
   restoreError: string
-  otherTabs: (Link & { id: number; spaceName: string })[]
+  otherTabs: (Link & { id: number; spaceName: string; groupName?: string })[]
   protection: Protection
   split: Split | null
+  tabGroups: TabGroup[]
+  groupUndo: boolean
+  groupIntent?: GroupIntent
   tabs: Tab[]
   active: number
   panel: Panel | null
@@ -223,6 +243,7 @@ export type State = {
 }
 export type SearchData = Pick<State, 'otherTabs' | 'history'> & { bookmarks?: Bookmark[] }
 export type Command =
+  | { type: 'manageGroup'; id: string }
   | { type: 'readerSettings'; value: ReaderSettings }
   | { type: 'suggest'; id: number; height: number }
   | { type: 'navigate'; value: string; target?: 'new' | 'split' }
@@ -283,6 +304,7 @@ export type VaultResult = { error?: string; entries?: Login[]; password?: string
 export type Signal = { type: 'location' } | { type: 'message'; text: string }
 export interface Bridge {
   state(): Promise<State>
+  tabGroups(space: string, request: GroupChange): Promise<GroupResult>
   bookmarks(request: BookmarkRequest): Promise<BookmarkResult>
   reading(request: ReadingRequest): Promise<ReadingResult>
   searchData(id: number): Promise<SearchData>
