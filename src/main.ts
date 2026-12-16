@@ -16,6 +16,8 @@ import { join } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { BrowsingHistory } from './history.ts'
+import { isTheme, paletteFor, themeColors } from './theme-model.ts'
+import { changeThemes } from './theme-library.ts'
 import { recentLinks } from './history-model.ts'
 import { DownloadManager } from './download-manager.ts'
 import { BookmarkManager } from './bookmark-manager.ts'
@@ -32,7 +34,9 @@ import {
   cleanLink,
   siteURL,
   navigateTo,
-  themes,
+  type CustomTheme,
+  type ThemeRequest,
+  type ThemeResult,
   spaceIcons,
   type SpaceMeta,
   type BookmarkRequest,
@@ -154,6 +158,7 @@ async function start() {
   let closing = false
   let confirmingQuit = false
   let quitConfirmed = false
+  const initialTheme = catalog.spaces.find((item) => item.id === catalog.current)!.theme
   const win = new BrowserWindow({
     title: 'Elysium',
     width: 1376,
@@ -162,7 +167,7 @@ async function start() {
     minHeight: 540,
     show: false,
     frame: false,
-    backgroundColor: '#111019',
+    backgroundColor: themeColors(paletteFor(initialTheme, catalog.customThemes)).base,
     icon: join(__dirname, 'icon.png'),
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
@@ -192,7 +197,7 @@ async function start() {
     blocker: new AdBlocker(web, normalPrefs, update),
     downloads: createDownloads(),
   }
-  let temporary: Environment | undefined
+  let temporary: (Environment & { customThemes: CustomTheme[] }) | undefined
   function current(): Environment {
     return tabs.privateMode ? temporary! : regular
   }
@@ -291,6 +296,7 @@ async function start() {
     return {
       ...historyState,
       spaces: tabs.summaries(),
+      customThemes: tabs.privateMode ? temporary!.customThemes : catalog.customThemes,
       space: tabs.space.id,
       restoreAvailable: !!protector,
       restoreError,
@@ -411,9 +417,9 @@ async function start() {
     update()
     if (!next && focusPage) tabs.focus()
   }
-  function saveCatalog() {
+  function saveCatalog(next = catalog) {
     try {
-      writeAtomic(join(dir, 'spaces.json'), JSON.stringify(catalog, null, 2))
+      writeAtomic(join(dir, 'spaces.json'), JSON.stringify(next, null, 2))
       return true
     } catch {
       message('Could not save your Spaces settings.')
@@ -442,6 +448,7 @@ async function start() {
         theme: 'Graphite' as const,
       }
       temporary = {
+        customThemes: [],
         web: privateWeb,
         prefs,
         manager: new BookmarkManager(prefs, update),
@@ -495,6 +502,27 @@ async function start() {
     }
   })
   ipcMain.handle('state', (event) => (trusted(event) ? state(true) : null))
+  ipcMain.handle('themes', (event, space: string, request: ThemeRequest): ThemeResult => {
+    if (!trusted(event) || closing || panel !== 'themes' || space !== tabs.space.id)
+      return { error: 'Reopen Customize in this Space.' }
+    const library = tabs.privateMode
+      ? { customThemes: temporary!.customThemes, spaces: [tabs.space] }
+      : catalog
+    const next = changeThemes(library, space, request)
+    if ('error' in next) return next
+    if (tabs.privateMode) temporary!.customThemes = next.customThemes
+    else {
+      if (!saveCatalog({ ...catalog, ...next }))
+        return { error: 'Could not save your theme. Your changes have not been applied.' }
+      catalog.customThemes = next.customThemes
+    }
+    // Tabs hold references to the original Space objects.
+    library.spaces.forEach((meta, i) => {
+      meta.theme = next.spaces[i].theme
+    })
+    update()
+    return {}
+  })
   ipcMain.handle('history', async (event, space: string, request: HistoryRequest): Promise<HistoryResult> => {
     if (
       !trusted(event) ||
@@ -752,7 +780,7 @@ async function start() {
       case 'editSpace': {
         if (panel !== 'spaces') return
         const name = spaceName(cmd.name)
-        if (!name || !themes.includes(cmd.theme) || !spaceIcons.includes(cmd.icon))
+        if (!name || !isTheme(cmd.theme, catalog.customThemes) || !spaceIcons.includes(cmd.icon))
           return message('Choose a valid name, icon and theme.')
         if (
           name.toLowerCase() === 'private' ||
@@ -765,13 +793,17 @@ async function start() {
         if (cmd.id !== undefined) {
           const existing = catalog.spaces.find((space) => space.id === cmd.id)
           if (!existing) return
+          const spaces = catalog.spaces.map((item) => (item === existing ? meta : item))
+          if (!saveCatalog({ ...catalog, spaces })) return
           Object.assign(existing, meta)
-          saveCatalog()
-          changePanel(null)
         } else {
-          catalog.spaces.push(meta)
-          switchSpace(meta.id, meta)
+          const spaces = [...catalog.spaces, meta]
+          if (!saveCatalog({ ...catalog, spaces, current: meta.id })) return
+          catalog.spaces = spaces
+          catalog.current = meta.id
+          tabs.chooseSpace(meta.id, meta)
         }
+        changePanel(null)
         return
       }
       case 'removeSpace': {
@@ -924,10 +956,7 @@ async function start() {
           blocker.refresh()
         } else if (key === 'engine' && typeof value === 'string' && Object.hasOwn(engines, value))
           prefs.engine = value as typeof prefs.engine
-        else if (key === 'theme' && themes.includes(value as typeof prefs.theme)) {
-          tabs.space.theme = prefs.theme = value as typeof prefs.theme
-          if (!tabs.privateMode) saveCatalog()
-        } else if (
+        else if (
           (key === 'clock' || key === 'links' || key === 'glow' || key === 'favoriteShortcuts') &&
           typeof value === 'boolean'
         )
@@ -1107,6 +1136,7 @@ async function start() {
       (key === 'escape' || (control && ['f', 'z'].includes(key)))
     )
       return
+    if (panel === 'themes' && key === 'escape') return
     if (panel === 'downloads' && (key === 'escape' || (control && key === 'f'))) return
     if (key === 'f9') cmd = { type: 'panel', panel: panel === 'reader' ? null : 'reader' }
     if (control && !input.alt) {

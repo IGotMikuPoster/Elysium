@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { loadBookmarks } from './bookmark-model.ts'
 import { readTabLayout } from './workspace.ts'
@@ -8,7 +8,12 @@ import { defaults, engines, themes, webURL, type Preferences, type Link } from '
 export function writeAtomic(file: string, data: string | Buffer) {
   const temp = file + '.' + randomUUID() + '.tmp'
   writeFileSync(temp, data, { mode: 0o600, flag: 'wx', flush: true })
-  renameSync(temp, file)
+  try {
+    renameSync(temp, file)
+  } catch (error) {
+    rmSync(temp, { force: true })
+    throw error
+  }
 }
 
 export function isLink(link: Link) {

@@ -96,7 +96,7 @@ function choices(
         badge,
         hint:
           name === 'themes'
-            ? 'colors theme appearance settings'
+            ? 'colors theme appearance settings palette custom create edit glow'
             : name === 'blocker'
               ? 'ads trackers protection'
               : '',

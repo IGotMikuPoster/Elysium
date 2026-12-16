@@ -17,6 +17,7 @@ import {
   Volume2,
 } from 'lucide-react'
 import { spaceIcons, themes, type State, type SpaceMeta } from './shared.ts'
+import { ThemeGrid, themeName, themeProps } from './theme-style.tsx'
 import { IconButton, send, panel } from './common.tsx'
 
 const icons = {
@@ -52,6 +53,7 @@ export function Spaces({ state }: { state: State }) {
   const [draft, setDraft] = useState<SpaceMeta>()
   const [merge, setMerge] = useState(false)
   const personal = state.spaces[0]
+  const library = state.space === 'private' ? [] : state.customThemes
   const privateSpace = state.spaces.find((s) => s.id === 'private')
   if (draft) {
     const duplicate = draft.name.trim().toLowerCase().replace(/\s+/g, ' ')
@@ -119,20 +121,15 @@ export function Spaces({ state }: { state: State }) {
           })}
         </div>
         <strong>Color theme</strong>
-        <div className="theme-grid">
-          {themes.map((theme) => (
-            <button
-              type="button"
-              key={theme}
-              data-theme={theme}
-              aria-pressed={theme === draft.theme}
-              onClick={() => setDraft({ ...draft, theme })}
-            >
-              <span>{theme === draft.theme && <Check />}</span>
-              {theme}
-            </button>
-          ))}
-        </div>
+        <ThemeGrid
+          themes={[...themes, ...library.map((entry) => entry.id)]}
+          library={library}
+          active={draft.theme}
+          choose={(theme) => setDraft({ ...draft, theme })}
+        />
+        {state.space === 'private' && (
+          <small>Switch to a regular Space to choose from your saved themes.</small>
+        )}
         <div className="actions">
           {draft.id && draft.id !== personal.id && (
             <button type="button" className="secondary" onClick={() => setMerge(true)}>
@@ -166,13 +163,14 @@ export function Spaces({ state }: { state: State }) {
                   aria-pressed={active}
                   onClick={() => send({ type: 'chooseSpace', space: space.id })}
                 >
-                  <span className="space-glyph" data-theme={space.theme}>
+                  <span className="space-glyph" {...themeProps(space.theme, library)}>
                     <Icon />
                   </span>
                   <span className="space-name">
                     <strong>{space.name}</strong>
                     <small>
-                      {space.count} {space.count === 1 ? 'tab' : 'tabs'} · {space.theme}
+                      {space.count} {space.count === 1 ? 'tab' : 'tabs'} ·{' '}
+                      <bdi>{themeName(space.theme, library)}</bdi>
                     </small>
                   </span>
                   {space.playing && <Volume2 />}

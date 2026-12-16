@@ -27,7 +27,7 @@
   --tg: var(--swatch);
   --tg-soft: color-mix(in srgb, var(--tg) 14%, transparent);
 }
-[data-theme='Pearl'] [data-tab-color] {
+.app[data-tone='light'] [data-tab-color] {
   --tg: color-mix(in srgb, var(--swatch) 60%, #17112e);
 }
 .tg-tool {

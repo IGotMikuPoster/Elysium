@@ -27,7 +27,7 @@
   --dl-error: #ff9aab;
   --dl-blue: #8abfff;
 }
-[data-theme='Pearl'] .downloads-panel {
+.app[data-tone='light'] .downloads-panel {
   --dl-success: #15765e;
   --dl-caution: #88510b;
   --dl-error: #aa304e;

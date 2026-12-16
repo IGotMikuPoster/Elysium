@@ -21,7 +21,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { engines, siteURL, themes, type Panel, type Preferences, type State, type Tab } from './shared.ts'
+import { Customize } from './customize.tsx'
+import { siteURL, type Panel, type Preferences, type State, type Tab } from './shared.ts'
 import { IconButton, SiteIcon, panel, send } from './common.tsx'
 import { HistoryPanel } from './history-panel.tsx'
 import { Downloads } from './downloads.tsx'
@@ -133,93 +134,6 @@ function Blocker({ state, tab }: { state: State; tab: Tab }) {
         <br />
         {rules.network.toLocaleString()} network rules · {rules.cosmetic.toLocaleString()} cosmetic rules
       </p>
-    </div>
-  )
-}
-
-function Themes({ prefs, space }: { prefs: Preferences; space: string }) {
-  const layout = prefs.tabLayout
-  return (
-    <div className="stack">
-      <strong>Color theme</strong>
-      <div className="theme-grid">
-        {themes.map((theme) => (
-          <button
-            key={theme}
-            data-theme={theme}
-            aria-pressed={theme === prefs.theme}
-            onClick={() => send({ type: 'pref', key: 'theme', value: theme })}
-          >
-            <span>{theme === prefs.theme && <Check />}</span>
-            {theme}
-          </button>
-        ))}
-      </div>
-      <div className="rule" />
-      <label className="line">
-        Tab layout
-        <select
-          aria-label="Tab layout"
-          value={layout.vertical ? layout.side : 'top'}
-          onChange={(event) => {
-            const side = event.target.value
-            send({
-              type: 'tabLayout',
-              space,
-              value: {
-                ...layout,
-                side: side === 'left' || side === 'right' ? side : layout.side,
-                vertical: side !== 'top',
-              },
-            })
-          }}
-        >
-          <option value="top">Horizontal</option>
-          <option value="left">Vertical left</option>
-          <option value="right">Vertical right</option>
-        </select>
-      </label>
-      {layout.vertical && (
-        <label className="line">
-          Compact sidebar
-          <input
-            type="checkbox"
-            role="switch"
-            checked={layout.compact}
-            onChange={() => send({ type: 'compactTabs' })}
-          />
-        </label>
-      )}
-      <label className="line">
-        Search engine
-        <select
-          value={prefs.engine}
-          onChange={(event) => send({ type: 'pref', key: 'engine', value: event.target.value })}
-        >
-          {Object.keys(engines).map((engine) => (
-            <option key={engine}>{engine}</option>
-          ))}
-        </select>
-      </label>
-      {(
-        [
-          ['glow', 'Background glow'],
-          ['links', 'Show shortcuts'],
-          ['favoriteShortcuts', 'Use favorites as shortcuts'],
-          ['clock', 'Show date and time'],
-        ] as const
-      ).map(([key, title]) => (
-        <label key={key} className="line">
-          {title}
-          <input
-            type="checkbox"
-            role="switch"
-            disabled={key === 'favoriteShortcuts' && !prefs.links}
-            checked={prefs[key]}
-            onChange={(event) => send({ type: 'pref', key, value: event.target.checked })}
-          />
-        </label>
-      ))}
     </div>
   )
 }
@@ -382,6 +296,7 @@ export function Panels({ state, tab, index }: { state: State; tab: Tab; index: n
   if (type === 'groups') return <GroupPanel state={state} />
   if (type === 'bookmarks') return <Bookmarks state={state} />
   if (type === 'history') return <HistoryPanel state={state} />
+  if (type === 'themes') return <Customize state={state} key={state.space} />
   if (type === 'downloads') return <Downloads state={state} />
   if (type === 'commands') return <Commands state={state} active={tab} items={items} />
   if (type === 'tabs') return <TabCanvas state={state} list={<TabList state={state} />} />
@@ -421,8 +336,6 @@ export function Panels({ state, tab, index }: { state: State; tab: Tab; index: n
             <SplitPicker state={state} />
           ) : type === 'vault' ? (
             <Passwords status={state.vault} url={tab.error ? '' : tab.url} />
-          ) : type === 'themes' ? (
-            <Themes prefs={state.prefs} space={state.space} />
           ) : type === 'shortcut' ? (
             <EditShortcut prefs={state.prefs} index={index} />
           ) : null}

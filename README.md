@@ -4,7 +4,25 @@ A Windows desktop browser with themed Spaces, vertical tabs, tab groups, a zooma
 
 ![Vertical tabs with three pins, two color groups and the Amethyst new tab page](docs/vertical-tabs.png)
 
-## New in Elysium 0.10.0
+## New in Elysium 0.11.0
+
+**Custom themes** · Press **Ctrl + ,** to open **Customize**. Choose from 12 color presets or start with any theme and click **Create theme**. The gallery applies a selection to the current Space. Use the arrow keys to browse and **Enter** to apply.
+
+![Customize with the twelve preset palettes, the Amethyst preview and new tab settings](docs/themes.png)
+
+- **Build a palette.** Name it and set **Base**, **Accent** and **Glow**. Drag in the picker, use the arrow keys or paste six-digit hex colors. Hold **Shift** on the color field for larger steps.
+- **Check the preview.** The thumbnail follows the current tab layout and new tab settings. The browser may adjust the base and accent to keep text readable. Your chosen hex values stay editable. **Reset colors** starts over from the original palette. **Esc** cancels the draft.
+- **Save up to 12 of your own themes.** Choose **Save theme** to apply one immediately. Pick it again when editing another Space. **Edit theme** updates every Space using it. Deleting a shared theme returns those Spaces to Amethyst after confirmation.
+- **Keep a separate palette in Private.** Private starts with Graphite and an empty collection. Ending Private discards its themes.
+
+<details>
+<summary>Preview a dark theme while using a light one</summary>
+
+![Editing a navy and cyan theme named Blue hour while Mint is active](docs/theme-studio.png)
+
+</details>
+
+## History and recently closed tabs
 
 **History** · Press **Ctrl + H** to see a timeline for the current Space. Repeated visits to the same address on one day share a row with a visit count and the latest time. The sidebar counts visits across the whole list.
 
@@ -181,7 +199,7 @@ The browser uses the [Ghostery filtering engine](https://github.com/ghostery/adb
 - Browse in Chromium tabs, move through page history, find text, zoom, switch tabs and reopen closed tabs.
 - Search with Google, DuckDuckGo, Bing or Brave. Right-click a shortcut to edit it.
 - Save bookmarks, search history by date and website, and manage downloads.
-- Choose Amethyst, Graphite, Forest, Ocean, Rose or Pearl. Toggle the background glow, clock and shortcuts independently.
+- Give each Space its own colors. Toggle the background glow, clock and shortcuts independently.
 - Create a local password vault, generate and edit logins, and choose when to fill a matching site.
 
 **Experimental preview. Use test accounts and disposable passwords.** This project has no independent security review, automatic updater or signed distribution. Read [Security and data storage](SECURITY.md) before trying the vault.
@@ -261,8 +279,8 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 | Command | Purpose |
 | --- | --- |
 | `pnpm typecheck` | Check the TypeScript sources |
-| `pnpm test` | Test address parsing, preferences, encryption, locking, tab and sidebar geometry, tab filters, group ordering, session validation, local search, conversions, article validation, offline storage, bookmark migration, HTML round trips, download controls, progress estimates, history expiry and protected storage |
-| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands, ad filtering, Spaces, Private, session restore, the address bar, Reader, offline reopening, bookmarks, group editing, on-demand loading, sidebar resizing, tab filtering, live transfers, right-click saving, Private downloads, history across restarts and selective tab reopening |
+| `pnpm test` | Test address parsing, preferences, encryption, locking, tab and sidebar geometry, tab filters, group ordering, session validation, local search, conversions, article validation, offline storage, bookmark migration, HTML round trips, download controls, progress estimates, history expiry, protected storage, color contrast and theme recovery |
+| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands, ad filtering, Spaces, Private, session restore, the address bar, Reader, offline reopening, bookmarks, group editing, on-demand loading, sidebar resizing, tab filtering, live transfers, right-click saving, Private downloads, history across restarts, selective tab reopening and custom themes |
 | `pnpm filters:update` | Refresh and compile both upstream lists. Review the [filter attribution and update notes](filters/README.md) |
 | `pnpm build` | Bundle the renderer and Electron code in `dist` |
 | `pnpm package:win` | Assemble a Windows folder with archive integrity verification |
@@ -274,6 +292,8 @@ The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framew
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. Site permission requests, including camera, location and microphone, are currently denied. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.10.0 source](https://github.com/IGotMikuPoster/Elysium/tree/73d7fab75d8a7d1ddb24902e47631582bb44ce62) for the history timeline, optional history retention and individual tab recovery.
 
 [View the 0.9.0 source](https://github.com/IGotMikuPoster/Elysium/tree/39ed6e6ed45eff9f731ea22948402da723d82720) for the download manager, live transfer controls and right-click saving.
 

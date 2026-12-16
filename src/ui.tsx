@@ -29,6 +29,7 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react'
+import { themeProps } from './theme-style.tsx'
 import { cleanLink, engines, type Engine, type Preferences, type State, type Tab } from './shared.ts'
 import { EngineIcon, IconButton, Mark, SiteIcon, panel, send } from './common.tsx'
 import { SplitView } from './split.tsx'
@@ -447,7 +448,10 @@ function Browser() {
   const rail = railLayout(width, layout)
   const showRail = layout.vertical && !covered
   return (
-    <div className={'app' + (state.prefs.glow ? ' glow' : '')} data-theme={state.prefs.theme}>
+    <div
+      className={'app' + (state.prefs.glow ? ' glow' : '')}
+      {...themeProps(state.prefs.theme, state.customThemes)}
+    >
       <TabStrip key={'tabs-' + state.space} state={state} />
       <Address key={'address-' + state.space} tab={tab} state={state} />
       {message && (

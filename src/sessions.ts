@@ -2,13 +2,14 @@ import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   spaceIcons,
-  themes,
+  type CustomTheme,
   webURL,
   type SpaceMeta,
   type Split,
   type TabGroup,
   type Theme,
 } from './shared.ts'
+import { isTheme, readCustomThemes } from './theme-model.ts'
 import { readTabGroups, tidyGroups } from './tab-groups.ts'
 import { clampRatio, type Point } from './workspace.ts'
 import { writeAtomic } from './store.ts'
@@ -30,7 +31,7 @@ export type SessionLayout = {
   active: number
   split: Split | null
 }
-export type Catalog = { spaces: SpaceMeta[]; current: string; restore: boolean }
+export type Catalog = { customThemes: CustomTheme[]; spaces: SpaceMeta[]; current: string; restore: boolean }
 
 export function spaceName(value: unknown) {
   if (typeof value !== 'string') return ''
@@ -39,7 +40,10 @@ export function spaceName(value: unknown) {
 }
 export function readCatalog(dir: string, theme: Theme): Catalog {
   const fallback: Catalog = {
-    spaces: [{ id: 'personal', name: 'Personal', icon: 'Orbit', theme }],
+    customThemes: [],
+    spaces: [
+      { id: 'personal', name: 'Personal', icon: 'Orbit', theme: isTheme(theme, []) ? theme : 'Amethyst' },
+    ],
     current: 'personal',
     restore: false,
   }
@@ -47,6 +51,9 @@ export function readCatalog(dir: string, theme: Theme): Catalog {
   if (!existsSync(file)) return fallback
   try {
     const data = JSON.parse(readFileSync(file, 'utf8'))
+    const customThemes = readCustomThemes(data.customThemes)
+    fallback.customThemes = customThemes
+    if (!Array.isArray(data.spaces)) return fallback
     const ids = new Set<string>()
     const spaces: SpaceMeta[] = []
     for (const entry of data.spaces) {
@@ -57,15 +64,21 @@ export function readCatalog(dir: string, theme: Theme): Catalog {
         !/^[a-z0-9-]{1,64}$/.test(entry.id) ||
         entry.id === 'private' ||
         ids.has(entry.id) ||
-        !themes.includes(entry.theme) ||
         !spaceIcons.includes(entry.icon)
       )
         continue
-      spaces.push({ id: entry.id, name, icon: entry.icon, theme: entry.theme })
+      // A damaged or missing palette should never orphan a Space and its saved tabs.
+      spaces.push({
+        id: entry.id,
+        name,
+        icon: entry.icon,
+        theme: isTheme(entry.theme, customThemes) ? entry.theme : 'Amethyst',
+      })
       ids.add(entry.id)
     }
     if (spaces.length)
       return {
+        customThemes,
         spaces,
         current: ids.has(data.current) ? data.current : spaces[0].id,
         restore: data.restore === true,

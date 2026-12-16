@@ -5,8 +5,30 @@ export const engines = {
   Brave: 'https://search.brave.com/search?q=',
 }
 export type Engine = keyof typeof engines
-export const themes = ['Amethyst', 'Graphite', 'Ocean', 'Forest', 'Rose', 'Pearl'] as const
-export type Theme = (typeof themes)[number]
+export const themes = [
+  'Amethyst',
+  'Graphite',
+  'Ocean',
+  'Forest',
+  'Rose',
+  'Pearl',
+  'Ember',
+  'Midnight',
+  'Lagoon',
+  'Mint',
+  'Sand',
+  'Blossom',
+] as const
+export type PresetTheme = (typeof themes)[number]
+export type Theme = PresetTheme | `custom-${string}`
+export type Palette = { base: string; accent: string; glow: string }
+export type ThemeDraft = Palette & { name: string }
+export type CustomTheme = ThemeDraft & { id: `custom-${string}` }
+export type ThemeRequest =
+  | { type: 'apply'; theme: Theme }
+  | { type: 'save'; draft: ThemeDraft; id?: CustomTheme['id'] }
+  | { type: 'remove'; id: CustomTheme['id'] }
+export type ThemeResult = { error?: string }
 export const spaceIcons = ['Orbit', 'Work', 'Study', 'Games', 'Music', 'Code', 'Travel', 'Ideas'] as const
 export type SpaceIcon = (typeof spaceIcons)[number]
 export type SpaceMeta = { id: string; name: string; icon: SpaceIcon; theme: Theme }
@@ -263,6 +285,7 @@ export type State = {
   panel: Panel | null
   maximized: boolean
   prefs: Preferences
+  customThemes: CustomTheme[]
   history: Visit[]
   recentlyClosed: ClosedTab[]
   historyDays: HistoryDays
@@ -330,7 +353,7 @@ export type Command =
       type: 'pref'
       key: keyof Omit<
         Preferences,
-        'bookmarks' | 'bookmarkFolders' | 'shortcuts' | 'allowedSites' | 'reader' | 'tabLayout'
+        'theme' | 'bookmarks' | 'bookmarkFolders' | 'shortcuts' | 'allowedSites' | 'reader' | 'tabLayout'
       >
       value: string | boolean
     }
@@ -346,6 +369,7 @@ export type VaultResult = { error?: string; entries?: Login[]; password?: string
 export type Signal = { type: 'location' | 'filterTabs' } | { type: 'message'; text: string }
 export interface Bridge {
   state(): Promise<State>
+  themes(space: string, request: ThemeRequest): Promise<ThemeResult>
   history(space: string, request: HistoryRequest): Promise<HistoryResult>
   tabGroups(space: string, request: GroupChange): Promise<GroupResult>
   bookmarks(request: BookmarkRequest): Promise<BookmarkResult>

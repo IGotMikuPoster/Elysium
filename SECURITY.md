@@ -20,7 +20,9 @@ In split view, the toolbar and password vault follow the active pane. Opening a 
 
 ## Spaces, session restore and Private
 
-Regular Spaces share one persistent site partition. Signing in to a website in one regular Space can sign you in elsewhere. Already loaded tabs can keep running in the background. The active regular Space, names, icons, themes and restore preference are stored in plain JSON in `spaces.json`. Keep sensitive details out of Space names.
+Regular Spaces share one persistent site partition. Signing in to a website in one regular Space can sign you in elsewhere. Already loaded tabs can keep running in the background. The active regular Space, names, icons, themes and restore preference are stored in plain JSON in `spaces.json`. Keep sensitive details out of Space names and theme names.
+
+Custom themes contain a local ID, a name and three six-digit hex colors. The browser saves these with Space assignments in `spaces.json`. The picker and preview run locally. Themes cannot include scripts, remote images or arbitrary CSS. A missing palette falls back to Amethyst so its Space can still open. Private starts with an empty theme library in memory and discards it when Private ends.
 
 **Restore tabs on startup** is off by default. When enabled, Elysium uses [Windows account protection through safeStorage](https://www.electronjs.org/docs/latest/api/safe-storage) for `tabs.session`. This file has no separate master passphrase. Other software running as the same Windows user may be able to read it. Full tab URLs can contain search terms, private links, query strings or fragments. The file also records regular tab IDs, order, parent links, active tabs, pins, mute flags, canvas positions, split layouts and tab group names, colors, membership and collapsed state. Elysium excludes form contents, page snapshots, closed tabs and browsing history from this file. Restoring a page makes a new request to its site.
 
