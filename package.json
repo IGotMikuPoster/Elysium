@@ -1,7 +1,7 @@
 {
   "name": "elysium-browser",
   "productName": "Elysium",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "A personal desktop browser with custom color themes and a local password vault.",
   "private": true,
   "type": "module",
@@ -15,7 +15,7 @@
     "typecheck": "tsc --noEmit",
     "start": "node scripts/build.mjs && electron .",
     "test": "node --test tests/*.test.mjs",
-    "smoke": "node tests/desktop.mjs && node scripts/build.mjs && node tests/smoke.mjs && node tests/workspace.mjs && node tests/blocking.mjs && node tests/spaces.mjs && node tests/omnibox.mjs && node tests/reader.mjs && node tests/bookmarks.mjs && node tests/tab-groups.mjs && node tests/vertical-layout.mjs && node tests/vertical-tabs.mjs && node tests/downloads.mjs && node tests/download-links.mjs && node tests/history.mjs && node tests/closed-tabs.mjs && node tests/themes.mjs",
+    "smoke": "node tests/desktop.mjs && node scripts/build.mjs && node tests/smoke.mjs && node tests/workspace.mjs && node tests/blocking.mjs && node tests/spaces.mjs && node tests/omnibox.mjs && node tests/reader.mjs && node tests/bookmarks.mjs && node tests/tab-groups.mjs && node tests/vertical-layout.mjs && node tests/vertical-tabs.mjs && node tests/downloads.mjs && node tests/download-links.mjs && node tests/history.mjs && node tests/closed-tabs.mjs && node tests/themes.mjs && node tests/fullscreen.mjs && node tests/page-fullscreen.mjs",
     "filters:update": "node scripts/filters.mjs --refresh && node scripts/build.mjs",
     "package:win": "node scripts/build.mjs && node scripts/windows.mjs"
   },

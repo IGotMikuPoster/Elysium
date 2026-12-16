@@ -264,7 +264,11 @@ export type Panel =
   | 'shortcut'
   | 'find'
 export type VaultStatus = 'unavailable' | 'new' | 'locked' | 'open'
+export type FullscreenState = { kind: 'browser' | 'page'; origin: string; bar: boolean }
+export const FULLSCREEN_BAR_HEIGHT = 48
+
 export type State = {
+  fullscreen: FullscreenState | null
   starred: boolean
   favoriteLinks: Link[]
   bookmarkUndo: boolean
@@ -301,6 +305,8 @@ export type State = {
 }
 export type SearchData = Pick<State, 'otherTabs'> & { history: Link[]; bookmarks?: Bookmark[] }
 export type Command =
+  | { type: 'fullscreen' | 'exitFullscreen' | 'fullscreenControls' }
+  | { type: 'fullscreenHover'; inside: boolean }
   | { type: 'closedTab'; space: string; action: 'restore' | 'forget'; id: string }
   | { type: 'tabLayout'; space: string; value: TabLayout }
   | { type: 'railWidth'; space: string; width: number | null; commit?: boolean }
@@ -344,6 +350,7 @@ export type Command =
   | { type: 'select' | 'close' | 'zoom' | 'branch' | 'pin' | 'mute' | 'duplicate' | 'tabMenu'; id: number }
   | { type: 'split'; id?: number; value?: string }
   | { type: 'ratio'; value: number }
+  | { type: 'stepRatio'; step: -1 | 1 }
   | { type: 'reorder'; from: number; to: number }
   | { type: 'pane'; id: number; value?: string }
   | { type: 'download'; action: DownloadAction; id?: string }

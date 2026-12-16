@@ -29,6 +29,7 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react'
+import { FullscreenBar } from './fullscreen-bar.tsx'
 import { themeProps } from './theme-style.tsx'
 import { cleanLink, engines, type Engine, type Preferences, type State, type Tab } from './shared.ts'
 import { EngineIcon, IconButton, Mark, SiteIcon, panel, send } from './common.tsx'
@@ -443,18 +444,19 @@ function Browser() {
   if (!state) return null
   const tab = state.tabs.find((item) => item.id === state.active)!
   const covered = state.panel && state.panel !== 'find'
-  const split = state.split?.ids.includes(tab.id) ? state.split : null
+  const split = !state.fullscreen && state.split?.ids.includes(tab.id) ? state.split : null
   const layout = state.prefs.tabLayout
   const rail = railLayout(width, layout)
-  const showRail = layout.vertical && !covered
+  const showRail = layout.vertical && !covered && !state.fullscreen
   return (
     <div
       className={'app' + (state.prefs.glow ? ' glow' : '')}
+      data-fullscreen={state.fullscreen?.kind}
       {...themeProps(state.prefs.theme, state.customThemes)}
     >
       <TabStrip key={'tabs-' + state.space} state={state} />
       <Address key={'address-' + state.space} tab={tab} state={state} />
-      {message && (
+      {message && !state.fullscreen && (
         <div className="toast" role="status">
           {message}
         </div>
@@ -489,6 +491,7 @@ function Browser() {
           {covered && <Panels key={state.space + state.panel!} state={state} tab={tab} index={index} />}
         </div>
       </div>
+      <FullscreenBar state={state} message={message} />
     </div>
   )
 }

@@ -1,0 +1,99 @@
+/* The main process clips the native page below this strip while it is visible. */
+.fullscreen-bar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 10;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 0 16px;
+  background: var(--chrome);
+  color: var(--ink);
+  border-bottom: 1px solid var(--edge);
+  font-size: 13px;
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
+}
+.fullscreen-brand,
+.fullscreen-private,
+.fullscreen-source {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fullscreen-brand .mark {
+  background: var(--accent);
+}
+.fullscreen-brand strong {
+  font-size: 15px;
+  letter-spacing: -0.5px;
+}
+.fullscreen-private {
+  margin-left: 4px;
+  border-radius: 8px;
+  padding: 4px 9px;
+  gap: 5px;
+  color: var(--accent);
+  background: var(--highlight);
+  font-size: 12px;
+  font-weight: 700;
+}
+.fullscreen-source {
+  flex: 1;
+  min-width: 0;
+  gap: 12px;
+  margin-inline: 8px;
+  padding-left: 16px;
+  border-left: 1px solid var(--edge);
+  color: var(--muted);
+}
+.fullscreen-source > :first-child {
+  font-size: 12px;
+  max-width: min(360px, 45%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: none;
+}
+.fullscreen-origin {
+  /* Truncate the left side of long hosts so the actual domain suffix stays visible. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  color: var(--ink);
+  font-weight: 650;
+}
+.fullscreen-bar button {
+  height: 32px;
+  padding-inline: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  gap: 7px;
+}
+.fullscreen-bar svg {
+  width: 16px;
+  height: 16px;
+}
+.fullscreen-address {
+  color: var(--muted);
+}
+.fullscreen-exit {
+  color: var(--accent);
+  background: var(--highlight);
+}
+.fullscreen-exit kbd {
+  color: inherit;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  padding: 1px 5px;
+  font-size: 11px;
+}
+@media (max-width: 960px) {
+  .fullscreen-address span {
+    display: none;
+  }
+}
+
+.app[data-fullscreen] > :is(.titlebar, .toolbar) {
+  display: none;
+}

@@ -10,6 +10,7 @@ import {
   KeyRound,
   Layers,
   Folders,
+  Maximize,
   Orbit,
   Minus,
   Palette,
@@ -237,6 +238,10 @@ function Menu({ tab, paired, privateMode }: { tab: Tab; paired: boolean; private
       <button onClick={() => send({ type: 'new' })}>
         <Plus />
         New tab<kbd>Ctrl T</kbd>
+      </button>
+      <button aria-label="Full screen" aria-keyshortcuts="F11" onClick={() => send({ type: 'fullscreen' })}>
+        <Maximize />
+        Full screen<kbd>F11</kbd>
       </button>
       {Object.entries(items)
         .filter(

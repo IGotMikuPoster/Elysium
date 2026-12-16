@@ -8,6 +8,7 @@ import {
   type Session,
   type Input,
 } from 'electron'
+import type { Fullscreen } from './fullscreen.ts'
 import type { BrowsingHistory } from './history.ts'
 import { articleFrom } from './reading.ts'
 import type { Article, TabLayout, ClosedTab } from './shared.ts'
@@ -59,6 +60,7 @@ export class Tabs {
   private clip = new View()
   private clipping = false
   private focusChanged: () => void
+  private fullscreen: Fullscreen
   private history: BrowsingHistory
   get space() {
     return this.current.meta
@@ -113,7 +115,9 @@ export class Tabs {
     changed: () => void,
     input: (event: Electron.Event, input: Input) => void,
     focusChanged: () => void,
+    fullscreen: Fullscreen,
   ) {
+    this.fullscreen = fullscreen
     this.history = history
     this.environment = environment
     this.endPrivate = endPrivate
@@ -313,12 +317,16 @@ export class Tabs {
   }
 
   layout(covered: boolean, finding: boolean, suggestions = 0, tabLayout?: TabLayout) {
-    const split = this.visibleSplit
+    const fullscreenInset = this.fullscreen.inset
+    const full = fullscreenInset !== undefined
+    const split = full ? null : this.visibleSplit
     const [width, height] = this.host.getContentSize()
-    const bounds = panes(width, height, finding, split, tabLayout)
+    const bounds = full ? [{ x: 0, y: 0, width, height }] : panes(width, height, finding, split, tabLayout)
     const shown = covered || !this.active ? [] : split ? split.ids.map((id) => this.get(id)) : [this.active]
-    const top = CHROME_HEIGHT + suggestions
-    const clip = suggestions > 0 && !covered && shown.some((page) => page && !page.home && !page.error)
+    // Keep the full viewport stable and attached when the browser's exit strip comes and goes.
+    const top = fullscreenInset ?? CHROME_HEIGHT + suggestions
+    const clip =
+      (full || suggestions > 0) && !covered && shown.some((page) => page && !page.home && !page.error)
     if (clip !== this.clipping) {
       const previous = this.clipping ? this.clip : this.host.contentView
       for (const view of this.attached) previous.removeChildView(view)
@@ -360,6 +368,7 @@ export class Tabs {
   }
 
   pair(id?: number, url?: string) {
+    this.fullscreen.exit({ focus: false })
     const left = this.active
     const right = id === undefined ? this.add(url, false, left.id) : this.get(id)
     if (!right || right === left) return
@@ -416,12 +425,14 @@ export class Tabs {
         allowRunningInsecureContent: false,
         webviewTag: false,
         disableDialogs: true,
+        disableHtmlFullscreenWindowResize: true,
         navigateOnDragDrop: false,
         devTools: false,
       },
     })
     page.view = view
     const wc = view.webContents
+    this.fullscreen.watch(wc)
     this.environment().blocker.attach(wc)
     wc.setAudioMuted(page.muted)
     wc.on('audio-state-changed', this.changed)

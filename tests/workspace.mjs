@@ -97,10 +97,19 @@ try {
   assert.ok((await state()).split.ratio < 0.46)
   await grip.press('Home')
   await grip.press('ArrowRight')
-  await page.waitForFunction(async () => (await window.elysium.state()).split.ratio > 0.54)
+  await page.locator('.splitter[aria-valuenow="55"]').waitFor()
   assert.ok((await children())[0].bounds.width > both[0].bounds.width)
+  // Process a burst before React sees the next main-process snapshot.
+  await grip.evaluate((element) => {
+    for (const key of ['Home', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowLeft']) {
+      element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    }
+  })
+  const moved = await state()
+  assert.equal(Math.round(moved.split.ratio * 100), 60)
+  await page.locator('.splitter[aria-valuenow="60"]').waitFor()
   await grip.dblclick()
-  await page.waitForFunction(async () => (await window.elysium.state()).split.ratio === 0.5)
+  await page.locator('.splitter[aria-valuenow="50"]').waitFor()
   await click('Swap sides')
   await page.waitForFunction(() => document.querySelector('.pane-title bdi').textContent === 'notes.test')
   assert.equal((await children()).find((c) => c.url === notes).bounds.x, 0)

@@ -15,6 +15,7 @@ import {
 import { join } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
+import { Fullscreen } from './fullscreen.ts'
 import { BrowsingHistory } from './history.ts'
 import { isTheme, paletteFor, themeColors } from './theme-model.ts'
 import { changeThemes } from './theme-library.ts'
@@ -93,11 +94,17 @@ const panels: Panel[] = [
 
 async function start() {
   Menu.setApplicationMenu(null)
+  let ready = false
   const local = session.fromPartition('shell')
   const web = session.fromPartition('persist:sites')
   function restrict(partition: Electron.Session) {
-    partition.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
-    partition.setPermissionCheckHandler(() => false)
+    partition.setPermissionRequestHandler((contents, permission, callback, frame) =>
+      callback(ready && partition !== local && fullscreen.request(contents, permission, frame)),
+    )
+    partition.setPermissionCheckHandler(
+      (contents, permission, _origin, frame) =>
+        ready && partition !== local && fullscreen.canRequest(contents, permission, frame),
+    )
     partition.setDevicePermissionHandler(() => false)
   }
   restrict(local)
@@ -123,7 +130,6 @@ async function start() {
         unprotect: async (data) => (await safeStorage.decryptStringAsync(data)).result,
       }
     : null
-  let ready = false
   const history = new BrowsingHistory(dir, protector, (text) => {
     if (ready && !tabs.privateMode) message(text)
   })
@@ -201,12 +207,40 @@ async function start() {
   function current(): Environment {
     return tabs.privateMode ? temporary! : regular
   }
-  const tabs = new Tabs(win, history, current, endPrivate, update, shortcut, () => {
-    if (panel === 'find') {
-      tabs.find('')
-      panel = null
-    }
-  })
+  const fullscreen: Fullscreen = new Fullscreen(
+    win,
+    () => {
+      if (!ready || closing || panel || suggestions || !tabs.active || tabs.active.error) return null
+      const page = tabs.active
+      return {
+        space: tabs.space.id,
+        id: page.id,
+        url: page.home ? '' : page.url,
+        contents: page.home ? undefined : tabs.contents,
+      }
+    },
+    () => {
+      if (!ready || closing || win.isDestroyed()) return
+      layout()
+      sendState()
+    },
+    () => tabs.focus(),
+  )
+  const tabs: Tabs = new Tabs(
+    win,
+    history,
+    current,
+    endPrivate,
+    update,
+    shortcut,
+    () => {
+      if (panel === 'find') {
+        tabs.find('')
+        panel = null
+      }
+    },
+    fullscreen,
+  )
   function refreshHistory() {
     if (ready && !closing && history.refresh()) sendState()
   }
@@ -259,6 +293,7 @@ async function start() {
     }
     closing = true
     ready = false
+    fullscreen.dispose()
     regular.downloads.dispose()
     temporary?.downloads.dispose()
     vault.lock()
@@ -310,6 +345,7 @@ async function start() {
       split: tabs.split,
       protection: blocker.snapshot(tabs.active.home ? undefined : tabs.contents, panel === 'blocker'),
       maximized: win.isMaximized(),
+      fullscreen: fullscreen.snapshot,
       prefs: {
         ...prefs,
         theme: tabs.space.theme,
@@ -339,6 +375,7 @@ async function start() {
   }
   function update() {
     if (!ready || win.isDestroyed()) return
+    fullscreen.sync()
     if (
       readingSource &&
       (readingSource.space !== tabs.space.id ||
@@ -386,6 +423,7 @@ async function start() {
     if (!chrome.isDestroyed()) chrome.send('signal', event)
   }
   function message(text: string) {
+    if (ready && fullscreen.snapshot) fullscreen.reveal()
     signal({ type: 'message', text })
   }
   function changePanel(next: Panel | null, focusPage = true, intent?: GroupIntent) {
@@ -761,10 +799,48 @@ async function start() {
     ]).popup({ window: win })
   }
 
+  function showAddress() {
+    fullscreen.exit({ focus: false })
+    if (panel) changePanel(null)
+    chrome.focus()
+    signal({ type: 'location' })
+  }
+
   function command(cmd: Command) {
     if (closing) return
     const { prefs, blocker, downloads } = current()
+    if (
+      fullscreen.snapshot &&
+      [
+        'new',
+        'branch',
+        'toggleSplit',
+        'unsplit',
+        'verticalTabs',
+        'compactTabs',
+        'filterTabs',
+        'nextPane',
+        'private',
+        'endPrivate',
+        'chooseSpace',
+      ].includes(cmd.type)
+    )
+      fullscreen.exit({ focus: false })
     switch (cmd.type) {
+      case 'fullscreen':
+        if (panel && panel !== 'menu' && panel !== 'commands') return
+        if (panel) changePanel(null)
+        suggestions = undefined
+        previewWidth = undefined
+        if (tabs.active.error) return message('Open a page or a new tab to enter full screen.')
+        return fullscreen.toggle()
+      case 'exitFullscreen':
+        return fullscreen.exit()
+      case 'fullscreenControls':
+        if (fullscreen.snapshot) showAddress()
+        return
+      case 'fullscreenHover':
+        return fullscreen.hover(cmd.inside)
       case 'addressMenu':
         return addressMenu()
       case 'copyLink':
@@ -820,7 +896,7 @@ async function start() {
         return
       }
       case 'suggest': {
-        if (cmd.id !== tabs.active.id || panel || !Number.isFinite(cmd.height)) return
+        if (fullscreen.snapshot || cmd.id !== tabs.active.id || panel || !Number.isFinite(cmd.height)) return
         suggestions =
           cmd.height > 0 ? { id: cmd.id, height: Math.min(600, Math.ceil(cmd.height)) } : undefined
         layout()
@@ -1011,6 +1087,12 @@ async function start() {
           update()
         }
         return
+      case 'stepRatio': {
+        // Repeated keys can arrive faster than the renderer receives new geometry.
+        const pair = tabs.visibleSplit
+        if (pair && (cmd.step === 1 || cmd.step === -1)) tabs.resize(pair.ratio + cmd.step * 0.05)
+        return
+      }
       case 'ratio':
         tabs.resize(cmd.value)
         return
@@ -1127,6 +1209,14 @@ async function start() {
     const control = input.control || input.meta
     let cmd: Command | undefined
     if (
+      (key === 'f11' && !control && !input.alt && !input.shift) ||
+      (key === 'escape' && fullscreen.snapshot)
+    ) {
+      event.preventDefault()
+      if (!input.isAutoRepeat) command({ type: key === 'escape' ? 'exitFullscreen' : 'fullscreen' })
+      return
+    }
+    if (
       (panel === 'reader' || panel === 'readingList') &&
       (key === 'escape' || (control && ['f', '=', '+', '-', '0'].includes(key)))
     )
@@ -1153,10 +1243,7 @@ async function start() {
         cmd = { type: 'panel', panel: panel === 'readingList' ? null : 'readingList' }
       if (key === 'l' && !input.shift) {
         event.preventDefault()
-        if (panel) changePanel(null)
-        chrome.focus()
-        signal({ type: 'location' })
-        return
+        return showAddress()
       }
       if (input.shift && key === 'c' && !panel) cmd = { type: 'copyLink' }
       if (input.shift && key === 'n') cmd = { type: 'private' }

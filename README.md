@@ -4,7 +4,23 @@ A Windows desktop browser with themed Spaces, vertical tabs, tab groups, a zooma
 
 ![Vertical tabs with three pins, two color groups and the Amethyst new tab page](docs/vertical-tabs.png)
 
-## New in Elysium 0.11.0
+## New in Elysium 0.12.0
+
+**Full screen** · Press **F11**, choose **Menu → Full screen** or search for it with **Ctrl + K**. The active tab fills the display. In split view, the other pane stays open. Press **Esc** or **F11** to restore both panes, the divider position and your tab layout.
+
+- **See where you are.** The top strip shows the site and marks Private sessions. Move the pointer to the top edge to bring it back. Choose **Show address bar** or press **Ctrl + L** to leave full screen and select the address.
+- **Switch tabs** with **Ctrl + Tab** while using F11. The strip shows the new origin. Opening a browser panel or a new split brings the usual controls back.
+- **Watch a video.** Use the player's own full screen button. For an embedded player the strip shows the site that requested full screen. Leaving through the player returns to the previous view, including F11 if it was already on. **Esc** exits both modes.
+- **Keep playing.** The strip appears over the page without resizing the video. Switching tabs or navigating away ends a page's own full screen session.
+
+<details>
+<summary>Full screen controls on a new tab</summary>
+
+![Elysium in full screen with the temporary top strip, Show address bar and Exit full screen controls](docs/fullscreen.png)
+
+</details>
+
+## Color themes
 
 **Custom themes** · Press **Ctrl + ,** to open **Customize**. Choose from 12 color presets or start with any theme and click **Create theme**. The gallery applies a selection to the current Space. Use the arrow keys to browse and **Enter** to apply.
 
@@ -173,7 +189,7 @@ Type **!** or click **! Sites** to pick Google (`!g`), DuckDuckGo (`!d`), Bing (
 
 ![Tab canvas showing six open pages and their connections](docs/canvas.png)
 
-**Split view** · Press **Ctrl + Shift + S** to pair the active tab with an open tab, a search or a new page. Drag the divider to resize. Double-click to center it. Use the pane controls to swap sides or expand one tab. Switching to a third tab temporarily hides the pair. Return to either member to see both again. Each Space supports one pair at a time.
+**Split view** · Press **Ctrl + Shift + S** to pair the active tab with an open tab, a search or a new page. Drag the divider or focus it and use the arrow keys to resize in five percentage point steps. Double-click or press **Home** to center it. Use the pane controls to swap sides or expand one tab. Switching to a third tab temporarily hides the pair. Return to either member to see both again. Each Space supports one pair at a time.
 
 **Command palette** · Press **Ctrl + K** to search actions, tabs, bookmarks and the current Space’s history locally. Use the arrow keys to select a result and Enter to open it. Use **Ctrl + L** for web searches.
 
@@ -226,7 +242,9 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 
 | Action | Keys |
 | --- | --- |
-| Focus the address bar | Ctrl + L |
+| Toggle full screen for the active tab | F11 |
+| Leave browser or video full screen | Esc |
+| Focus the address bar and leave full screen | Ctrl + L |
 | Enter or exit Reader | F9 |
 | Open the reading list | Ctrl + Shift + L |
 | Find in Reader, next or previous match | Ctrl + F, Enter or Shift + Enter |
@@ -247,6 +265,7 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 | Search tabs or undo a group change in Tab groups | Ctrl + F, Ctrl + Z |
 | Open the command palette | Ctrl + K |
 | Start or exit split view | Ctrl + Shift + S |
+| Resize or center a focused split divider | ← / → or Home |
 | Switch pane | F6 |
 | Resize a focused divider, reset | Left or Right, Home |
 | Mute or unmute | Ctrl + Shift + M |
@@ -279,8 +298,8 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 | Command | Purpose |
 | --- | --- |
 | `pnpm typecheck` | Check the TypeScript sources |
-| `pnpm test` | Test address parsing, preferences, encryption, locking, tab and sidebar geometry, tab filters, group ordering, session validation, local search, conversions, article validation, offline storage, bookmark migration, HTML round trips, download controls, progress estimates, history expiry, protected storage, color contrast and theme recovery |
-| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands, ad filtering, Spaces, Private, session restore, the address bar, Reader, offline reopening, bookmarks, group editing, on-demand loading, sidebar resizing, tab filtering, live transfers, right-click saving, Private downloads, history across restarts, selective tab reopening and custom themes |
+| `pnpm test` | Test address parsing, preferences, encryption, locking, tab and sidebar geometry, tab filters, group ordering, session validation, local search, conversions, article validation, offline storage, bookmark migration, HTML round trips, download controls, progress estimates, history expiry, protected storage, color contrast, theme recovery and full screen state changes |
+| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands, ad filtering, Spaces, Private, session restore, the address bar, Reader, offline reopening, bookmarks, group editing, on-demand loading, sidebar resizing, tab filtering, live transfers, right-click saving, Private downloads, history across restarts, selective tab reopening, custom themes, F11, video and embedded players |
 | `pnpm filters:update` | Refresh and compile both upstream lists. Review the [filter attribution and update notes](filters/README.md) |
 | `pnpm build` | Bundle the renderer and Electron code in `dist` |
 | `pnpm package:win` | Assemble a Windows folder with archive integrity verification |
@@ -289,9 +308,11 @@ Set `$env:ELYSIUM_NETWORK_TEST='1'` before `pnpm smoke` to include a request to 
 
 The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framework C# compiler included on this Windows 11 setup. The helper is excluded from packaged builds. `pnpm start` still opens the browser normally.
 
-The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. Site permission requests, including camera, location and microphone, are currently denied. Some sites may require features this version lacks.
+The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. The focused site can request full screen after a user action. Elysium denies other site permission requests, including camera, location and microphone. See [Site access](SECURITY.md#site-access) for details. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.11.0 source](https://github.com/IGotMikuPoster/Elysium/tree/66dc003ecc9030fcbda28d8486dc6af90b6582e6) for the custom theme editor, live preview and 12 color presets.
 
 [View the 0.10.0 source](https://github.com/IGotMikuPoster/Elysium/tree/73d7fab75d8a7d1ddb24902e47631582bb44ce62) for the history timeline, optional history retention and individual tab recovery.
 

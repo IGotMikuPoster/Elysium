@@ -193,8 +193,8 @@ export function SplitView({ split, state, width }: { split: Split; state: State;
         }}
         onDoubleClick={() => move(0.5)}
         onKeyDown={(event) => {
-          if (event.key === 'ArrowLeft') move(split.ratio - 0.05)
-          else if (event.key === 'ArrowRight') move(split.ratio + 0.05)
+          if (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+            send({ type: 'stepRatio', step: event.key === 'ArrowLeft' ? -1 : 1 })
           else if (event.key === 'Home') move(0.5)
           else return
           event.preventDefault()

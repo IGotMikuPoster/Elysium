@@ -12,7 +12,11 @@ Elysium is an early desktop browser. It has not been independently reviewed. Tes
 
 ## Site access
 
-Remote pages have no browser-control bridge or Node.js integration. The shell checks the sending frame on privileged IPC. Regular tabs use a separate persistent partition with sandboxing, context isolation and normal certificate checks. New top-level addresses must use HTTP or HTTPS. Site permission requests are denied. Some websites, sign-in windows and downloads may not work.
+Remote pages have no browser-control bridge or Node.js integration. The shell checks the sending frame on privileged IPC. Regular tabs use a separate persistent partition with sandboxing, context isolation and normal certificate checks. New top-level addresses must use HTTP or HTTPS. Elysium denies site permission requests except for user-initiated full screen. Some websites, sign-in windows and downloads may not work.
+
+**Full screen.** Elysium uses [Electron’s permission handlers](https://www.electronjs.org/docs/latest/api/session#sessetpermissionrequesthandlerhandler) to allow `fullscreen` for the focused web tab while its window is active. Chromium checks for user activation. The browser denies `automatic-fullscreen`, keyboard lock and pointer lock. No grant is saved. Camera, microphone, location and notifications remain disabled.
+
+The main process handles [page full screen events](https://www.electronjs.org/docs/latest/api/web-contents#event-enter-html-full-screen). The temporary browser strip shows the requesting frame’s origin, including its scheme and any non-default port. An embedded player may have a different origin from its host page. Pages still control their own pixels and can imitate browser controls. Use **Esc** to leave full screen or **Ctrl + L** to verify the top-level address before entering sensitive information.
 
 Only a user-initiated fill sends the chosen login to the site. Elysium checks the complete HTTPS origin, including the port, in the main process and again in a top-level isolated preload. Filling requires a single visible password input in a same-origin POST form. The site receives the values and can read them before submission. Verify the destination every time. Never enter your vault passphrase into a website.
 

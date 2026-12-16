@@ -12,6 +12,7 @@ import {
   Copy,
   GitFork,
   Link2,
+  Maximize,
   History,
   Pin,
   Orbit,
@@ -45,6 +46,13 @@ function choices(
   const actions: Choice[] = [
     { title: 'New tab', icon: Plus, badge: 'Ctrl T', command: { type: 'new' } },
     { title: 'Reopen closed tab', icon: RotateCcw, badge: 'Ctrl Shift T', command: { type: 'reopen' } },
+    {
+      title: 'Full screen',
+      icon: Maximize,
+      badge: 'F11',
+      hint: 'fullscreen focus hide toolbar',
+      command: { type: 'fullscreen' },
+    },
     {
       title: state.space === 'private' ? 'End Private' : 'Open Private',
       icon: VenetianMask,
