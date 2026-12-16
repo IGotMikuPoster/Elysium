@@ -12,6 +12,7 @@ import { IconButton, SiteIcon, panel, send } from './common.tsx'
 import { SitePanel } from './site-panel.tsx'
 import { CapturePanel } from './capture-panel.tsx'
 import { PrintPanel } from './print-panel.tsx'
+import { CleanupPanel } from './cleanup-panel.tsx'
 import { MemoryPanel } from './memory-panel.tsx'
 import { HistoryPanel } from './history-panel.tsx'
 import { Downloads } from './downloads.tsx'
@@ -236,6 +237,7 @@ export function Panels({
   if (type === 'capture') return <CapturePanel state={state} key={state.captureId} />
   if (type === 'print') return <PrintPanel state={state} key={state.printId} />
   if (type === 'media') return <MediaPanel state={state} key={state.mediaId} />
+  if (type === 'cleanup') return state.cleanup ? <CleanupPanel key={state.cleanup.id} state={state} /> : null
   if (type === 'memory') return <MemoryPanel state={state} />
   if (type === 'history') return <HistoryPanel state={state} />
   if (type === 'wallpaper') return <WallpaperPanel state={state} key={state.wallpaperId} />

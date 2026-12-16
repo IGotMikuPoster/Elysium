@@ -1,3 +1,4 @@
+import type { CleanupState, CleanupRequest, CleanupResult } from './cleanup-model.ts'
 import type { PeekAction, PeekState } from './peek-model.ts'
 import type { TrailDirection, TrailRequest, TrailSnapshot } from './trail-model.ts'
 import { defaultToolbar, type ToolbarItem } from './toolbar-model.ts'
@@ -421,6 +422,7 @@ export type Panel =
   | 'capture'
   | 'print'
   | 'memory'
+  | 'cleanup'
   | 'reader'
   | 'readingList'
   | 'spaces'
@@ -470,6 +472,7 @@ export type AcrossResult = {
 }
 export type FindOptions = { query: string; matchCase: boolean }
 export type State = {
+  cleanup?: CleanupState
   peek?: PeekState
   across?: FindOptions & { id: string; revision: number }
   find?: FindOptions
@@ -617,6 +620,7 @@ export type Signal =
   | { type: 'filterTabs' }
   | { type: 'message'; text: string }
 export interface Bridge {
+  cleanup(id: string, request: CleanupRequest): Promise<CleanupResult>
   peek(id: string, action: PeekAction): Promise<void>
   media(id: string, request: MediaRequest): Promise<MediaResult>
   across(id: string, request: AcrossRequest): Promise<AcrossResult>

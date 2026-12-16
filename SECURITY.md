@@ -100,6 +100,14 @@ When a tab sleeps, Elysium retains scroll coordinates and a limited list of HTTP
 
 Waking loads the address again and may contact the site. Web app state, form submissions and unsaved content may be lost. Using Memory saver does not clear cookies or other site data.
 
+## Tab cleanup
+
+Tab cleanup compares full addresses locally in the current Space. Elysium checks the selected tab identities, addresses, navigation revisions and eligibility again when you confirm. It uses the [Memory saver](#memory-saver) checks before releasing live pages. A page that asks to stay open remains in the tab strip. If you leave the panel during cleanup, some pages may already be asleep. Save your work first. Two tabs with identical addresses may contain different drafts, and Elysium can miss edits.
+
+Each Space can hold one cleanup undo record in memory. It includes up to 100 sleeping tabs with their titles, full addresses, available navigation lists and scroll positions, plus tab order, groups, canvas links and the previous Recently closed list. The last 20 tabs in the batch, taken in tab strip order, have priority in the usual 20-entry Recently closed list. Undo restores the previous list and brings the tabs back asleep. Selecting one can contact the site and use existing cookies. Form contents and live page state are lost.
+
+Another successful cleanup replaces that Space’s undo record. Adding, removing, moving, pinning or regrouping tabs, forgetting a closed tab or clearing the Space’s entire history discards it. Ending Private drops the Private record. The records stay out of saved sessions and disappear when Elysium quits. Closing a tab leaves ordinary visits, bookmarks, downloads and site data in place.
+
 ## History and recently closed tabs
 
 **Tab history** reads the active tab’s [navigation entries](https://www.electronjs.org/docs/latest/api/navigation-history) on demand. The panel searches up to 100 nearby HTTP or HTTPS addresses and titles locally, with a combined limit of 262,144 characters. These can include private links, query strings and fragments. The panel closes if the source tab changes or navigates. Private tabs can show their own visits here.

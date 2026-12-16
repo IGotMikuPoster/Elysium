@@ -23,6 +23,8 @@ import { PrintSession } from './printing.ts'
 import { Fullscreen } from './fullscreen.ts'
 import { LinkPreview } from './link-preview.ts'
 import { isPeekAction, peekShortcut, type PeekAction } from './peek-model.ts'
+import { TabCleanup, type CleanupIntent } from './tab-cleanup.ts'
+import type { CleanupResult } from './cleanup-model.ts'
 import { createTrail } from './tab-trail.ts'
 import type { TrailDirection } from './trail-model.ts'
 import { BrowsingHistory } from './history.ts'
@@ -138,6 +140,7 @@ const panels: Panel[] = [
   'shortcut',
   'downloads',
   'memory',
+  'cleanup',
   'tabs',
   'find',
 ]
@@ -246,6 +249,7 @@ async function start() {
   let printing: PrintSession | undefined
   let groupIntent: GroupIntent | undefined
   let memoryIntent: number | undefined
+  let cleanup: TabCleanup | undefined
   let previewWidth: { space: string; width: number } | undefined
   let suggestions: { id: number; height: number } | undefined
   let closing = false
@@ -362,7 +366,7 @@ async function start() {
   }
   function maintainTabs() {
     if (!ready || closing) return
-    if (history.refresh() || panel === 'memory') sendState()
+    if (history.refresh() || panel === 'memory' || panel === 'cleanup') sendState()
     void tabs.automaticSleep(() => ready && !closing)
   }
   const expiry = setInterval(maintainTabs, 60_000)
@@ -511,7 +515,8 @@ async function start() {
       siteId: siteSource?.id,
       captureId: capture?.id,
       printId: printing?.id,
-      memory: panel === 'memory' ? tabs.memoryRows() : [],
+      cleanup: cleanup?.snapshot,
+      memory: panel === 'memory' || panel === 'cleanup' ? tabs.memoryRows() : [],
       memoryIntent,
       tabs: tabs.pages.map((page) => tabs.snapshot(page)),
       active: tabs.active.id,
@@ -580,6 +585,7 @@ async function start() {
     if (panel === 'find' && (tabs.active.home || tabs.active.error)) return changePanel(null)
     if (peek && !peek.valid()) return changePanel(null)
     if (trail && !trail.valid()) return changePanel(null)
+    if (cleanup && !cleanup.valid()) return changePanel(null)
     if (toolbarPanel && toolbarPanel.space !== tabs.space.id) return changePanel(null)
     if (enginePanel && enginePanel.space !== tabs.space.id) return changePanel(null)
     if (savedLibrary && savedLibrary.space !== tabs.space.id) return changePanel(null)
@@ -638,7 +644,7 @@ async function start() {
   function changePanel(
     next: Panel | null,
     focusPage = true,
-    intent?: GroupIntent | number,
+    intent?: GroupIntent | CleanupIntent | number,
     seed?: FindOptions,
     direction: TrailDirection = 'all',
   ) {
@@ -732,7 +738,12 @@ async function start() {
       reader = undefined
     }
     trail = next === 'trail' ? createTrail(tabs, direction) : undefined
-    groupIntent = next === 'groups' && typeof intent === 'object' ? intent : undefined
+    const intentObject = typeof intent === 'object' ? intent : undefined
+    groupIntent = next === 'groups' && intentObject && !('anchor' in intentObject) ? intentObject : undefined
+    cleanup =
+      next === 'cleanup'
+        ? new TabCleanup(tabs, intentObject && 'anchor' in intentObject ? intentObject : undefined)
+        : undefined
     memoryIntent = next === 'memory' && typeof intent === 'number' ? intent : undefined
     panel = next
     if (previous === 'vault' && next !== 'vault') vault.lock()
@@ -966,6 +977,17 @@ async function start() {
     if (result.saved) message('PDF saved.')
     if (result.printed) message('Sent to the printer.')
     return result
+  })
+  ipcMain.handle('cleanup', async (event, id: unknown, request: unknown): Promise<CleanupResult> => {
+    const view = cleanup
+    const currentPanel = () => ready && !closing && panel === 'cleanup' && cleanup === view
+    if (!trusted(event) || !view || id !== view.id || !currentPanel())
+      return { error: 'Reopen Tab cleanup in this Space.' }
+    try {
+      return await view.run(request, currentPanel, sendState)
+    } catch {
+      return { error: 'Unable to finish cleanup. Review the open tabs before trying again.' }
+    }
   })
   ipcMain.handle('memoryUsage', (event): number | null => {
     if (!trusted(event) || closing || panel !== 'memory') return null
@@ -1914,6 +1936,9 @@ async function start() {
             if (tabs.get(tab) && !tabs.get(tab)?.pinned) changePanel('groups', true, { tab })
           },
           (tab) => changePanel('memory', true, tab),
+          (anchor, mode) => {
+            if (tabs.get(anchor)) changePanel('cleanup', true, { anchor, mode })
+          },
         )
         return
       case 'duplicate':
@@ -2079,7 +2104,7 @@ async function start() {
     )
       return
     if (
-      (panel === 'bookmarks' || panel === 'groups' || panel === 'history') &&
+      (panel === 'bookmarks' || panel === 'groups' || panel === 'history' || panel === 'cleanup') &&
       (key === 'escape' || (control && ['f', 'z'].includes(key)))
     )
       return
@@ -2161,6 +2186,8 @@ async function start() {
     if (input.alt && key === 'arrowleft') cmd = { type: 'back' }
     if (input.alt && key === 'arrowright') cmd = { type: 'forward' }
     if (control && input.alt && !input.shift) {
+      if (key === 'w' && !input.isAutoRepeat)
+        cmd = { type: 'panel', panel: panel === 'cleanup' ? null : 'cleanup' }
       if (key === 'h' && !input.isAutoRepeat)
         cmd = { type: 'panel', panel: panel === 'trail' ? null : 'trail' }
       if (key === 't' && !input.isAutoRepeat)

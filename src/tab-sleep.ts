@@ -161,7 +161,13 @@ export class TabSleep {
     return {}
   }
 
-  async batch(group: SpaceState, pages: Page[], automatic: boolean, valid: (page: Page) => boolean) {
+  async batch(
+    group: SpaceState,
+    pages: Page[],
+    automatic: boolean,
+    valid: (page: Page) => boolean,
+    released?: (page: Page) => void,
+  ) {
     let slept = 0
     const minutes = group.meta.sleepMinutes ?? 0
     const eligible = (page: Page) => {
@@ -175,7 +181,10 @@ export class TabSleep {
     const worker = async () => {
       while (queue.length) {
         const page = queue.pop()!
-        if (eligible(page) && (await this.sleep(page, () => eligible(page)))) slept++
+        if (eligible(page) && (await this.sleep(page, () => eligible(page)))) {
+          slept++
+          released?.(page)
+        }
       }
     }
     await Promise.all(Array.from({ length: Math.min(queue.length, 4) }, worker))

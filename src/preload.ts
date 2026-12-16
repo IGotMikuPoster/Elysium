@@ -11,6 +11,7 @@ const bridge: Bridge = {
   saved: (id, request) => ipcRenderer.invoke('saved', id, request),
   capture: (id, request) => ipcRenderer.invoke('capture', id, request),
   print: (id, request) => ipcRenderer.invoke('print', id, request),
+  cleanup: (id, request) => ipcRenderer.invoke('cleanup', id, request),
   memoryUsage: () => ipcRenderer.invoke('memoryUsage'),
   memory: (space, request) => ipcRenderer.invoke('memory', space, request),
   async wallpaper(id, request) {

@@ -5,6 +5,7 @@ const commonTools = [
   'groups',
   'media',
   'memory',
+  'cleanup',
   'split',
   'capture',
   'print',

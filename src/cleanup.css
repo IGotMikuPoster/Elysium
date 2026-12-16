@@ -1,0 +1,422 @@
+.dialog.cleanup-panel {
+  --cleanup-pad: 22px;
+  --cleanup-safe: #74d8b8;
+  width: min(990px, 95vw);
+  height: min(682px, calc(100vh - 128px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+.app[data-tone='light'] .cleanup-panel {
+  --cleanup-safe: #087c67;
+}
+.cleanup-panel header,
+.cleanup-panel footer {
+  margin: 0;
+  padding: 18px var(--cleanup-pad);
+  gap: 14px;
+}
+.cleanup-panel header {
+  border-bottom: 1px solid var(--line);
+}
+.cleanup-mark,
+.cleanup-site,
+.cleanup-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.cleanup-mark {
+  width: 45px;
+  height: 45px;
+  border-radius: 14px;
+  color: var(--accent);
+  background: var(--highlight);
+}
+.cleanup-mark svg {
+  width: 25px;
+  height: 25px;
+}
+.cleanup-title,
+.cleanup-search input,
+.cleanup-content,
+.cleanup-options > div,
+.cleanup-details,
+.cleanup-feedback {
+  min-width: 0;
+  flex: 1;
+}
+.cleanup-title h2 {
+  font-size: 21px;
+  line-height: 1.28;
+}
+.cleanup-title small,
+.cleanup-options small,
+.cleanup-details bdi {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cleanup-search {
+  height: 40px;
+  width: min(42%, 370px);
+  background: var(--base);
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  padding: 0 9px 0 13px;
+  font-size: 13px;
+}
+.cleanup-search:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 72%, transparent);
+}
+.cleanup-search input {
+  height: 100%;
+  color: var(--ink);
+}
+.cleanup-search svg {
+  width: 16px;
+  height: 16px;
+}
+.cleanup-search .icon {
+  width: 26px;
+  height: 26px;
+}
+.cleanup-panel kbd {
+  font-size: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+.cleanup-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.cleanup-panel aside,
+.cleanup-content,
+.cleanup-empty {
+  display: flex;
+  flex-direction: column;
+}
+.cleanup-panel aside {
+  width: 24%;
+  min-width: 182px;
+  padding: var(--cleanup-pad) 16px;
+  background: var(--chrome);
+  border-right: 1px solid var(--line);
+  overflow: auto;
+}
+.cleanup-panel aside > small {
+  margin: 2px 12px 10px;
+  font-weight: 650;
+}
+.cleanup-panel nav {
+  display: grid;
+  gap: 4px;
+}
+.cleanup-panel nav button {
+  justify-content: flex-start;
+  padding: 0 12px;
+  height: 41px;
+  font-size: 13px;
+}
+.cleanup-panel nav button span {
+  margin-left: auto;
+  font-size: 12px;
+}
+.cleanup-panel nav button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--highlight);
+}
+.cleanup-impact {
+  padding: 18px 12px 8px;
+  border-top: 1px solid var(--line);
+  margin-top: auto;
+}
+.cleanup-impact .line {
+  color: var(--muted);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  margin: 5px 0 10px;
+}
+.cleanup-impact strong {
+  color: var(--ink);
+}
+.cleanup-meter {
+  height: 6px;
+  background: var(--edge);
+  border-radius: 6px;
+}
+.cleanup-meter span {
+  display: block;
+  border-radius: inherit;
+  height: 100%;
+  background: var(--accent);
+}
+.cleanup-options {
+  padding: 17px var(--cleanup-pad);
+}
+.cleanup-options strong {
+  font-size: 16px;
+}
+.cleanup-options select {
+  display: inline-block;
+  margin-left: 12px;
+  width: auto;
+}
+.cleanup-all,
+.cleanup-row,
+.cleanup-status,
+.cleanup-confirm li {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.cleanup-all {
+  border: 1px solid var(--line);
+  padding: 8px 11px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+.cleanup-panel label:has(input:enabled),
+.cleanup-panel input[type='checkbox']:enabled {
+  cursor: pointer;
+}
+.cleanup-all:has(input:enabled):hover,
+.cleanup-row:has(input:enabled):hover {
+  background: var(--hi);
+}
+.cleanup-check input,
+.cleanup-check svg {
+  grid-area: 1/1;
+}
+.cleanup-check input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  border: 1px solid color-mix(in srgb, var(--ink) 45%, transparent);
+  background: var(--base);
+  border-radius: 5px;
+  margin: 0;
+  cursor: default;
+}
+.cleanup-check input:focus-visible {
+  outline-offset: 3px;
+}
+.cleanup-check input::after {
+  display: none;
+}
+.cleanup-check input:is(:checked, :indeterminate) {
+  background: var(--accent);
+  border-color: transparent;
+}
+.cleanup-check[data-locked='true'] input[type='checkbox'] {
+  background: transparent;
+  border-color: transparent;
+}
+.cleanup-check[data-locked='false'] input:disabled:not(:checked) {
+  opacity: 0.4;
+}
+.cleanup-all:has(input:disabled) {
+  opacity: 0.6;
+}
+.cleanup-check svg {
+  pointer-events: none;
+  position: relative;
+  stroke-width: 3;
+  color: var(--contrast);
+  width: 13px;
+  height: 13px;
+}
+.cleanup-check[data-locked='true'] svg {
+  stroke-width: 2;
+  color: var(--muted);
+  width: 15px;
+  height: 15px;
+}
+.cleanup-list {
+  overflow-y: auto;
+  padding: 0 var(--cleanup-pad) 12px;
+  scrollbar-width: thin;
+  flex: 1;
+}
+.cleanup-row,
+.cleanup-confirm li {
+  padding: 11px 12px;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 650;
+}
+.cleanup-row:first-child:not([data-start='true']) {
+  border-top-color: transparent;
+}
+.cleanup-row:has(input:checked) {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.cleanup-row:has(input:checked:enabled):hover {
+  background: var(--highlight);
+}
+.cleanup-row[data-start='true'] {
+  border-radius: 12px 12px 0 0;
+}
+.cleanup-row[data-start='true']:not(:first-child) {
+  margin-top: 11px;
+}
+.cleanup-row[data-end='true'] {
+  border-bottom: 1px solid var(--line);
+  border-bottom-left-radius: 12px;
+  border-bottom-right-radius: 12px;
+}
+.cleanup-list:has([data-start='true']) .cleanup-row {
+  border-inline: 1px solid var(--line);
+}
+.cleanup-site {
+  width: 33px;
+  height: 33px;
+  background: var(--hi);
+  border-radius: 10px;
+  color: var(--muted);
+}
+.cleanup-site .mark {
+  width: 18px;
+}
+.cleanup-details small {
+  display: flex;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  margin-top: 2px;
+}
+.cleanup-details small bdi:not(:last-child) {
+  max-width: 40%;
+  padding-right: 6px;
+  border-right: 1px solid var(--edge);
+  flex-shrink: 0;
+  font-weight: 700;
+}
+.cleanup-status {
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-weight: 600;
+}
+.cleanup-status[data-locked='true'] {
+  color: var(--cleanup-safe);
+}
+.cleanup-status svg {
+  width: 15px;
+  height: 15px;
+}
+.cleanup-empty {
+  color: var(--muted);
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 100%;
+}
+.cleanup-empty svg {
+  height: 32px;
+  width: 32px;
+  color: var(--accent);
+}
+.cleanup-panel footer {
+  position: static;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  padding-block: 15px;
+}
+.cleanup-feedback small {
+  display: block;
+  margin-top: 2px;
+}
+.cleanup-confirm[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  width: min(490px, 92vw);
+  padding: 22px;
+}
+#cleanup-warning {
+  font-size: 13px;
+}
+#cleanup-warning p {
+  margin-top: 5px;
+}
+.cleanup-confirm ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 40vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  border-block: 1px solid var(--line);
+}
+.cleanup-confirm ul:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.cleanup-confirm li {
+  padding-inline: 0;
+}
+.cleanup-confirm li:first-child {
+  border-top: 0;
+}
+@media (max-width: 900px), (max-height: 700px) {
+  .dialog.cleanup-panel {
+    --cleanup-pad: 14px;
+  }
+  .cleanup-panel header,
+  .cleanup-panel footer,
+  .cleanup-options {
+    padding-block: 10px;
+    gap: 10px;
+  }
+  .cleanup-panel aside {
+    padding: 10px;
+  }
+  .cleanup-panel nav button {
+    height: 34px;
+    padding-inline: 9px;
+    gap: 7px;
+  }
+  .cleanup-impact {
+    padding: 8px 9px 2px;
+  }
+  .cleanup-impact .line {
+    font-size: 17px;
+    margin: 0 0 5px;
+  }
+  .cleanup-options strong {
+    font-size: 14px;
+  }
+  .cleanup-row {
+    padding: 7px 10px;
+    gap: 9px;
+  }
+  .cleanup-panel footer kbd {
+    display: none;
+  }
+}
+@media (max-height: 600px) {
+  .cleanup-panel header,
+  .cleanup-panel footer,
+  .cleanup-options {
+    padding-block: 7px;
+  }
+  .cleanup-panel nav button {
+    height: 32px;
+  }
+  .cleanup-panel aside > small {
+    margin-bottom: 6px;
+  }
+}
+@media (max-height: 530px) {
+  .cleanup-impact {
+    display: none;
+  }
+}

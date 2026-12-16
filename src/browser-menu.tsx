@@ -6,7 +6,7 @@ import { maxToolbar, toolbarAllowed, type ToolbarItem } from './toolbar-model.ts
 import type { State, Tab } from './shared.ts'
 
 const groups = [
-  ['Workspace', ['spaces', 'tabs', 'groups', 'across', 'split', 'memory']],
+  ['Workspace', ['spaces', 'tabs', 'groups', 'across', 'split', 'memory', 'cleanup']],
   ['Library', ['saved', 'bookmarks', 'history', 'downloads', 'readingList', 'vault']],
   ['Page tools', ['trail', 'find', 'reader', 'capture', 'print', 'sites', 'blocker']],
   ['Browser', ['commands', 'media', 'engines', 'verticalTabs', 'themes', 'wallpaper']],

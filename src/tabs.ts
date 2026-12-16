@@ -11,6 +11,8 @@ import {
 import type { SiteSettings } from './site-settings.ts'
 import type { SiteRequest } from './site-model.ts'
 import { readTrail, duplicateHistory } from './trail-model.ts'
+import { archiveCleanup, forgetLayout, restoreCleanup, type CleanupUndo } from './cleanup-batch.ts'
+import type { CleanupMode } from './cleanup-model.ts'
 import { TabSleep } from './tab-sleep.ts'
 import { builtins, engineFor, searchURL, type SearchEngine } from './search-engines.ts'
 import { acrossQuery } from './across-model.ts'
@@ -65,6 +67,7 @@ export type SpaceState = GroupState<Page> & {
   meta: SpaceMeta
   active: Page
   split: Split | null
+  cleanupUndo?: CleanupUndo
   closed: (ClosedTab & { parent?: number; lastGroup?: TabGroup; navigation?: PageHistory })[]
 }
 
@@ -108,7 +111,10 @@ export class Tabs {
       return {}
     }
     const result = changeGroup(this.current, request)
-    if (!result.error) this.changed()
+    if (!result.error) {
+      if (request.type !== 'toggle') this.current.cleanupUndo = undefined
+      this.changed()
+    }
     return result
   }
   get privateMode() {
@@ -305,7 +311,7 @@ export class Tabs {
       this.makeGroup(meta, layout)
       this.chooseSpace(meta.id)
     } else {
-      this.current.groupUndo = undefined
+      forgetLayout(this.current)
       this.pages.push(...layout.pages.map((page) => ({ ...page, home: false })))
       this.tabGroups.push(...layout.tabGroups)
       tidyGroups(this.pages, this.tabGroups)
@@ -340,7 +346,7 @@ export class Tabs {
     const source = this.groups.get(id)
     if (!source || source === target || id === 'private') return
     this.groups.delete(id)
-    target.groupUndo = undefined
+    forgetLayout(target)
     const remap = new Map<string, string>()
     for (const group of source.tabGroups) {
       const id = randomUUID()
@@ -364,7 +370,8 @@ export class Tabs {
     const target = this.groups.get(space)
     if (!page || !target || target === this.current || space === 'private' || this.privateMode) return
     this.pages.splice(this.pages.indexOf(page), 1)
-    this.current.groupUndo = target.groupUndo = undefined
+    forgetLayout(this.current)
+    forgetLayout(target)
     page.group = undefined
     tidyGroups(this.pages, this.tabGroups)
     for (const child of this.pages) if (child.parent === id) child.parent = page.parent
@@ -820,7 +827,7 @@ export class Tabs {
   }
 
   private insertPage(page: Page, parent: number | undefined, group: string | undefined, foreground: boolean) {
-    this.current.groupUndo = undefined
+    forgetLayout(this.current)
     page.group = !page.pinned && this.tabGroups.some((item) => item.id === group) ? group : undefined
     page.parent = parent && this.get(parent) ? parent : undefined
     const position = page.pinned
@@ -864,7 +871,7 @@ export class Tabs {
     // Leave the background pages parked like restored tabs. Layout creates a
     // native view only when the page is actually displayed.
     const pages = links.map(({ url, title }) => ({ ...this.blank(), group: id, url, title, home: false }))
-    this.current.groupUndo = undefined
+    forgetLayout(this.current)
     this.pages.push(...pages)
     this.focusChanged()
     this.active = pages[0]
@@ -878,7 +885,7 @@ export class Tabs {
     this.pages.splice(this.pages.indexOf(page), 1)
     page.pinned = !page.pinned
     this.sleeper.touch(page)
-    this.current.groupUndo = undefined
+    forgetLayout(this.current)
     page.group = undefined
     tidyGroups(this.pages, this.tabGroups)
     this.pages.splice(this.pages.filter((item) => item.pinned).length, 0, page)
@@ -894,7 +901,7 @@ export class Tabs {
 
   reorder(from: number, to: number) {
     if (!this.get(from) || !this.get(to) || from === to) return
-    this.current.groupUndo = undefined
+    forgetLayout(this.current)
     reorderGrouped(this.pages, this.tabGroups, from, to)
     this.changed()
   }
@@ -946,6 +953,49 @@ export class Tabs {
   memoryRows() {
     const now = Date.now()
     return this.pages.map((page) => this.sleeper.row(this.current, page, now))
+  }
+
+  get cleanupCount() {
+    return this.current.cleanupUndo?.removed.length ?? 0
+  }
+
+  cleanupInput() {
+    return {
+      tabs: this.pages.map((page) => this.snapshot(page)),
+      memory: this.memoryRows(),
+      tabGroups: this.tabGroups,
+      active: this.active.id,
+      split: this.split,
+    }
+  }
+
+  undoCleanup() {
+    const count = restoreCleanup(this.current)
+    if (count) this.changed()
+    return count
+  }
+
+  async releaseForCleanup(targets: Map<number, number>, current: () => boolean) {
+    const space = this.current
+    const released = new Set<number>()
+    const valid = (page: Page) =>
+      current() && this.current === space && this.sleeper.revision(page) === targets.get(page.id)
+    const live: Page[] = []
+    for (const page of space.pages) {
+      if (!targets.has(page.id)) continue
+      if (!page.view) released.add(page.id)
+      else if (!this.staged.has(page.view)) live.push(page)
+    }
+    // Ask Chromium to run beforeunload and release each background page.
+    // A refusal, timeout or a newly busy tab must leave it in the strip.
+    await this.sleeper.batch(space, live, false, valid, (page) => released.add(page.id))
+    return released
+  }
+
+  archiveCleanup(ids: Set<number>) {
+    const count = archiveCleanup(this.current, ids, (page) => this.closedRecord(page))
+    if (count) this.changed()
+    return count
   }
 
   trackDownload(item: Electron.DownloadItem) {
@@ -1000,7 +1050,12 @@ export class Tabs {
     }
   }
 
-  tabMenu(id: number, manage: (tab: number) => void, sleep: (tab: number) => void) {
+  tabMenu(
+    id: number,
+    manage: (tab: number) => void,
+    sleep: (tab: number) => void,
+    cleanup: (anchor: number, mode: CleanupMode) => void,
+  ) {
     const page = this.get(id)
     if (!page) return
     const memory = this.sleeper.row(this.current, page)
@@ -1075,6 +1130,13 @@ export class Tabs {
             : this.pair(id === this.active.id ? undefined : id),
       },
       { type: 'separator' },
+      { label: 'Tab cleanup…', accelerator: 'Ctrl+Alt+W', click: () => cleanup(id, 'duplicates') },
+      { label: 'Close other tabs…', enabled: this.pages.length > 1, click: () => cleanup(id, 'others') },
+      {
+        label: 'Close tabs to the right…',
+        enabled: this.pages.at(-1) !== page,
+        click: () => cleanup(id, 'right'),
+      },
       { label: 'Close tab', click: () => this.close(id) },
       { label: 'Reopen closed tab', enabled: this.closed.length > 0, click: () => this.reopen() },
     ]).popup({ window: this.host })
@@ -1148,30 +1210,37 @@ export class Tabs {
     else this.host.webContents.focus()
   }
 
+  private closedRecord(
+    page: Page,
+    lastGroup = this.tabGroups.find((g) => g.id === page.group),
+  ): SpaceState['closed'][number] {
+    return {
+      navigation: this.copyHistory(page),
+      id: randomUUID(),
+      title: page.title || new URL(page.url).hostname,
+      time: Date.now(),
+      count: 1,
+      url: page.url,
+      pinned: page.pinned,
+      muted: page.muted,
+      parent: page.parent,
+      groupName: lastGroup?.name,
+      lastGroup: lastGroup ? { ...lastGroup } : undefined,
+    }
+  }
+
   close(id: number) {
     const index = this.pages.findIndex((item) => item.id === id)
     if (index < 0) return
     if (this.privateMode && this.pages.length === 1) return this.endPrivate()
     const [page] = this.pages.splice(index, 1)
-    this.current.groupUndo = undefined
+    forgetLayout(this.current)
     const lastGroup = this.tabGroups.find((g) => g.id === page.group)
     tidyGroups(this.pages, this.tabGroups)
     const sibling = this.split?.ids.includes(id) ? this.split.ids.find((other) => other !== id) : undefined
     if (sibling) this.split = null
     if (page.url) {
-      this.closed.unshift({
-        navigation: this.copyHistory(page),
-        id: randomUUID(),
-        title: page.title || new URL(page.url).hostname,
-        time: Date.now(),
-        count: 1,
-        url: page.url,
-        pinned: page.pinned,
-        muted: page.muted,
-        parent: page.parent,
-        groupName: lastGroup?.name,
-        lastGroup: lastGroup ? { ...lastGroup } : undefined,
-      })
+      this.closed.unshift(this.closedRecord(page, lastGroup))
       this.closed.length = Math.min(20, this.closed.length)
     }
     for (const child of this.pages) if (child.parent === id) child.parent = page.parent
@@ -1199,6 +1268,7 @@ export class Tabs {
   takeClosed(id: string, restore: boolean) {
     const index = this.closed.findIndex((tab) => tab.id === id)
     if (index < 0) return
+    this.current.cleanupUndo = undefined
     const [page] = this.closed.splice(index, 1)
     if (!restore) return this.changed()
     // The final tab from a removed group need not be the first one reopened.
@@ -1214,7 +1284,10 @@ export class Tabs {
   }
   clearClosed(space: string) {
     const group = this.groups.get(space)
-    if (group) group.closed.length = 0
+    if (group) {
+      group.closed.length = 0
+      group.cleanupUndo = undefined
+    }
   }
   reset() {
     const previous = [...this.groups.values()].flatMap((group) => group.pages)
@@ -1223,7 +1296,7 @@ export class Tabs {
       group.active = this.blank()
       group.pages = [group.active]
       group.tabGroups = []
-      group.groupUndo = undefined
+      forgetLayout(group)
       group.closed = []
     }
     this.changed()
