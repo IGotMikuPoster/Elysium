@@ -206,7 +206,7 @@ try {
   assert.deepEqual(await copies(), [])
   await button('Copy quote with source').click()
   await until('copied quote', async () => (await copies()).length === 1)
-  assert.deepEqual(await copies(), ['“' + pieces[0].quote + '”\n— ' + pieces[0].title + '\n' + pieces[0].url])
+  assert.deepEqual(await copies(), ['“' + pieces[0].quote + '”\n' + pieces[0].title + '\n' + pieces[0].url])
   await button('Back to reading list').click()
   await results().first().waitFor()
   assert.equal(await search().inputValue(), 'tide charts')

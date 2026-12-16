@@ -13,6 +13,15 @@ import {
   type Input,
 } from 'electron'
 import { join } from 'node:path'
+import { version } from '../package.json'
+import {
+  BrowserUpdates,
+  windowsDefaults,
+  installedBrowser,
+  externalLink,
+  cleanSetups,
+} from './browser-settings.ts'
+import { releases } from './updates.ts'
 import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { SiteSettings } from './site-settings.ts'
@@ -121,6 +130,7 @@ const csp =
 const previewCsp =
   "default-src 'none'; script-src elysium://shell/print-frame.js; base-uri 'none'; frame-ancestors elysium://shell; sandbox allow-scripts"
 const panels: Panel[] = [
+  'settings',
   'switcher',
   'print',
   'capture',
@@ -155,6 +165,9 @@ const panels: Panel[] = [
   'tabs',
   'find',
 ]
+
+const pendingLinks: string[] = []
+let onExternalLink: ((url: string) => void) | undefined
 
 async function start() {
   Menu.setApplicationMenu(null)
@@ -318,6 +331,77 @@ async function start() {
     downloads: createDownloads(),
   }
   let temporary: (Environment & { customThemes: CustomTheme[] }) | undefined
+
+  const installed = process.platform === 'win32' && installedBrowser(app.isPackaged, process.execPath)
+  const updateFolder = join(dir, 'updates')
+  const browser = new BrowserUpdates({
+    version,
+    installed,
+    auto: normalPrefs.autoUpdate,
+    folder: updateFolder,
+    changed: () => {
+      if (ready && !closing && !win.isDestroyed()) sendState()
+    },
+    canRestart: () => ready && !closing && !confirmingQuit && !temporary && !pendingCount(),
+    quit: () => win.close(),
+  })
+  if (installed) void cleanSetups(updateFolder)
+  const refreshDefaults = () => browser.defaults((url) => app.getApplicationInfoForProtocol(url))
+  function canNotify() {
+    return (
+      ready &&
+      !closing &&
+      !confirmingQuit &&
+      !panel &&
+      !suggestions &&
+      !tabs.privateMode &&
+      !fullscreen.snapshot &&
+      !win.isDestroyed() &&
+      win.isFocused()
+    )
+  }
+  async function checkInBackground() {
+    if (!ready || closing || tabs.privateMode || !browser.state.auto) return
+    if ((await browser.poll()) && canNotify()) {
+      browser.seen()
+      changePanel('update')
+    }
+  }
+  function browserAction(action: Extract<Command, { type: 'browser' }>['action']) {
+    if (!ready || !win.isFocused() || (panel !== 'settings' && panel !== 'update')) return
+    switch (action) {
+      case 'default':
+        if (panel === 'settings' && installed)
+          void shell
+            .openExternal(windowsDefaults)
+            .catch(() => message('Open Windows Settings, then Apps and Default apps. Choose Elysium.'))
+        break
+      case 'release':
+        changePanel(null, false)
+        tabs.add(releases + '/latest')
+        break
+      case 'enable':
+      case 'disable': {
+        if (!installed || panel !== 'settings') return
+        const autoUpdate = action === 'enable'
+        try {
+          writeAtomic(prefsPath, JSON.stringify({ ...normalPrefs, autoUpdate }, null, 2))
+          normalPrefs.autoUpdate = autoUpdate
+          browser.setAutomatic(autoUpdate)
+        } catch {
+          message('Couldn’t save your update preference.')
+        }
+        break
+      }
+      case 'check':
+        void browser.check()
+        break
+      case 'install':
+        void browser.install()
+        break
+    }
+  }
+
   function current(): Environment {
     return tabs.privateMode ? temporary! : regular
   }
@@ -435,6 +519,7 @@ async function start() {
     if (key === 'browser-forward') command({ type: 'forward' })
   })
   win.on('focus', () => {
+    if (ready && panel === 'settings') void refreshDefaults()
     refreshHistory()
     const source = refocus
     refocus = undefined
@@ -499,6 +584,9 @@ async function start() {
     }
     closing = true
     ready = false
+    onExternalLink = undefined
+    browser.dispose()
+    clearInterval(updateTimer)
     switcher.reset()
     wallpapers.dismiss()
     printing?.dispose()
@@ -559,6 +647,7 @@ async function start() {
     const { history: visits, ...historyState } = history.snapshot(tabs.space.id)
     return {
       ...historyState,
+      browser: browser.state,
       ...wallpapers.snapshot(tabs.space.id),
       spaces: tabs.summaries(),
       previousTab: switcher.previous,
@@ -749,6 +838,10 @@ async function start() {
     seed?: FindOptions,
     direction: TrailDirection = 'all',
   ) {
+    if (next === 'settings') {
+      browser.seen()
+      void refreshDefaults()
+    }
     if (next === 'wallpaper' && tabs.privateMode) return message('Pictures are unavailable in Private.')
     if (next === 'saved' && tabs.privateMode) return message('Saved sessions are unavailable in Private.')
     if (next === 'readingList' && tabs.privateMode)
@@ -1678,7 +1771,7 @@ async function start() {
         const citation = [author, title].filter(Boolean).join(', ').replace(/\s+/gu, ' ')
         const quote = highlightQuote(saved.article, mark)
         try {
-          await clipboard.writeText('“' + quote + '”\n— ' + citation + '\n' + url)
+          await clipboard.writeText('“' + quote + '”\n' + citation + '\n' + url)
           if (same()) message('Quote and source copied.')
           return {}
         } catch {
@@ -2030,6 +2123,8 @@ async function start() {
           return
         tabs.focus()
         return
+      case 'browser':
+        return browserAction(cmd.action)
       case 'panel':
         if (switcher.pending) switcher.reset()
         if (cmd.panel === null || panels.includes(cmd.panel)) changePanel(cmd.panel)
@@ -2633,22 +2728,46 @@ async function start() {
       downloads.start(item)
     })
   }
+  const updateTimer = installed ? setInterval(() => void checkInBackground(), 15000) : undefined
   watchDownloads(web, regular.downloads)
   tabs.init(catalog, restored)
   restored = []
   await win.loadURL(shellURL)
   ready = true
+  onExternalLink = (url) => {
+    if (!ready || closing || confirmingQuit) return
+    if (fullscreen.snapshot) fullscreen.exit({ focus: false })
+    if (switcher.pending) switcher.reset()
+    suggestions = undefined
+    if (panel) changePanel(null, false)
+    if (tabs.privateMode) switchSpace(catalog.current)
+    tabs.add(url)
+    tabs.focus()
+  }
+  const initial = pendingLinks.shift()
+  if (initial && tabs.pages.length === 1 && tabs.active.home && !tabs.active.pinned) tabs.navigate(initial)
+  else if (initial) onExternalLink(initial)
+  for (const url of pendingLinks.splice(0)) onExternalLink(url)
   update()
   win.show()
   if (restorePaused) message('Tab restore is paused. Open Spaces for details.')
 }
 
-if (!app.requestSingleInstanceLock()) app.quit()
+const link = externalLink(process.argv)
+if (!app.requestSingleInstanceLock({ link })) app.quit()
 else {
-  app.on('second-instance', () => {
+  if (link) pendingLinks.push(link)
+  app.on('second-instance', (_event, argv, _directory, data) => {
     const win = BrowserWindow.getAllWindows()[0]
     if (win?.isMinimized()) win.restore()
     win?.focus()
+    const value =
+      data && typeof data === 'object' && 'link' in data
+        ? externalLink(['Elysium.exe', '--', data.link])
+        : externalLink(argv)
+    if (!value) return
+    if (onExternalLink) onExternalLink(value)
+    else if (pendingLinks.length < 32) pendingLinks.push(value)
   })
   app.on('window-all-closed', () => app.quit())
   void app.whenReady().then(start)

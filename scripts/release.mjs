@@ -160,10 +160,7 @@ try {
   assert.deepEqual(await files(unpacked), payload)
   for (const file of payload)
     assert.equal(await hash(join(app, file)), await hash(join(unpacked, file)), file)
-  const lines = []
-  for (const file of [installer, zip]) lines.push((await hash(join(output, file))) + '  ' + file)
-  await writeFile(join(output, 'SHA256SUMS.txt'), lines.join('\n') + '\n')
-  console.log(lines.join('\n'))
+  console.log('Ready in release:', installer, zip)
 } finally {
   await rm(work, { recursive: true, force: true, maxRetries: 5 })
 }

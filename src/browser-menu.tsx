@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { Maximize, Minus, Pin, Plus, Trash2, X } from 'lucide-react'
+import { Maximize, Minus, Pin, Plus, Settings, Trash2, X } from 'lucide-react'
 import { IconButton, panel, send } from './common.tsx'
 import { binding, type Hotkeys } from './hotkey-model.ts'
 import { items, toolInfo } from './toolbar-items.tsx'
@@ -116,6 +116,9 @@ export function BrowserMenu({ state, tab }: { state: State; tab: Tab }) {
         <button aria-label="Full screen" aria-keyshortcuts="F11" onClick={() => send({ type: 'fullscreen' })}>
           <Maximize />
           Full screen<kbd>F11</kbd>
+        </button>
+        <button aria-label="Settings" onClick={() => panel('settings')}>
+          <Settings /> Settings
         </button>
         {page && (
           <div className="line zoom">

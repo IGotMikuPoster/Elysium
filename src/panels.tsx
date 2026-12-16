@@ -10,6 +10,7 @@ import { HotkeyPanel } from './hotkey-panel.tsx'
 import { ToolbarPanel } from './toolbar-panel.tsx'
 import { EnginePanel } from './engine-panel.tsx'
 import { Customize } from './customize.tsx'
+import { Settings, UpdateNotice } from './settings.tsx'
 import { siteURL, type Preferences, type State, type Tab } from './shared.ts'
 import { IconButton, SiteIcon, panel, send } from './common.tsx'
 import { SitePanel } from './site-panel.tsx'
@@ -243,6 +244,8 @@ export function Panels({
   overflow: ToolbarItem[]
 }) {
   const type = state.panel
+  if (type === 'settings') return <Settings state={state} />
+  if (type === 'update') return <UpdateNotice state={state} />
   if (!type || type === 'peek' || type === 'find' || type === 'picker') return null
   if (type === 'switcher')
     return state.switcher ? <SwitcherPanel state={state} key={state.switcher.id} /> : null

@@ -24,6 +24,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Settings,
   Volume2,
   type LucideIcon,
 } from 'lucide-react'
@@ -67,6 +68,12 @@ function choices(state: State, active: Tab, items: Record<string, ToolEntry>, qu
   const { hotkeys } = state.prefs
   const actions: Choice[] = [
     { title: 'New tab', icon: Plus, badge: 'Ctrl T', command: { type: 'new' } },
+    {
+      title: 'Settings',
+      icon: Settings,
+      hint: 'make default browser updates install choose windows',
+      command: { type: 'panel', panel: 'settings' },
+    },
     { title: 'Reopen closed tab', icon: RotateCcw, badge: 'Ctrl Shift T', command: { type: 'reopen' } },
     {
       title: 'Full screen',

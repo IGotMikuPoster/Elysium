@@ -35,7 +35,7 @@ const fixture = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
   <DL><p>
     <DT><A HREF="https://stargazer.test/guide">The night sky this month</A>
     <DT><A HREF="https://open.spotify.com/search/quiet%20piano">Quiet piano for reading</A>
-    <DT><A HREF="https://inkwell.test/essays">Ink &amp; grain — collected essays</A>
+    <DT><A HREF="https://inkwell.test/essays">Ink &amp; grain, collected essays</A>
   </DL><p>
   <DT><A HREF="https://WEAVE.test">Weave portfolio</A>
   <DT><A HREF="${atlas.url}">Letterforms</A>

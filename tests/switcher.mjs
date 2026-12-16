@@ -51,7 +51,7 @@ const pages = [
   { title: 'Photo selects', url: 'https://lens.test/highlands' },
   { title: 'Editing tips', url: 'https://www.youtube.com/watch?v=editing' },
   {
-    title: 'Northern lights in the Scottish Highlands — field recording notes and equipment checklist',
+    title: 'Northern lights in the Scottish Highlands, field recording notes and equipment checklist',
     url: 'https://highlands.test/notes',
   },
   {

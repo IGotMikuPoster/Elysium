@@ -1,8 +1,15 @@
-# Filter data
+# Ad blocking lists
 
-EasyList and EasyPrivacy are by The EasyList authors (https://easylist.to/).
-The two .txt.gz files are gzip-compressed snapshots of the unmodified upstream lists. The compiled network and cosmetic rule database is an adaptation. Both the list data and that database are provided under Creative Commons Attribution-ShareAlike 3.0 Unported (https://creativecommons.org/licenses/by-sa/3.0/). See https://easylist.to/pages/licence.html and sources.json for origins, versions and hashes.
+Elysium uses EasyList and EasyPrivacy to block requests and hide ads. The browser checks the rules on your computer. It doesn't send the addresses you visit to a filtering service or fetch new lists while you browse.
 
-Elysium uses the Ghostery adblocker engine, MPL 2.0. Its source is available from https://github.com/ghostery/adblocker and https://www.npmjs.com/package/@ghostery/adblocker. The build pins the engine version in package.json and bundles its license alongside the database.
+## Updating the lists
 
-Run pnpm filters:update to fetch the latest lists from their original HTTPS sources. Review changes and run the test suites before committing updated snapshots. Ordinary builds use the checked-in snapshots and verify both hashes. Browsing does not cause list downloads or remote lookups.
+Builds use the two `.txt.gz` files in this folder. [sources.json](sources.json) records where each list came from and which version we ship.
+
+To refresh both lists, run `pnpm filters:update` from the repository root. This downloads the originals from [EasyList](https://easylist.to/), updates the snapshots and rebuilds the app. Review the changes, then run `pnpm test` and `pnpm smoke` before committing both lists and `sources.json` together.
+
+## Credits and licenses
+
+The EasyList authors maintain EasyList and EasyPrivacy. We compress the original lists without editing them. The build adapts them into a database of network and cosmetic rules. The lists and the database are available under [Creative Commons Attribution-ShareAlike 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/). See [EasyList's license terms](https://easylist.to/pages/licence.html).
+
+Elysium bundles [Ghostery's ad blocker](https://github.com/ghostery/adblocker) and its Mozilla Public License 2.0. [package.json](../package.json) pins the version of the [npm package](https://www.npmjs.com/package/@ghostery/adblocker).

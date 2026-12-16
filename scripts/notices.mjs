@@ -72,7 +72,7 @@ are licensed under Creative Commons Attribution-ShareAlike 3.0 Unported.
 https://creativecommons.org/licenses/by-sa/3.0/
 https://easylist.to/pages/licence.html
 
-${lists.map(({ name, version, url, sha256 }) => `${name} ${version}\n${url}\nSHA-256 ${sha256}`).join('\n\n')}`,
+${lists.map(({ name, version, url }) => `${name} ${version}\n${url}`).join('\n\n')}`,
     `Brand marks
 
 Google, Bing and other brand names and logos belong to their respective owners.

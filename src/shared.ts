@@ -233,6 +233,7 @@ export type Preferences = BookmarkLibrary &
     switchMode: SwitchMode
     tabLayout: TabLayout
     reader: ReaderSettings
+    autoUpdate: boolean
     webIcons: boolean
     adBlock: boolean
     hiddenElements: HiddenRule[]
@@ -252,6 +253,7 @@ export const defaults: Preferences = {
   switchMode: 'ordered',
   tabLayout: defaultTabLayout,
   reader: defaultReader,
+  autoUpdate: true,
   webIcons: true,
   adBlock: true,
   hiddenElements: [],
@@ -432,6 +434,8 @@ export type Download = {
 export type DownloadAction =
   'pause' | 'resume' | 'cancel' | 'remove' | 'show' | 'clear' | 'pauseAll' | 'resumeAll'
 export type Panel =
+  | 'settings'
+  | 'update'
   | 'switcher'
   | 'peek'
   | 'media'
@@ -492,6 +496,7 @@ export type AcrossResult = {
 }
 export type FindOptions = { query: string; matchCase: boolean }
 export type State = {
+  browser: import('./updates.ts').BrowserStatus
   recoveryReader?: string
   switcher?: SwitcherState
   previousTab?: number
@@ -559,6 +564,7 @@ export type State = {
 }
 export type SearchData = Pick<State, 'otherTabs'> & { history: Link[]; bookmarks?: Bookmark[] }
 export type Command =
+  | { type: 'browser'; action: 'default' | 'check' | 'install' | 'enable' | 'disable' | 'release' }
   | { type: 'recover'; tab: number; id: string; action: RecoveryAction }
   | { type: 'switchTab'; id: string; action: SwitchAction }
   | { type: 'previousTab' }

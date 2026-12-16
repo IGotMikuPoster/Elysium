@@ -17,6 +17,7 @@ import {
   RotateCcw,
   Search,
   SlidersHorizontal,
+  Settings as Gear,
   Square,
   Sun,
   Trash2,
@@ -122,6 +123,9 @@ function Settings({ prefs, space, active }: Pick<State, 'prefs' | 'space' | 'act
           <SlidersHorizontal />
         </IconButton>
       </div>
+      <button className="line edit-toolbar" onClick={() => panel('settings')}>
+        <Gear /> Default browser and updates <ChevronRight />
+      </button>
       <button className="line edit-toolbar" onClick={() => panel('toolbar')}>
         <PanelTopDashed /> Customize toolbar <ChevronRight />
       </button>
