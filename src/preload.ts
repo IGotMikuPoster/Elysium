@@ -5,6 +5,7 @@ import type { Bridge } from './shared.ts'
 const bridge: Bridge = {
   state: () => ipcRenderer.invoke('state'),
   sites: (id, request) => ipcRenderer.invoke('sites', id, request),
+  media: (id, request) => ipcRenderer.invoke('media', id, request),
   across: (id, request) => ipcRenderer.invoke('across', id, request),
   saved: (id, request) => ipcRenderer.invoke('saved', id, request),
   capture: (id, request) => ipcRenderer.invoke('capture', id, request),

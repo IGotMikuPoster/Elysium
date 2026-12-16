@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowDownToLine,
+  AudioLines,
   Bookmark,
   BookOpen,
   Check,
@@ -181,6 +182,15 @@ function Address({ tab, state }: { tab: Tab; state: State }) {
         onClick={() => panel(state.panel === 'history' ? null : 'history')}
       >
         <History />
+      </IconButton>
+      <IconButton
+        title="Media controls (Ctrl + Shift + I)"
+        aria-pressed={state.panel === 'media'}
+        aria-description={state.mediaPlaying ? 'Media playing' : undefined}
+        className={'media-trigger' + (state.mediaPlaying ? ' playing' : '')}
+        onClick={() => panel(state.panel === 'media' ? null : 'media')}
+      >
+        <AudioLines />
       </IconButton>
       <IconButton
         title="Downloads (Ctrl + J)"

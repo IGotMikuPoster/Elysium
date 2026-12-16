@@ -6,6 +6,7 @@ import {
   type EngineDraft,
   type SearchEngine,
 } from './search-engines.ts'
+import type { MediaRequest, MediaResult } from './media-model.ts'
 import type { SitePreferences, SiteRequest, SiteResult } from './site-model.ts'
 import type { CaptureRequest, CaptureResult } from './capture-model.ts'
 import type { PrintSettings } from './print-model.ts'
@@ -399,6 +400,7 @@ export type Download = {
 export type DownloadAction =
   'pause' | 'resume' | 'cancel' | 'remove' | 'show' | 'clear' | 'pauseAll' | 'resumeAll'
 export type Panel =
+  | 'media'
   | 'across'
   | 'capture'
   | 'print'
@@ -450,6 +452,9 @@ export type FindOptions = { query: string; matchCase: boolean }
 export type State = {
   across?: FindOptions & { id: string; revision: number }
   find?: FindOptions
+  mediaTab?: number
+  mediaId?: string
+  mediaPlaying: boolean
   enginesId?: string
   savedId?: string
   wallpaper?: Wallpaper
@@ -578,6 +583,7 @@ export type Signal =
   | { type: 'filterTabs' }
   | { type: 'message'; text: string }
 export interface Bridge {
+  media(id: string, request: MediaRequest): Promise<MediaResult>
   across(id: string, request: AcrossRequest): Promise<AcrossResult>
   saved(id: string, request: SavedRequest): Promise<SavedResult>
   sites(id: string, request: SiteRequest): Promise<SiteResult>

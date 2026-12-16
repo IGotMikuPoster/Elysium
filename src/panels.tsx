@@ -14,6 +14,7 @@ import {
   Folders,
   Maximize,
   MemoryStick,
+  AudioLines,
   Orbit,
   Minus,
   Palette,
@@ -42,6 +43,7 @@ import { Downloads } from './downloads.tsx'
 import { GroupPanel } from './group-panel.tsx'
 import { Bookmarks } from './bookmarks.tsx'
 import { ReaderPanel } from './reader.tsx'
+import { MediaPanel } from './media-panel.tsx'
 import { AcrossPanel } from './across-panel.tsx'
 import { WallpaperPanel } from './wallpaper-panel.tsx'
 import { SavedPanel } from './saved-panel.tsx'
@@ -57,6 +59,7 @@ const items = {
   tabs: ['Tab canvas', Layers, 'Ctrl Space'],
   across: ['Find across tabs', Files, 'Ctrl Shift F'],
   groups: ['Tab groups', Folders, 'Ctrl Shift G'],
+  media: ['Media controls', AudioLines, 'Ctrl Shift I'],
   memory: ['Memory saver', MemoryStick, 'Ctrl Shift U'],
   split: ['Split view', Columns2, 'Ctrl Shift S'],
   capture: ['Page capture', ScanLine, 'Ctrl Shift X'],
@@ -328,6 +331,7 @@ export function Panels({ state, tab, index }: { state: State; tab: Tab; index: n
   if (type === 'saved') return <SavedPanel state={state} key={state.savedId} />
   if (type === 'capture') return <CapturePanel state={state} key={state.captureId} />
   if (type === 'print') return <PrintPanel state={state} key={state.printId} />
+  if (type === 'media') return <MediaPanel state={state} key={state.mediaId} />
   if (type === 'memory') return <MemoryPanel state={state} />
   if (type === 'history') return <HistoryPanel state={state} />
   if (type === 'wallpaper') return <WallpaperPanel state={state} key={state.wallpaperId} />

@@ -43,6 +43,7 @@ const hints: Partial<Record<Panel, string>> = {
   print: 'printer preview save as PDF export paper page portrait landscape',
   across: 'search page text content phrase words loaded pages',
   saved: 'save restore workspace reopen tabs layout',
+  media: 'audio video music playing play pause mute sound player speed seek podcast',
   memory: 'sleep tabs wake inactive RAM performance background unload',
   blocker: 'ads trackers protection',
   sites: 'settings sound mute zoom reduce motion animations keep awake exceptions',

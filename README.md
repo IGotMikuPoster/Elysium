@@ -13,14 +13,27 @@ A Windows desktop browser built with Electron, React and TypeScript. Organize ta
 
 - **Workspaces** · [Saved sessions](#saved-sessions) · [Spaces and Private](#spaces-and-privacy) · [Tab canvas and split view](#working-with-tabs) · [Tab groups](#tab-groups) · [Vertical tabs](#vertical-tabs)
 - **Browsing** · [Search engines](#search-engines) · [Find across tabs](#find-across-tabs) · [Address bar and search](#address-bar-and-local-search) · [Bookmarks](#bookmarks) · [History](#history-and-recently-closed-tabs) · [Downloads](#downloads)
-- **Reading and viewing** · [Reader and offline articles](#reader-and-offline-articles) · [Highlights and notes](#highlights-and-notes) · [Page capture](#page-capture) · [Print and PDF](#print-and-save-as-pdf) · [Full screen](#full-screen)
+- **Reading and viewing** · [Media controls](#media-controls) · [Reader and offline articles](#reader-and-offline-articles) · [Highlights and notes](#highlights-and-notes) · [Page capture](#page-capture) · [Print and PDF](#print-and-save-as-pdf) · [Full screen](#full-screen)
 - **Preferences** · [Site controls](#site-controls) · [Color themes](#color-themes) · [New tab backgrounds](#new-tab-backgrounds) · [Memory saver](#memory-saver) · [Ad blocker](#ad-blocker) · [Passwords](#passwords)
 
 </details>
 
-## New in Elysium 0.21.0
+## New in Elysium 0.22.0
 
-### Search engines
+### Media controls
+
+Hear something playing in another tab? Press **Ctrl + Shift + I** or click the waveform in the toolbar. Choose a player to control it while you stay on your current tab. **Go to tab** takes you to its page, even in another regular Space.
+
+![Elysium Media controls showing four loaded players, a playing audio track, a timeline, playback speed and tab mute](docs/media.png)
+
+- **Find a player.** Press **Ctrl + F** to filter by title, player label, site, Space or media type. Choose **This Space** to narrow the list. **Pause all** pauses the playing entries that match your current filters.
+- **Control playback.** Play, pause, replay, jump ten seconds or pick a speed from 0.5× to 2×. Drag the timeline to preview a position and release to seek. Live streams can lack a timeline. **Mute tab** affects the whole tab and leaves the player's own mute setting alone.
+- **Use the keyboard.** Select a row to focus its player. Press **Space** to play or pause and **Left** or **Right** to skip ten seconds. Press **Esc** to clear a search, then again to close.
+- **Start from a page.** Right-click audio or video and choose **Media controls** to start with that tab. Use **Refresh media** if a newly loaded player hasn't appeared yet.
+
+The panel lists loaded audio and video elements in the main document. Embedded frames, sleeping tabs and some custom players are outside its reach. A site may require you to start playback on the page. Private has its own [temporary list](SECURITY.md#media-controls).
+
+## Search engines
 
 Type `!gh dark mode` in the address bar to search GitHub once. To give another site its own shortcut, open **Menu → Search engines** or press **Ctrl + K** and type **Search engines**. You can also use the engine picker on a new tab.
 
@@ -428,6 +441,10 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 | Resize or center a focused split divider | ← / → or Home |
 | Switch pane | F6 |
 | Mute or unmute | Ctrl + Shift + M |
+| Toggle Media controls | Ctrl + Shift + I |
+| Search the player list | Ctrl + F |
+| Play or pause the focused player | Space |
+| Skip ten seconds with the player focused | Left or Right |
 | Move a tab | Ctrl + Shift + Page Up or Page Down |
 | Switch tabs | Ctrl + Tab, Ctrl + Shift + Tab |
 | Select a tab | Ctrl + 1 through 8, Ctrl + 9 for last |
@@ -462,12 +479,14 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 | `pnpm typecheck` | Check the TypeScript sources |
 | `pnpm test` | Run unit tests for browser behavior, storage, encryption, preferences, site rules, layouts, crop geometry and redacted pixels |
 | `pnpm test:memory` | Compare private memory across Elysium processes before and after sleeping eight of nine local test pages on an isolated Windows desktop. Results vary by machine and load |
-| `pnpm smoke` | Exercise the browser on isolated Windows desktops, including live tabs, downloads, the vault, filtering, restart behavior, Private, print preview, page capture, saved sessions, text search across tabs, picture backgrounds, Reader highlights and custom search engines |
+| `pnpm smoke` | Exercise the browser on isolated Windows desktops, including live tabs, downloads, the vault, filtering, restart behavior, Private, print preview, page capture, saved sessions, text search across tabs, picture backgrounds, Reader highlights, custom search engines and media playback |
 | `pnpm filters:update` | Refresh and compile both upstream lists. Review the [filter attribution and update notes](filters/README.md) |
 | `pnpm build` | Bundle the renderer and Electron code in `dist` |
 | `pnpm package:win` | Assemble a Windows folder with archive integrity verification |
 
 Set `$env:ELYSIUM_NETWORK_TEST='1'` before `pnpm smoke` to include a request to example.com. The Windows smoke suite first verifies a hidden window on a temporary [Win32 desktop](https://learn.microsoft.com/en-us/windows/win32/winstation/desktops). Each test launch uses a separate desktop and disposable browser profile. Windows checks each test window’s desktop before the window is shown. If isolation is unavailable, the run stops. The suite never switches your active desktop.
+
+Media tests use silent audio and muted video, including live canvas streams. They cover dragging through a refresh, keyboard seeking, replay, filtered pause, Space changes, replaced players, page reloads, sleeping tabs and Private.
 
 Search engine tests use local responses to check for unexpected requests while typing or previewing. They cover keyboard completion, selection menus, split searches, restart behavior, failed writes and ending Private.
 
@@ -490,6 +509,8 @@ The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framew
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. The focused site can request full screen after a user action. Elysium denies other site permission requests, including camera, location and microphone. See [Site access](SECURITY.md#site-access) for details. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.21.0 source](https://github.com/IGotMikuPoster/Elysium/tree/2059226081b9e0bdda509eddfdeb2978117eb82c) for custom search engines, shortcuts and selection searches.
 
 [View the 0.20.0 source](https://github.com/IGotMikuPoster/Elysium/tree/7998e7cbba6432223ac65b8aaaf89fadb7b19788) for Reader highlights, notes and local search across saved articles.
 

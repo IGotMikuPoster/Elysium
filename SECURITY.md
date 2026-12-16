@@ -66,6 +66,16 @@ The protected record includes the session name and time, source Space ID, name, 
 
 The library allows 50 sessions of up to 200 tabs each, 8 MiB per file and 32 MiB in total. Creating new copies uses a temporary protected file and requires hard-link support in the profile folder. Unreadable records are counted and left on disk. **Clear all sessions** deletes named copies, including unreadable entries and recognized temporary files. Removing a Space, disabling startup restore or clearing browsing data leaves named copies intact.
 
+## Media controls
+
+The toolbar uses the browser's playback signal. While Media controls is open, Elysium asks loaded HTTP and HTTPS tabs for audio and video in the main document. The list covers regular Spaces together or Private alone. **This Space** filters the regular list in the browser interface. Opening the panel leaves sleeping tabs asleep.
+
+An isolated preload reports the media type, a short label from the site when present, playback state, time, duration, speed and whether seeking is available. The panel combines these with the tab title, host, Space and tab mute status. Page labels and titles can contain sensitive or misleading text. The panel does not request media files, artwork or the contents of embedded frames. Playing or seeking can cause the site to fetch media or record activity.
+
+The browser checks the selected tab, Space, document and player before applying controls. Reloading a page or replacing a media source invalidates the previous controls. Closing the panel discards its list and filter. The browser keeps no separate media history. Ordinary history, site data and saved sessions can still include the page. Tab mute can persist through session restore.
+
+The panel considers the first 256 audio and video elements per main document and shows up to 12 loaded players per page and 120 overall, prioritizing those playing. A slow or changing page can be skipped. **Pause all** applies only to matching players in the list. Embedded and custom players can still produce sound. Use the tab's mute control to silence the entire page.
+
 ## Memory saver
 
 Automatic sleep is off by default. Each regular Space can save its own timer. The Private timer, individual tab **Keep awake** choices, idle times and edit flags stay in memory. Regular **Keep awake** rules set through Site controls persist across restarts. Ending Private discards its settings and sleeping tabs.

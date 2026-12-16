@@ -76,7 +76,7 @@ export class Tabs {
   private clip = new View()
   private clipping = false
   private focusChanged: () => void
-  private openOutput: (panel: 'print' | 'capture' | 'across', selection?: string) => void
+  private openOutput: (panel: 'print' | 'capture' | 'across' | 'media', selection?: string) => void
   private staged = new Map<WebContentsView, { focus: boolean }>()
   private fullscreen: Fullscreen
   private history: BrowsingHistory
@@ -135,7 +135,7 @@ export class Tabs {
     input: (event: Electron.Event, input: Input) => void,
     focusChanged: () => void,
     fullscreen: Fullscreen,
-    openOutput: (panel: 'print' | 'capture' | 'across', selection?: string) => void,
+    openOutput: (panel: 'print' | 'capture' | 'across' | 'media', selection?: string) => void,
   ) {
     this.openOutput = openOutput
     this.fullscreen = fullscreen
@@ -191,6 +191,45 @@ export class Tabs {
         (page) => page.view?.webContents.isCurrentlyAudible() && !page.view.webContents.isAudioMuted(),
       ),
     }))
+  }
+
+  get mediaPlaying() {
+    for (const { meta, pages } of this.groups.values()) {
+      if ((meta.id === 'private') !== this.privateMode) continue
+      if (pages.some((page) => page.view && !page.error && this.sleeper.isPlaying(page))) return true
+    }
+    return false
+  }
+
+  mediaPages() {
+    const groups = [
+      this.current,
+      ...[...this.groups.values()].filter(
+        (group) => !this.privateMode && group !== this.current && group.meta.id !== 'private',
+      ),
+    ]
+    return groups.flatMap(({ meta, pages }) =>
+      pages
+        .filter((page) => page.view && !page.error)
+        .map((page) => ({
+          space: meta.id,
+          spaceName: meta.name,
+          page,
+          playing: this.sleeper.isPlaying(page),
+        })),
+    )
+  }
+
+  ownsMedia(page: Page, space: string) {
+    return (space === 'private') === this.privateMode && !!this.groups.get(space)?.pages.includes(page)
+  }
+
+  mediaInteraction(page: Page, mute: boolean) {
+    this.sleeper.touch(page)
+    if (mute) {
+      this.environment().sites.toggleMute(page)
+      this.changed()
+    }
   }
 
   otherTabs() {
@@ -669,10 +708,23 @@ export class Tabs {
                 this.openOutput('across', selection)
             },
           })
-        const preview = (panel: 'print' | 'capture') => {
-          if (page === this.active && this.attached.has(view) && !wc.isDestroyed() && wc.getURL() === source)
+        const menuRevision = this.sleeper.revision(page)
+        const preview = (panel: 'print' | 'capture' | 'media') => {
+          if (
+            page === this.active &&
+            this.attached.has(view) &&
+            !wc.isDestroyed() &&
+            wc.getURL() === source &&
+            this.sleeper.revision(page) === menuRevision
+          )
             this.openOutput(panel)
         }
+        if (media === 'audio' || media === 'video')
+          menu.push({
+            label: 'Media controls…',
+            accelerator: 'CmdOrCtrl+Shift+I',
+            click: () => preview('media'),
+          })
         menu.push(
           { type: 'separator' },
           { label: 'Page capture…', accelerator: 'CmdOrCtrl+Shift+X', click: () => preview('capture') },

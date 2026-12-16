@@ -31,6 +31,8 @@ import { Tabs } from './tabs.ts'
 import { readTabLayout } from './workspace.ts'
 import { AdBlocker } from './blocker.ts'
 import { readCatalog, SessionStore, spaceName, validPosition, type SessionLayout } from './sessions.ts'
+import { MediaControls } from './media-controls.ts'
+import type { MediaRequest, MediaResult } from './media-model.ts'
 import { AcrossSearch } from './across-search.ts'
 import { WallpaperStore, type WallpaperAction } from './wallpaper-store.ts'
 import { SavedStore } from './saved-store.ts'
@@ -109,6 +111,7 @@ const panels: Panel[] = [
   'spaces',
   'saved',
   'across',
+  'media',
   'groups',
   'commands',
   'blocker',
@@ -195,6 +198,7 @@ async function start() {
   const savedStore = protector ? new SavedStore(dir, protector) : null
   let enginePanel: { id: string; space: string; resumeSearch?: number } | undefined
   let savedLibrary: SavedLibrary | undefined
+  let media: MediaControls | undefined
   let across: AcrossSearch | undefined
   const shelf = protector
     ? new Shelf(dir, protector, () => message('Could not save reading progress.'))
@@ -310,7 +314,12 @@ async function start() {
     },
     fullscreen,
     (panel, selection) =>
-      changePanel(panel, true, undefined, selection ? { query: selection, matchCase: false } : undefined),
+      changePanel(
+        panel,
+        true,
+        panel === 'media' ? tabs.active.id : undefined,
+        selection ? { query: selection, matchCase: false } : undefined,
+      ),
   )
   function refreshHistory() {
     if (ready && !closing && history.refresh()) sendState()
@@ -373,6 +382,7 @@ async function start() {
     printing?.dispose()
     capture?.dispose()
     across?.dispose()
+    media?.dispose()
     fullscreen.dispose()
     regular.downloads.dispose()
     temporary?.downloads.dispose()
@@ -428,6 +438,9 @@ async function start() {
       groupUndo: tabs.groupUndo,
       groupIntent,
       across: across?.state,
+      mediaId: media?.id,
+      mediaTab: media?.preferredTab,
+      mediaPlaying: tabs.mediaPlaying,
       find: panel === 'find' ? tabs.findOptions : undefined,
       enginesId: enginePanel?.id,
       savedId: savedLibrary?.id,
@@ -494,6 +507,7 @@ async function start() {
       })
       if (panel === 'wallpaper') return changePanel(null)
     }
+    if (media && media.space !== tabs.space.id) return changePanel(null)
     if (across && across.space !== tabs.space.id) return changePanel(null)
     if (panel === 'find' && (tabs.active.home || tabs.active.error)) return changePanel(null)
     if (enginePanel && enginePanel.space !== tabs.space.id) return changePanel(null)
@@ -606,6 +620,11 @@ async function start() {
         regular.manager.dismiss()
         temporary?.manager.dismiss()
       }
+      media?.dispose()
+      media =
+        next === 'media'
+          ? new MediaControls(tabs, typeof intent === 'number' ? intent : undefined)
+          : undefined
       across?.dispose()
       across =
         next === 'across'
@@ -756,6 +775,37 @@ async function start() {
     update()
     return {}
   }
+
+  ipcMain.handle('media', async (event, id: string, request: MediaRequest): Promise<MediaResult> => {
+    const controls = media
+    if (
+      !trusted(event) ||
+      !ready ||
+      closing ||
+      !controls ||
+      controls.id !== id ||
+      panel !== 'media' ||
+      controls.space !== tabs.space.id
+    )
+      return { error: 'Reopen Media controls to continue.' }
+    try {
+      return await controls.run(request, (page) => {
+        // Home covers a live page until Forward or an explicit jump to that player.
+        page.home = false
+        if (tabs.get(page.id)) tabs.select(page.id)
+        else {
+          const destination = tabs.jumpTab(page.id)
+          if (destination) {
+            catalog.current = destination
+            saveCatalog()
+          }
+        }
+        changePanel(null)
+      })
+    } catch {
+      return { error: 'Could not update media. Refresh and try again.' }
+    }
+  })
 
   ipcMain.handle('across', async (event, id: string, request: AcrossRequest): Promise<AcrossResult> => {
     const search = across
@@ -1731,6 +1781,7 @@ async function start() {
         panel === 'memory' ||
         panel === 'sites' ||
         panel === 'saved' ||
+        panel === 'media' ||
         panel === 'engines') &&
       (key === 'escape' || (control && key === 'f'))
     )
@@ -1753,6 +1804,8 @@ async function start() {
         return showAddress()
       }
       if (input.shift && key === 'c' && !panel) cmd = { type: 'copyLink' }
+      if (input.shift && key === 'i' && !input.isAutoRepeat)
+        cmd = { type: 'panel', panel: panel === 'media' ? null : 'media' }
       if (input.shift && key === 'o' && !input.isAutoRepeat)
         cmd = { type: 'panel', panel: panel === 'saved' ? null : 'saved' }
       if (input.shift && key === 'x' && !input.isAutoRepeat)

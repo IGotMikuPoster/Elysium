@@ -1991,3 +1991,9 @@ code {
   display: block;
   color: var(--accent);
 }
+
+.toolbar .media-trigger.playing,
+.toolbar .media-trigger[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--highlight);
+}

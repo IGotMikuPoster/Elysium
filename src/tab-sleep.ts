@@ -53,6 +53,10 @@ export class TabSleep {
     return this.info(page).revision
   }
 
+  isPlaying(page: Page) {
+    return this.activity.get(page)?.playing ?? false
+  }
+
   touch(page: Page) {
     this.info(page).lastActive = Date.now()
   }
