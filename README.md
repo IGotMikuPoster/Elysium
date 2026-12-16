@@ -1,10 +1,25 @@
 # Elysium
 
-A Windows desktop browser with themed Spaces, vertical tabs, tab groups, a memory saver, a zoomable canvas, live split view, offline reading and built-in ad blocking. Built with Electron, React and TypeScript.
+A Windows desktop browser built with Electron, React and TypeScript. Organize tabs in themed Spaces, lay out research on a zoomable canvas, work in split view or save a page for offline reading. Elysium includes ad blocking, a local password vault and a memory saver.
+
+[Run on Windows](#run-on-windows) · [Keyboard shortcuts](#keyboard-shortcuts) · [Privacy and storage](SECURITY.md) · [Development](#development)
 
 ![Vertical tabs with three pins, two color groups and the Amethyst new tab page](docs/vertical-tabs.png)
 
-## New in Elysium 0.13.0
+## New in Elysium 0.14.0
+
+**Print and save as PDF** · Open a web page and press **Ctrl + P**. In split view, click the pane you want first. You can also choose **Menu → Print**, right-click the page or search for **Save as PDF** with **Ctrl + K**.
+
+![A three-page travel guide in the Elysium print preview with page navigation, layout controls and Save PDF](docs/print.png)
+
+- **Choose the layout.** Start with A4 portrait or switch to landscape, Letter, Legal, A3 or A5. Set margins, scale the content from 25% to 200% and optionally include background graphics and PDF page numbers.
+- **Choose pages.** Select **Pages → Custom** and enter a range such as `1-3, 5`. The preview shows the selected pages in document order. Use the arrows, **Page Up** and **Page Down** or enter a preview page number. Zooming the preview leaves the output size unchanged.
+- **Save what you see.** Select **Save PDF** or press **Ctrl + S** in the panel. Elysium saves the same PDF it used for the preview. If the site has updated, click **Refresh preview** first. For documents over 64 MiB, choose fewer pages.
+- **Print on paper.** Select **Print…** to open the Windows print dialog for the live page. Check its settings before confirming. Site content and printer margins can change the layout.
+
+A page navigation or tab switch closes the preview. Saved files remain on disk when Private ends. See [printing and privacy](SECURITY.md#printing-and-pdf-export).
+
+## Memory saver
 
 **Memory saver** · Press **Ctrl + Shift + U** or choose **Menu → Memory saver**. See which tabs in this Space can sleep, why others are protected and how long ready tabs have been idle. Sleeping releases the live page while keeping the tab in place.
 
@@ -229,6 +244,7 @@ The browser uses the [Ghostery filtering engine](https://github.com/ghostery/adb
 - Browse in Chromium tabs, move through page history, find text, zoom, switch tabs and reopen closed tabs.
 - Search with Google, DuckDuckGo, Bing or Brave. Right-click a shortcut to edit it.
 - Save bookmarks, search history by date and website, and manage downloads.
+- Preview a web page, print it or export selected pages to PDF.
 - Give each Space its own colors. Toggle the background glow, clock and shortcuts independently.
 - Create a local password vault, generate and edit logins, and choose when to fill a matching site.
 
@@ -256,6 +272,10 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 
 | Action | Keys |
 | --- | --- |
+| Open Print for the active web page | Ctrl + P |
+| Save the PDF from Print | Ctrl + S |
+| Change preview page | Page Up or Page Down |
+| Zoom preview, fit page | Ctrl + Plus or Minus, Ctrl + 0 |
 | Toggle full screen for the active tab | F11 |
 | Leave browser or video full screen | Esc |
 | Focus the address bar and leave full screen | Ctrl + L |
@@ -313,20 +333,24 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 | Command | Purpose |
 | --- | --- |
 | `pnpm typecheck` | Check the TypeScript sources |
-| `pnpm test` | Test address parsing, preferences, encryption, locking, tab and sidebar geometry, tab filters, group ordering, session validation, local search, conversions, article validation, offline storage, bookmark migration, HTML round trips, download controls, progress estimates, history expiry, protected storage, color contrast, theme recovery, full screen state changes, tab sleep rules and navigation snapshots |
+| `pnpm test` | Test address parsing, preferences, encryption, locking, tab and sidebar geometry, tab filters, group ordering, session validation, local search, conversions, article validation, offline storage, bookmark migration, HTML round trips, download controls, progress estimates, history expiry, protected storage, color contrast, theme recovery, full screen state changes, tab sleep rules, navigation snapshots, PDF filenames and print settings |
 | `pnpm test:memory` | Compare private memory across Elysium processes before and after sleeping eight of nine local test pages on an isolated Windows desktop. Results vary by machine and load |
-| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands, ad filtering, Spaces, Private, session restore, the address bar, Reader, offline reopening, bookmarks, group editing, on-demand loading, sidebar resizing, tab filtering, live transfers, right-click saving, Private downloads, history across restarts, selective tab reopening, custom themes, F11, video, embedded players, tab release, wake, edit protection and idle timers |
+| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands, ad filtering, Spaces, Private, session restore, the address bar, Reader, offline reopening, bookmarks, group editing, on-demand loading, sidebar resizing, tab filtering, live transfers, right-click saving, Private downloads, history across restarts, selective tab reopening, custom themes, F11, video, embedded players, tab release, wake, edit protection, idle timers, PDF preview, page ranges, saving and print job cancellation |
 | `pnpm filters:update` | Refresh and compile both upstream lists. Review the [filter attribution and update notes](filters/README.md) |
 | `pnpm build` | Bundle the renderer and Electron code in `dist` |
 | `pnpm package:win` | Assemble a Windows folder with archive integrity verification |
 
 Set `$env:ELYSIUM_NETWORK_TEST='1'` before `pnpm smoke` to include a request to example.com. The Windows smoke suite first verifies a hidden window on a temporary [Win32 desktop](https://learn.microsoft.com/en-us/windows/win32/winstation/desktops). Each test launch uses a separate desktop and disposable browser profile. Windows checks each test window’s desktop before the window is shown. If isolation is unavailable, the run stops. The suite never switches your active desktop.
 
+The print tests use real Chromium PDFs and local sample pages. They verify the rendered preview and compare saved bytes with the selected PDF. The Windows file picker and printer are simulated, so the suite never sends a physical print job.
+
 The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framework C# compiler included on this Windows 11 setup. The helper is excluded from packaged builds. `pnpm start` still opens the browser normally.
 
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. The focused site can request full screen after a user action. Elysium denies other site permission requests, including camera, location and microphone. See [Site access](SECURITY.md#site-access) for details. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.13.0 source](https://github.com/IGotMikuPoster/Elysium/tree/d48a4afbf6f1b38fb811296652c9c88431d6f90f) for Memory saver, per-Space sleep timers and live memory estimates.
 
 [View the 0.12.0 source](https://github.com/IGotMikuPoster/Elysium/tree/66dd4d3bb90ea84eca3033b48d11e2888ad7f84c) for F11, full screen video and the temporary site address strip.
 

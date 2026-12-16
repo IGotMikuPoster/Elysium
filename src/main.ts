@@ -15,6 +15,7 @@ import {
 import { join } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
+import { PrintSession } from './printing.ts'
 import { Fullscreen } from './fullscreen.ts'
 import { BrowsingHistory } from './history.ts'
 import { isTheme, paletteFor, themeColors } from './theme-model.ts'
@@ -51,6 +52,8 @@ import {
   type State,
   type Signal,
   type Panel,
+  type PrintRequest,
+  type PrintResult,
   type MemoryRequest,
   type MemoryResult,
   type GroupChange,
@@ -69,14 +72,19 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'elysium', privileges: { standar
 const shellURL = 'elysium://shell/index.html'
 const files = new Map([
   ['/index.html', 'text/html'],
+  ['/print-frame.html', 'text/html'],
+  ['/print-frame.js', 'text/javascript'],
   ['/ui.js', 'text/javascript'],
   ['/ui.css', 'text/css'],
   ['/manrope.woff2', 'font/woff2'],
   ['/mark.svg', 'image/svg+xml'],
 ])
 const csp =
-  "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'"
+  "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; frame-src elysium://shell/print-frame.html; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'"
+const previewCsp =
+  "default-src 'none'; script-src elysium://shell/print-frame.js; base-uri 'none'; frame-ancestors elysium://shell; sandbox allow-scripts"
 const panels: Panel[] = [
+  'print',
   'reader',
   'readingList',
   'menu',
@@ -118,7 +126,11 @@ async function start() {
     const type = files.get(url.pathname)
     if (url.host !== 'shell' || !type) return new Response(null, { status: 404 })
     return new Response(await readFile(join(__dirname, url.pathname.slice(1))), {
-      headers: { 'Content-Type': type, 'Content-Security-Policy': csp, 'X-Content-Type-Options': 'nosniff' },
+      headers: {
+        'Content-Type': type,
+        'Content-Security-Policy': url.pathname === '/print-frame.html' ? previewCsp : csp,
+        'X-Content-Type-Options': 'nosniff',
+      },
     })
   })
 
@@ -162,6 +174,7 @@ async function start() {
       'Restore paused. Your saved tabs could not be opened. Restart to retry, or turn off restore to delete that session.'
   }
   let panel: Panel | null = null
+  let printing: PrintSession | undefined
   let groupIntent: GroupIntent | undefined
   let memoryIntent: number | undefined
   let previewWidth: { space: string; width: number } | undefined
@@ -245,6 +258,7 @@ async function start() {
       }
     },
     fullscreen,
+    () => changePanel('print'),
   )
   function refreshHistory() {
     if (ready && !closing && history.refresh()) sendState()
@@ -303,6 +317,7 @@ async function start() {
     }
     closing = true
     ready = false
+    printing?.dispose()
     fullscreen.dispose()
     regular.downloads.dispose()
     temporary?.downloads.dispose()
@@ -319,6 +334,10 @@ async function start() {
     })
   })
   chrome.on('will-navigate', (event) => event.preventDefault())
+  chrome.on('will-frame-navigate', (event) => {
+    if (event.isMainFrame || panel !== 'print' || event.url !== 'elysium://shell/print-frame.html')
+      event.preventDefault()
+  })
   chrome.on('will-attach-webview', (event) => event.preventDefault())
   chrome.setWindowOpenHandler(() => ({ action: 'deny' }))
   chrome.on('before-input-event', shortcut)
@@ -351,6 +370,7 @@ async function start() {
       tabGroups: tabs.tabGroups,
       groupUndo: tabs.groupUndo,
       groupIntent,
+      printId: printing?.id,
       memory: panel === 'memory' ? tabs.memoryRows() : [],
       memoryIntent,
       tabs: tabs.pages.map((page) => tabs.snapshot(page)),
@@ -389,6 +409,7 @@ async function start() {
   function update() {
     if (!ready || win.isDestroyed()) return
     fullscreen.sync()
+    if (printing && !printing.valid()) return changePanel(null)
     if (
       readingSource &&
       (readingSource.space !== tabs.space.id ||
@@ -447,6 +468,37 @@ async function start() {
     if (next === 'find' && (tabs.active.home || tabs.active.error)) return
     const previous = panel
     if (previous !== next) {
+      if (next === 'print') {
+        const page = tabs.active
+        const url = page.url
+        const wc = tabs.contents
+        const space = tabs.space.id
+        if (!wc || wc.isDestroyed() || page.home || page.error || !webURL(url))
+          return message('Open a web page to print.')
+        if (wc.getURL() !== url || wc.isLoadingMainFrame())
+          return message('Wait for the page to finish loading, then try printing again.')
+        printing = new PrintSession(
+          win,
+          wc,
+          page.title,
+          () =>
+            ready &&
+            !closing &&
+            panel === 'print' &&
+            tabs.active === page &&
+            tabs.contents === wc &&
+            !page.home &&
+            !page.error &&
+            page.url === url &&
+            wc.getURL() === url &&
+            tabs.space.id === space,
+          () => changePanel(null),
+        )
+      }
+      if (previous === 'print') {
+        printing?.dispose()
+        printing = undefined
+      }
       if (previous === 'history') history.dismiss()
       if (previous === 'bookmarks') {
         regular.manager.dismiss()
@@ -554,6 +606,16 @@ async function start() {
     }
   })
   ipcMain.handle('state', (event) => (trusted(event) ? state(true) : null))
+  ipcMain.handle('print', async (event, id: string, request: PrintRequest): Promise<PrintResult> => {
+    const job = printing
+    if (!trusted(event) || !job || job.id !== id || panel !== 'print' || closing)
+      return { error: 'Open Print on the page you want to print.' }
+    const result = await job.handle(request)
+    if (job !== printing || !job.valid()) return { error: 'This print preview is no longer open.' }
+    if (result.saved) message('PDF saved.')
+    if (result.printed) message('Sent to the printer.')
+    return result
+  })
   ipcMain.handle('memoryUsage', (event): number | null => {
     if (!trusted(event) || closing || panel !== 'memory') return null
     // Use one total. A renderer process can be shared by multiple tabs.
@@ -1276,6 +1338,7 @@ async function start() {
       (key === 'escape' || (control && ['f', 'z'].includes(key)))
     )
       return
+    if (panel === 'print' && (key === 'escape' || (control && ['=', '+', '-', '0'].includes(key)))) return
     if (panel === 'themes' && key === 'escape') return
     if ((panel === 'downloads' || panel === 'memory') && (key === 'escape' || (control && key === 'f')))
       return
@@ -1312,6 +1375,7 @@ async function start() {
       if (key === 'w') cmd = { type: 'close', id: tabs.active.id }
       if (key === 'r') cmd = { type: 'reload' }
       if (key === 'd') cmd = { type: 'bookmark' }
+      if (key === 'p' && !input.shift) cmd = { type: 'panel', panel: 'print' }
       if (key === 'p' && input.shift) cmd = { type: 'panel', panel: 'vault' }
       if (Object.hasOwn(byKey, key)) cmd = { type: 'panel', panel: panel === byKey[key] ? null : byKey[key] }
       if (['=', '+', '-', '0'].includes(key))

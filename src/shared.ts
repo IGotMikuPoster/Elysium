@@ -1,3 +1,16 @@
+import type { PrintSettings } from './print-model.ts'
+
+export type PrintRequest =
+  { type: 'preview'; settings: PrintSettings } | { type: 'save' | 'print'; token: string }
+export type PrintResult = {
+  error?: string
+  token?: string
+  bytes?: Uint8Array
+  saved?: boolean
+  cancelled?: boolean
+  printed?: boolean
+}
+
 export const engines = {
   Google: 'https://www.google.com/search?q=',
   DuckDuckGo: 'https://duckduckgo.com/?q=',
@@ -275,6 +288,7 @@ export type Download = {
 export type DownloadAction =
   'pause' | 'resume' | 'cancel' | 'remove' | 'show' | 'clear' | 'pauseAll' | 'resumeAll'
 export type Panel =
+  | 'print'
   | 'memory'
   | 'reader'
   | 'readingList'
@@ -297,6 +311,7 @@ export type FullscreenState = { kind: 'browser' | 'page'; origin: string; bar: b
 export const FULLSCREEN_BAR_HEIGHT = 48
 
 export type State = {
+  printId?: string
   fullscreen: FullscreenState | null
   memory: (MemoryRow & SleepTarget)[]
   starred: boolean
@@ -407,6 +422,7 @@ export type VaultResult = { error?: string; entries?: Login[]; password?: string
 export type Signal = { type: 'location' | 'filterTabs' } | { type: 'message'; text: string }
 export interface Bridge {
   state(): Promise<State>
+  print(id: string, request: PrintRequest): Promise<PrintResult>
   memory(space: string, request: MemoryRequest): Promise<MemoryResult>
   memoryUsage(): Promise<number | null>
   themes(space: string, request: ThemeRequest): Promise<ThemeResult>

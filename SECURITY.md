@@ -78,6 +78,16 @@ Regular bookmarks, folders, favorite flags and notes are stored in plain text in
 
 **Export** writes the complete library, including titles, folder names, favorite flags, notes and full addresses, as readable HTML. Addresses may contain search terms, private links or personal information. Review the file before sharing it. Password vault entries, browsing history and saved article text are excluded.
 
+## Printing and PDF export
+
+Elysium asks Chromium to [generate a PDF](https://www.electronjs.org/docs/latest/api/structures/print-to-pdf-options) from the active web page. The site can react to printing and load additional resources. Printed content can differ from what appears on screen. Check for private details, form data, links and identifying information before saving or sharing a document.
+
+The preview runs a bundled copy of [Mozilla PDF.js](https://mozilla.github.io/pdf.js/) in a sandboxed frame with an opaque origin. The frame receives PDF bytes locally, renders one page at a time and sends page images to the interface. It has no Elysium control bridge. Closing the panel discards the preview. Elysium does not save print settings or maintain a print history.
+
+**Save PDF** writes the previewed document at the location you choose. Elysium creates a temporary file next to the destination and renames it after writing. A crash can leave a temporary copy. These files are ordinary PDFs outside the vault. Changing the page or tab while the save dialog is open cancels that save.
+
+**Print…** uses the [system print dialog](https://www.electronjs.org/docs/latest/api/web-contents#contentsprintoptions-callback) for the live page. Windows, the printer or a print service can retain records or copies. Ending Private or clearing browsing data does not delete exported files or cancel jobs already sent.
+
 ## Downloads
 
 The active page can start a download while the browser is focused and its panels are closed. Right-click saving uses [Electron’s page download API](https://www.electronjs.org/docs/latest/api/web-contents#contentsdownloadurlurl-options) for HTTP or HTTPS links and direct media addresses. The save dialog lets you choose the destination. A filename, extension or icon alone cannot establish what a file contains. Elysium does not open completed files automatically.

@@ -1,0 +1,307 @@
+.dialog.print-panel {
+  --print-pad: 24px;
+  --print-space: clamp(12px, calc(8vh - 49px), 20px);
+  --print-field: 38px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  width: min(1120px, 100%);
+  height: min(760px, calc(100vh - 128px));
+  overflow: hidden;
+}
+.print-panel header {
+  margin: 0;
+  flex: none;
+  padding: 16px var(--print-pad);
+  border-bottom: 1px solid var(--line);
+  gap: 10px;
+}
+.print-panel h2 {
+  font-size: 21px;
+}
+.print-panel header .icon {
+  margin: 0;
+}
+.print-mark {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 14px;
+  color: var(--accent);
+  background: var(--highlight);
+}
+.print-mark svg {
+  width: 23px;
+  height: 23px;
+}
+.print-source {
+  margin-left: 9px;
+  padding-left: 18px;
+  border-left: 1px solid var(--line);
+  flex: 1;
+  min-width: 0;
+}
+.print-source bdi,
+.print-source small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.print-source bdi {
+  font-weight: 680;
+}
+.print-meta,
+.print-private {
+  color: var(--muted);
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.print-private {
+  font-weight: 700;
+  border-radius: 18px;
+  padding: 5px 10px;
+  background: var(--highlight);
+  color: var(--accent);
+}
+.print-meta svg,
+.print-private svg {
+  width: 16px;
+  height: 16px;
+}
+.print-count::after {
+  content: '·';
+  padding-left: 7px;
+}
+.print-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(304px, 31vw, 354px);
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+.print-sheet {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+  background: var(--chrome);
+  overflow: hidden;
+}
+.print-view {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.print-message,
+.print-update {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  text-align: center;
+  gap: 8px;
+}
+.print-message {
+  background: color-mix(in srgb, var(--chrome) 93%, transparent);
+}
+.print-update span,
+.print-preview .pp-wait {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 20px;
+  font-size: 13px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: 0 3px 14px #0002;
+}
+.print-message > svg {
+  width: 30px;
+  height: 30px;
+  color: var(--accent);
+}
+.print-message button {
+  margin-top: 6px;
+}
+.print-rail {
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.print-options {
+  flex: 1;
+  padding: var(--print-pad);
+  margin: 0;
+  border: none;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--print-space);
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.print-options > * {
+  flex: none;
+}
+.print-orientation > div {
+  display: flex;
+  padding: 4px;
+  margin-top: 9px;
+  border-radius: 12px;
+  background: var(--base);
+  border: 1px solid var(--line);
+  gap: 4px;
+}
+.print-orientation button {
+  height: var(--print-field);
+  flex: 1;
+  color: var(--muted);
+  gap: 7px;
+}
+.print-orientation button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--highlight);
+}
+.print-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 59%;
+  align-items: center;
+}
+.print-row select,
+.print-pages input {
+  width: 100%;
+  padding-block: 4px;
+  height: var(--print-field);
+}
+.print-pages input {
+  margin-top: 8px;
+}
+.print-scale {
+  height: var(--print-field);
+  background: var(--base);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 3px;
+}
+.print-scale button {
+  height: calc(var(--print-field) - 6px);
+  width: calc(var(--print-field) - 6px);
+  border-radius: 7px;
+}
+.print-scale button:first-child {
+  margin-right: auto;
+}
+.print-scale button:last-child {
+  margin-left: auto;
+}
+.print-scale svg {
+  height: 16px;
+  width: 16px;
+}
+.print-scale input {
+  width: 4ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.print-scale span {
+  padding: 0 7px 0 3px;
+  color: var(--muted);
+}
+.print-scale input::-webkit-inner-spin-button,
+.print-scale input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.print-scale:has(input:focus-visible) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--highlight);
+}
+.print-switches {
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: var(--print-space);
+}
+.print-switches small {
+  font-weight: 500;
+}
+.print-actions {
+  padding: 18px var(--print-pad) var(--print-pad);
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 9px;
+}
+.print-notice {
+  color: var(--accent);
+}
+.print-actions > div {
+  display: grid;
+  grid-template-columns: 1fr 1.28fr;
+  gap: 9px;
+}
+@media (max-width: 960px), (max-height: 770px) {
+  .dialog.print-panel {
+    --print-pad: 16px;
+    --print-field: 34px;
+  }
+  .print-panel header {
+    gap: 8px;
+    padding-block: 12px;
+  }
+  .print-actions {
+    padding-top: 12px;
+  }
+  .print-switches {
+    gap: 6px;
+  }
+}
+@media (max-height: 670px) {
+  .dialog.print-panel {
+    --print-pad: 12px;
+    --print-field: 30px;
+    --print-space: 7px;
+  }
+  .print-panel header {
+    padding-block: 7px;
+  }
+  .print-orientation > strong {
+    display: none;
+  }
+  .print-orientation > div {
+    padding: 2px;
+    margin: 0;
+  }
+  .print-options {
+    padding-block: 9px;
+  }
+  .print-switches {
+    gap: 3px;
+  }
+  .print-actions {
+    padding-block: 9px;
+    gap: 5px;
+  }
+  .print-actions button {
+    padding-block: 6px;
+  }
+}

@@ -17,6 +17,7 @@ import {
   Palette,
   Pencil,
   Plus,
+  Printer,
   Search,
   ShieldCheck,
   RotateCw,
@@ -26,6 +27,7 @@ import {
 import { Customize } from './customize.tsx'
 import { siteURL, type Panel, type Preferences, type State, type Tab } from './shared.ts'
 import { IconButton, SiteIcon, panel, send } from './common.tsx'
+import { PrintPanel } from './print-panel.tsx'
 import { MemoryPanel } from './memory-panel.tsx'
 import { HistoryPanel } from './history-panel.tsx'
 import { Downloads } from './downloads.tsx'
@@ -44,6 +46,7 @@ const items = {
   groups: ['Tab groups', Folders, 'Ctrl Shift G'],
   memory: ['Memory saver', MemoryStick, 'Ctrl Shift U'],
   split: ['Split view', Columns2, 'Ctrl Shift S'],
+  print: ['Print', Printer, 'Ctrl P'],
   reader: ['Reader mode', BookOpen, 'F9'],
   readingList: ['Reading list', LibraryBig, 'Ctrl Shift L'],
   bookmarks: ['Bookmarks', Bookmark, 'Ctrl B'],
@@ -250,7 +253,7 @@ function Menu({ tab, paired, privateMode }: { tab: Tab; paired: boolean; private
         .filter(
           ([key]) =>
             (!privateMode || !['vault', 'readingList'].includes(key)) &&
-            (key !== 'reader' || (tab.url && !tab.error)),
+            (!['reader', 'print'].includes(key) || (tab.url && !tab.error)),
         )
         .map(([key, [title, Icon, shortcut]]) => (
           <button
@@ -303,6 +306,7 @@ export function Panels({ state, tab, index }: { state: State; tab: Tab; index: n
   if (type === 'reader' || type === 'readingList') return <ReaderPanel state={state} />
   if (type === 'groups') return <GroupPanel state={state} />
   if (type === 'bookmarks') return <Bookmarks state={state} />
+  if (type === 'print') return <PrintPanel state={state} key={state.printId} />
   if (type === 'memory') return <MemoryPanel state={state} />
   if (type === 'history') return <HistoryPanel state={state} />
   if (type === 'themes') return <Customize state={state} key={state.space} />

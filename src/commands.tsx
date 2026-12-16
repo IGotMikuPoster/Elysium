@@ -35,6 +35,13 @@ type Choice = {
   hint?: string
 }
 
+const hints: Partial<Record<Panel, string>> = {
+  themes: 'colors theme appearance settings palette custom create edit glow',
+  print: 'printer preview save as PDF export paper page portrait landscape',
+  memory: 'sleep tabs wake inactive RAM performance background unload',
+  blocker: 'ads trackers protection',
+}
+
 function choices(
   state: State,
   active: Tab,
@@ -96,20 +103,13 @@ function choices(
       .filter(
         ([key]) =>
           (state.space !== 'private' || !['vault', 'readingList'].includes(key)) &&
-          (key !== 'reader' || (active.url && !active.error)),
+          (!['reader', 'print'].includes(key) || (active.url && !active.error)),
       )
       .map(([name, [label, icon, badge]]): Choice => ({
         title: name === 'split' && paired ? 'Exit split view' : label,
         icon,
         badge,
-        hint:
-          name === 'themes'
-            ? 'colors theme appearance settings palette custom create edit glow'
-            : name === 'memory'
-              ? 'sleep tabs wake inactive RAM performance background unload'
-              : name === 'blocker'
-                ? 'ads trackers protection'
-                : '',
+        hint: hints[name as Panel],
         command: name === 'split' ? { type: 'toggleSplit' } : { type: 'panel', panel: name as Panel },
       })),
     { title: active.pinned ? 'Unpin tab' : 'Pin tab', icon: Pin, command: { type: 'pin', id: active.id } },

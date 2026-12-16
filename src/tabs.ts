@@ -64,6 +64,7 @@ export class Tabs {
   private clip = new View()
   private clipping = false
   private focusChanged: () => void
+  private openPrint: () => void
   private fullscreen: Fullscreen
   private history: BrowsingHistory
   get space() {
@@ -120,7 +121,9 @@ export class Tabs {
     input: (event: Electron.Event, input: Input) => void,
     focusChanged: () => void,
     fullscreen: Fullscreen,
+    openPrint: () => void,
   ) {
+    this.openPrint = openPrint
     this.fullscreen = fullscreen
     this.history = history
     this.sleeper = new TabSleep(changed)
@@ -539,6 +542,23 @@ export class Tabs {
           { label: 'Back', enabled: wc.navigationHistory.canGoBack(), click: () => this.move(-1) },
           { label: 'Forward', enabled: wc.navigationHistory.canGoForward(), click: () => this.move(1) },
           { label: 'Reload', click: () => wc.reload() },
+        )
+      if (!params.isEditable)
+        menu.push(
+          { type: 'separator' },
+          {
+            label: 'Print…',
+            accelerator: 'CmdOrCtrl+P',
+            click: () => {
+              if (
+                page === this.active &&
+                this.attached.has(view) &&
+                !wc.isDestroyed() &&
+                wc.getURL() === source
+              )
+                this.openPrint()
+            },
+          },
         )
       Menu.buildFromTemplate(menu).popup({ window: this.host })
     })

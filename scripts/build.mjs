@@ -16,7 +16,7 @@ const icon = mark.replace(
 await writeFile('dist/icon.png', new Resvg(icon, { fitTo: { mode: 'width', value: 256 } }).render().asPng())
 await Promise.all([
   buildFilters(),
-  ...['index.html', 'mark.svg'].map((name) => copyFile('src/' + name, 'dist/' + name)),
+  ...['index.html', 'mark.svg', 'print-frame.html'].map((name) => copyFile('src/' + name, 'dist/' + name)),
   build({
     entryPoints: ['src/shell.css'],
     bundle: true,
@@ -28,6 +28,16 @@ await Promise.all([
     'node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2',
     'dist/manrope.woff2',
   ),
+  copyFile('node_modules/pdfjs-dist/LICENSE', 'dist/pdfjs-license.txt'),
+  build({
+    entryPoints: ['src/print-frame.ts'],
+    bundle: true,
+    minify: true,
+    target: 'chrome140',
+    outfile: 'dist/print-frame.js',
+    legalComments: 'eof',
+    define: { 'import.meta.url': '"elysium://shell/print-frame.js"' },
+  }),
   copyFile('node_modules/htmlparser2/LICENSE', 'dist/htmlparser2-license.txt'),
   copyFile(entityLicense, 'dist/entities-license.txt'),
   copyFile('node_modules/@mozilla/readability/LICENSE.md', 'dist/readability-license.md'),
