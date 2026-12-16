@@ -15,14 +15,14 @@ import {
 
 const ids = Object.keys(hotkeyDefaults)
 
-test('all 28 tools appear exactly once, with unique default bindings and four optional actions', () => {
-  assert.equal(ids.length, 28)
+test('all 30 tools appear exactly once, with unique default bindings and six optional actions', () => {
+  assert.equal(ids.length, 30)
   assert.deepEqual(hotkeyGroups.flatMap((group) => group.ids).sort(), [...ids].sort())
   assert.deepEqual(Object.keys(hotkeyNames).sort(), [...ids].sort())
   assert.equal(new Set(Object.values(hotkeyNames)).size, ids.length)
   assert.deepEqual(
     ids.filter((id) => !binding({}, id)),
-    ['blocker', 'wallpaper', 'engines', 'duplicate'],
+    ['blocker', 'wallpaper', 'engines', 'duplicate', 'switcher', 'previousTab'],
   )
   assert.equal(validHotkeys({}), true)
   assert.equal(validHotkeys(hotkeyDefaults), true)

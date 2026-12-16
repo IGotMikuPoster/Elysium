@@ -242,7 +242,7 @@ function Home({
   const wallpaper = privateMode ? undefined : state.wallpaper
   return (
     <main
-      hidden={state.panel === 'engines'}
+      hidden={state.panel === 'engines' || state.panel === 'switcher'}
       inert={state.panel === 'bar' || state.panel === 'trail'}
       className={wallpaper ? 'home has-wallpaper' : 'home'}
       data-align={wallpaper?.settings.align}
@@ -571,6 +571,7 @@ function Browser() {
                   !tab.url &&
                   (!covered ||
                     state.panel === 'engines' ||
+                    state.panel === 'switcher' ||
                     state.panel === 'bar' ||
                     state.panel === 'trail') && (
                     <Home

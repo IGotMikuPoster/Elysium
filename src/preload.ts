@@ -2,6 +2,34 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { prepareWallpaper } from './wallpaper-prepare.ts'
 import type { Bridge } from './shared.ts'
 
+// Suppress the switcher's keys here so Chromium still delivers Ctrl up
+// to before-input-event. Only the local browser shell receives these events.
+let cycling = false
+window.addEventListener(
+  'keydown',
+  (event) => {
+    if (!event.ctrlKey || event.key === 'Control') cycling = false
+    if (event.ctrlKey && event.key === 'Tab' && !event.altKey && !event.metaKey) {
+      if (event.target instanceof Element && event.target.closest('.hotkey-panel, .hotkey-record')) return
+      cycling = true
+    }
+    if (!cycling) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  },
+  true,
+)
+window.addEventListener(
+  'keyup',
+  (event) => {
+    if (event.key === 'Control') cycling = false
+  },
+  true,
+)
+window.addEventListener('blur', () => {
+  cycling = false
+})
+
 const bridge: Bridge = {
   state: () => ipcRenderer.invoke('state'),
   peek: (id, action) => ipcRenderer.invoke('peek', id, action),

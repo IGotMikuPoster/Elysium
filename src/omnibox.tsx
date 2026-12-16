@@ -45,6 +45,12 @@ export function Omnibox({
   const list = useRef<HTMLDivElement>(null)
   const request = useRef(0)
   const resume = useRef<{ query: string; picker: boolean } | null>(null)
+  const paused = useRef<{
+    url: string
+    start: number
+    end: number
+    direction: 'forward' | 'backward' | 'none'
+  } | null>(null)
   const provider = engineFor(state.prefs.engine, state.prefs.customEngines)
   const value = draft ?? current
   const query = draft ?? ''
@@ -123,6 +129,29 @@ export function Omnibox({
     window.addEventListener('blur', leave)
     return () => window.removeEventListener('blur', leave)
   }, [field])
+  // Keep the text and caret local to this tab while the grid borrows focus.
+  // Choosing another tab unmounts the field and drops the draft.
+  useLayoutEffect(() => {
+    const input = field.current
+    if (!input) return
+    if (state.panel === 'switcher') {
+      if (input === document.activeElement) {
+        paused.current = {
+          url: current,
+          start: input.selectionStart ?? 0,
+          end: input.selectionEnd ?? 0,
+          direction: input.selectionDirection ?? 'none',
+        }
+      }
+      return
+    }
+    const saved = paused.current
+    if (!saved) return
+    paused.current = null
+    if (state.panel || saved.url !== current) return dismiss()
+    input.focus()
+    input.setSelectionRange(saved.start, saved.end, saved.direction)
+  }, [state.panel, field])
   useEffect(() => {
     if (state.panel && show) field.current?.blur()
   }, [state.panel, show, field])
@@ -186,7 +215,9 @@ export function Omnibox({
           send({ type: 'addressMenu' })
         }}
         onFocus={focus}
-        onBlur={dismiss}
+        onBlur={() => {
+          if (!paused.current) dismiss()
+        }}
         onChange={(event) => edit(event.target.value)}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return

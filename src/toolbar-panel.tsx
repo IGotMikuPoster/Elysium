@@ -41,6 +41,8 @@ const keywords: Partial<Record<ToolbarItem, string>> = {
   engines: 'keyword alias',
   media: 'audio video music playback',
   memory: 'sleep tabs',
+  switcher: 'switch open tabs recently used order',
+  previousTab: 'previous switch back recent',
   cleanup: 'inactive close duplicates tabs tidy',
   mute: 'audio sound',
   print: 'pdf',

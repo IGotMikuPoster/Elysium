@@ -34,6 +34,7 @@ export function toolCommand(tool: Shortcut, panel: Panel | null, active: number)
       return { type: 'toggleSplit' }
     case 'duplicate':
       return { type: 'duplicate', id: active }
+    case 'previousTab':
     case 'filterTabs':
     case 'verticalTabs':
     case 'compactTabs':

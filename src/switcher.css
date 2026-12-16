@@ -1,0 +1,313 @@
+.dialog.switcher-panel {
+  --pad: 22px;
+  --gap: 14px;
+  --tile-height: clamp(136px, 50vh - 174px, 193px);
+  --column-width: calc((100% - var(--gap) * 3) / 4);
+  width: min(990px, 100%);
+  padding: 0;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  animation: none;
+  transition: none;
+}
+.switcher-panel button {
+  transition: none;
+}
+.switcher-panel[data-columns='3'] {
+  max-width: 815px;
+  --column-width: 1fr;
+}
+.switcher-panel:is([data-columns='1'], [data-columns='2']) {
+  max-width: 640px;
+  --column-width: 288px;
+}
+.switcher-panel header,
+.switcher-footer {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding-inline: var(--pad);
+  gap: 16px;
+}
+.switcher-panel header {
+  padding-block: 17px;
+}
+.switcher-panel header .icon {
+  margin-left: 0;
+}
+.switcher-heading {
+  min-width: 0;
+  flex: 1;
+}
+.switcher-heading h2 {
+  font-size: 21px;
+  line-height: 1.28;
+}
+.switcher-heading small,
+.switcher-order,
+.switcher-status,
+.switcher-group,
+.switcher-keys,
+.switcher-keys > span,
+.switcher-keys kbd,
+.switcher-page {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.switcher-heading small {
+  gap: 6px;
+  margin-top: 3px;
+}
+.switcher-heading small svg {
+  color: var(--accent);
+  width: 15px;
+  height: 15px;
+}
+.switcher-heading bdi,
+.switcher-group bdi,
+.switcher-host {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.switcher-order {
+  padding: 4px;
+  gap: 3px;
+  background: var(--base);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.switcher-order button {
+  height: 32px;
+  gap: 7px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.switcher-order svg {
+  width: 16px;
+  height: 16px;
+}
+.switcher-order button[aria-pressed='true'],
+.switcher-order button[aria-pressed='true']:hover:not(:disabled) {
+  background-color: var(--highlight);
+  color: var(--accent);
+}
+.switcher-grid {
+  display: grid;
+  place-content: center;
+  gap: var(--gap);
+  padding: var(--pad);
+  background: color-mix(in srgb, var(--base) 57%, var(--card));
+  border-block: 1px solid var(--line);
+  outline: none;
+}
+/* Keep the controls in place even if the last page has fewer than five tabs. */
+.switcher-grid[data-paged='true'] {
+  min-height: calc((var(--tile-height) + var(--pad)) * 2 + var(--gap) + 2px);
+}
+.switcher-card {
+  --wash: var(--tg, var(--accent));
+  height: var(--tile-height);
+  min-width: 0;
+  display: grid;
+  grid-template: 21px 1fr auto / minmax(0, 1fr);
+  border-radius: 16px;
+  padding: 12px 14px 18px;
+  gap: 4px;
+  background-color: var(--card);
+  border: 1px solid var(--line);
+}
+.glow .switcher-card {
+  background-image: radial-gradient(
+    ellipse at 50% 0%,
+    color-mix(in srgb, var(--wash) 10%, transparent),
+    transparent 76%
+  );
+}
+.switcher-card:not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--ink) 35%, transparent);
+  background-color: color-mix(in srgb, var(--ink) 4%, var(--card));
+}
+.switcher-card[aria-selected='true'],
+.switcher-card[aria-selected='true']:hover:not(:disabled) {
+  --wash: var(--accent);
+  background-color: color-mix(in srgb, var(--accent) 10%, var(--card));
+  border-color: var(--accent);
+  box-shadow:
+    inset 0 0 0 1px var(--accent),
+    0 0 0 4px var(--highlight);
+}
+.switcher-status {
+  min-width: 0;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.switcher-status svg {
+  width: 14px;
+  height: 14px;
+}
+.switcher-current {
+  background: var(--hi);
+  color: var(--ink);
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.switcher-group {
+  min-width: 8px;
+  color: var(--tg);
+  gap: 5px;
+}
+.switcher-group i {
+  flex: none;
+  height: 7px;
+  width: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.switcher-playing {
+  color: var(--accent);
+}
+.switcher-check {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 50%;
+  color: var(--contrast);
+  background: var(--accent);
+}
+.switcher-check svg {
+  stroke-width: 3;
+}
+.switcher-icon {
+  display: grid;
+  place-items: center;
+}
+.switcher-icon svg,
+.switcher-icon .mark {
+  width: 45px;
+  height: 45px;
+}
+.switcher-text {
+  min-width: 0;
+}
+.switcher-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 725;
+  line-height: 1.3;
+}
+.switcher-host {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.switcher-footer {
+  min-height: 59px;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.switcher-keys {
+  gap: 20px;
+}
+.switcher-keys > span {
+  gap: 6px;
+}
+.switcher-commit {
+  color: var(--ink);
+}
+.switcher-keys kbd {
+  background: var(--hi);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 6px;
+  height: 23px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.switcher-keys svg {
+  width: 13px;
+  height: 13px;
+}
+.switcher-commit kbd {
+  color: var(--accent);
+  background: var(--highlight);
+  border-color: transparent;
+}
+.switcher-page {
+  gap: 10px;
+}
+.switcher-page button {
+  border: 1px solid var(--line);
+  width: 30px;
+  height: 30px;
+}
+@media (max-width: 920px), (max-height: 720px) {
+  .dialog.switcher-panel {
+    --pad: 16px;
+    --gap: 10px;
+  }
+  .switcher-panel header {
+    padding-block: 12px;
+  }
+  .switcher-card {
+    padding: 9px 10px 14px;
+  }
+  .switcher-title {
+    font-size: 14px;
+  }
+  .switcher-status {
+    gap: 4px;
+  }
+  .switcher-keys {
+    gap: 14px;
+  }
+}
+@media (max-height: 690px) {
+  .dialog.switcher-panel {
+    --pad: 13px;
+    --tile-height: clamp(130px, 50vh - 154px, 173px);
+  }
+  .switcher-panel header {
+    padding-block: 9px;
+  }
+  .switcher-heading h2 {
+    font-size: 18px;
+  }
+  .switcher-card {
+    padding-block: 7px 10px;
+    gap: 2px;
+    border-radius: 13px;
+  }
+  .switcher-icon svg,
+  .switcher-icon .mark {
+    width: 34px;
+    height: 34px;
+  }
+  .switcher-title {
+    line-height: 1.24;
+  }
+  .switcher-host {
+    margin-top: 2px;
+    font-size: 11px;
+  }
+  .switcher-footer {
+    min-height: 47px;
+  }
+}

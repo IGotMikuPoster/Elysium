@@ -35,6 +35,7 @@ test('every configured default and replacement reaches the tool, including funct
 test('tool dispatch, toggling, current tab identity and preview restrictions follow the action', () => {
   const direct = {
     split: 'toggleSplit',
+    previousTab: 'previousTab',
     verticalTabs: 'verticalTabs',
     compactTabs: 'compactTabs',
     filterTabs: 'filterTabs',

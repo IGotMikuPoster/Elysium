@@ -7,7 +7,10 @@ import { maxToolbar, toolbarAllowed, type ToolbarItem } from './toolbar-model.ts
 import type { State, Tab } from './shared.ts'
 
 const groups = [
-  ['Workspace', ['spaces', 'tabs', 'groups', 'across', 'split', 'memory', 'cleanup']],
+  [
+    'Workspace',
+    ['spaces', 'tabs', 'switcher', 'previousTab', 'groups', 'across', 'split', 'memory', 'cleanup'],
+  ],
   ['Library', ['saved', 'bookmarks', 'history', 'downloads', 'readingList', 'vault']],
   ['Page tools', ['trail', 'find', 'reader', 'capture', 'print', 'sites', 'blocker']],
   ['Browser', ['commands', 'media', 'engines', 'verticalTabs', 'themes', 'wallpaper', 'hotkeys']],
@@ -78,7 +81,7 @@ export function BrowserMenu({ state, tab }: { state: State; tab: Tab }) {
     const pinLabel = active ? 'Unpin ' + label + ' from toolbar' : 'Pin ' + label + ' to toolbar'
     return (
       <div key={id} className="menu-entry">
-        <button onClick={() => send(command)}>
+        <button disabled={id === 'previousTab' && !state.previousTab} onClick={() => send(command)}>
           <Icon />
           {label}
           {shortcut && <kbd>{shortcut}</kbd>}

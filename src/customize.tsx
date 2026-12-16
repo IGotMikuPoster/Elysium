@@ -65,6 +65,18 @@ function Settings({ prefs, space, active }: Pick<State, 'prefs' | 'space' | 'act
           <option value="right">Vertical right</option>
         </select>
       </label>
+      <label className="line">
+        Ctrl + Tab
+        <select
+          aria-label="Ctrl + Tab"
+          value={prefs.switchMode}
+          onChange={(event) => send({ type: 'pref', key: 'switchMode', value: event.target.value })}
+        >
+          <option value="ordered">Tab order</option>
+          <option value="recent">Recently used</option>
+          <option value="instant">Instant switch</option>
+        </select>
+      </label>
       {layout.vertical && (
         <label className="line">
           Compact sidebar

@@ -1,6 +1,8 @@
 const commonTools = [
   'spaces',
   'tabs',
+  'switcher',
+  'previousTab',
   'across',
   'groups',
   'media',

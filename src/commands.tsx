@@ -53,6 +53,7 @@ const hints: Partial<Record<Panel, string>> = {
   across: 'search page text content phrase words loaded pages',
   saved: 'save restore workspace reopen tabs layout',
   media: 'audio video music playing play pause mute sound player speed seek podcast',
+  switcher: 'cycle tabs ctrl tab recent order',
   cleanup: 'close tabs duplicate duplicates clean up inactive tidy other tabs to right bulk undo',
   memory: 'sleep tabs wake inactive RAM performance background unload',
   blocker: 'ads trackers protection',
@@ -190,6 +191,14 @@ function choices(state: State, active: Tab, items: Record<string, ToolEntry>, qu
       icon: Link2,
       hint: 'address share tracking parameters',
       command: { type: 'copyLink' },
+    })
+  if (state.previousTab)
+    actions.push({
+      title: 'Last used tab',
+      icon: ArrowLeftRight,
+      badge: binding(hotkeys, 'previousTab'),
+      hint: 'previous switch back recent',
+      command: { type: 'previousTab' },
     })
   if (paired) actions.push({ title: 'Swap sides', icon: ArrowLeftRight, command: { type: 'swap' } })
   const normalized = query.trim().toLowerCase()

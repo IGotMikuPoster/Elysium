@@ -1,3 +1,4 @@
+import type { SwitcherState, SwitchMode, SwitchAction } from './switcher-model.ts'
 import type { SiteBadge } from './badge-model.ts'
 import type { HiddenRule, HiddenAction, HiddenResult, PickerState, PickerAction } from './hide-model.ts'
 import type { Hotkeys } from './hotkey-model.ts'
@@ -227,6 +228,7 @@ export type Preferences = BookmarkLibrary &
     bookmarkBar: BookmarkBarMode
     toolbar: ToolbarItem[]
     hotkeys: Hotkeys
+    switchMode: SwitchMode
     tabLayout: TabLayout
     reader: ReaderSettings
     webIcons: boolean
@@ -245,6 +247,7 @@ export const defaults: Preferences = {
   bookmarkBar: 'off',
   toolbar: [...defaultToolbar],
   hotkeys: {},
+  switchMode: 'ordered',
   tabLayout: defaultTabLayout,
   reader: defaultReader,
   webIcons: true,
@@ -426,6 +429,7 @@ export type Download = {
 export type DownloadAction =
   'pause' | 'resume' | 'cancel' | 'remove' | 'show' | 'clear' | 'pauseAll' | 'resumeAll'
 export type Panel =
+  | 'switcher'
   | 'peek'
   | 'media'
   | 'across'
@@ -485,6 +489,8 @@ export type AcrossResult = {
 }
 export type FindOptions = { query: string; matchCase: boolean }
 export type State = {
+  switcher?: SwitcherState
+  previousTab?: number
   badges: [string, SiteBadge][]
   cleanup?: CleanupState
   peek?: PeekState
@@ -549,6 +555,8 @@ export type State = {
 }
 export type SearchData = Pick<State, 'otherTabs'> & { history: Link[]; bookmarks?: Bookmark[] }
 export type Command =
+  | { type: 'switchTab'; id: string; action: SwitchAction }
+  | { type: 'previousTab' }
   | { type: 'fullscreen' | 'exitFullscreen' | 'fullscreenControls' }
   | { type: 'fullscreenHover'; inside: boolean }
   | { type: 'closedTab'; space: string; action: 'restore' | 'forget'; id: string }

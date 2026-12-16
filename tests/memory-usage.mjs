@@ -65,6 +65,32 @@ try {
   assert.ok(before.privateKiB > 0 && after.privateKiB > 0)
   assert.equal(before.pages, 9)
   assert.equal(after.pages, 1)
+  await send({ type: 'panel', panel: null })
+  const input = (keyCode, modifiers, type) =>
+    app.evaluate(
+      ({ webContents }, [keyCode, modifiers, type]) => {
+        const wc = webContents.getFocusedWebContents()
+        for (const phase of type ? [type] : ['keyDown', 'keyUp'])
+          wc.sendInputEvent({ keyCode, modifiers, type: phase })
+      },
+      [keyCode, modifiers, type],
+    )
+  const grid = page.getByRole('listbox', { name: 'Open tabs' })
+  await input('Control', ['control'], 'keyDown')
+  await input('Tab', ['control'])
+  await grid.waitFor()
+  assert.equal(await grid.getByRole('option', { name: /Sleeping/ }).count(), 8)
+  for (let i = 1; i <= 8; i++) await input('Tab', ['control'])
+  await grid.locator('[aria-current=true][aria-selected=true]').waitFor()
+  assert.equal((await sample()).pages, 1)
+  await input('Control', [], 'keyUp')
+  await grid.waitFor({ state: 'detached' })
+  assert.equal((await sample()).pages, 1)
+  assert.equal(
+    await page.evaluate(async () => (await window.elysium.state()).tabs.filter((t) => t.parked).length),
+    8,
+  )
+  console.log('Cycling past eight sleeping tabs and returning to the original kept only one page loaded')
   await send({ type: 'panel', panel: 'commands' })
   await page.locator('.palette input').fill('sleep tabs')
   await page.keyboard.press('Enter')

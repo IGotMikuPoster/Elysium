@@ -1,3 +1,4 @@
+import { readSwitchMode } from './switcher-model.ts'
 import { readHidden } from './hide-model.ts'
 import { readHotkeys } from './hotkey-model.ts'
 import { readToolbar } from './toolbar-model.ts'
@@ -40,6 +41,7 @@ export function loadPrefs(file: string): Preferences {
     prefs.toolbar = readToolbar(data.toolbar)
     prefs.hotkeys = readHotkeys(data.hotkeys)
     prefs.hiddenElements = readHidden(data.hiddenElements)
+    prefs.switchMode = readSwitchMode(data.switchMode)
     prefs.tabLayout = readTabLayout(data.tabLayout)
     prefs.reader = readerSettings(data.reader) ?? prefs.reader
     if (themes.includes(data.theme)) prefs.theme = data.theme

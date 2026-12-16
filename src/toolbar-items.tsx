@@ -1,5 +1,7 @@
 import {
   Archive,
+  ArrowLeftRight,
+  GalleryHorizontalEnd,
   Files,
   ArrowDownToLine,
   Bookmark,
@@ -48,6 +50,7 @@ export const items = {
   spaces: [hotkeyNames.spaces, Orbit],
   saved: [hotkeyNames.saved, Archive],
   tabs: [hotkeyNames.tabs, Layers],
+  switcher: [hotkeyNames.switcher, GalleryHorizontalEnd],
   across: [hotkeyNames.across, Files],
   groups: [hotkeyNames.groups, Folders],
   media: [hotkeyNames.media, AudioLines],
@@ -83,6 +86,7 @@ export const toolbarItems: Record<ToolbarItem, ToolEntry> = {
   mute: ['Mute tab', Volume2, 'Ctrl Shift M'],
   reopen: ['Reopen closed tab', RotateCcw, 'Ctrl Shift T'],
   duplicate: [hotkeyNames.duplicate, Copy],
+  previousTab: [hotkeyNames.previousTab, ArrowLeftRight],
   verticalTabs: [hotkeyNames.verticalTabs, PanelLeftOpen],
   privateOptions: ['Private browsing options', VenetianMask, ''],
 }
@@ -119,6 +123,7 @@ function action(id: ToolbarItem, tab: Tab): Command {
     case 'mute':
     case 'duplicate':
       return { type: id, id: tab.id }
+    case 'previousTab':
     case 'fullscreen':
     case 'copyLink':
     case 'reopen':
@@ -160,7 +165,9 @@ export function toolInfo(id: ToolbarItem, state: State, tab: Tab) {
     if (state.downloadCount) description = state.downloadCount + ' active'
     className = 'download-button' + (state.downloadCount || pressed ? ' active' : '')
   }
-  const disabled = ['find', 'copyLink', 'capture', 'print'].includes(id) && (!tab.url || !!tab.error)
+  const disabled =
+    (id === 'previousTab' && !state.previousTab) ||
+    (['find', 'copyLink', 'capture', 'print'].includes(id) && (!tab.url || !!tab.error))
   const label = title + (shortcut ? ' (' + shortcut.split(' ').join(' + ') + ')' : '')
   return { title, Icon, shortcut, label, description, className, pressed, disabled, command }
 }

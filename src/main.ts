@@ -23,6 +23,8 @@ import { PrintSession } from './printing.ts'
 import { Fullscreen } from './fullscreen.ts'
 import { LinkPreview } from './link-preview.ts'
 import { isPeekAction, peekShortcut, type PeekAction } from './peek-model.ts'
+import { TabSwitcher } from './tab-switcher.ts'
+import { readSwitchMode } from './switcher-model.ts'
 import { TabCleanup, type CleanupIntent } from './tab-cleanup.ts'
 import type { CleanupResult } from './cleanup-model.ts'
 import { createTrail } from './tab-trail.ts'
@@ -118,6 +120,7 @@ const csp =
 const previewCsp =
   "default-src 'none'; script-src elysium://shell/print-frame.js; base-uri 'none'; frame-ancestors elysium://shell; sandbox allow-scripts"
 const panels: Panel[] = [
+  'switcher',
   'print',
   'capture',
   'reader',
@@ -380,6 +383,28 @@ async function start() {
         selection ? { query: selection, matchCase: false } : undefined,
       ),
   )
+  let switchSource: number | undefined
+  let refocus: { space: string; tab: number } | undefined
+  const switcher = new TabSwitcher({
+    reveal: () => {
+      if (!ready || closing || !win.isFocused() || panel || fullscreen.snapshot) return switcher.reset()
+      changePanel('switcher')
+    },
+    changed: sendState,
+    finish: (id) => {
+      if (id !== undefined && id !== tabs.active.id && win.isFocused() && tabs.get(id)) {
+        // Commit once. Reattaching the old page first would flash it over the new one.
+        if (panel === 'switcher') panel = null
+        tabs.select(id)
+      } else if (panel === 'switcher') changePanel(null, win.isFocused() && switchSource === tabs.active.id)
+    },
+  })
+  function cancelSwitch() {
+    if (switcher.cycling && switchSource === tabs.active.id)
+      refocus = { space: tabs.space.id, tab: tabs.active.id }
+    switcher.reset()
+    if (panel === 'switcher' && ready && !closing) changePanel(null, false)
+  }
   function refreshHistory() {
     if (ready && !closing && history.refresh()) sendState()
   }
@@ -405,11 +430,25 @@ async function start() {
     if (key === 'browser-backward' && !tabs.active.home) command({ type: 'back' })
     if (key === 'browser-forward') command({ type: 'forward' })
   })
-  win.on('focus', refreshHistory)
+  win.on('focus', () => {
+    refreshHistory()
+    const source = refocus
+    refocus = undefined
+    if (
+      source &&
+      ready &&
+      !closing &&
+      !panel &&
+      source.space === tabs.space.id &&
+      source.tab === tabs.active.id
+    )
+      tabs.focus()
+  })
   win.on('resize', layout)
   win.on('maximize', update)
   win.on('unmaximize', update)
   win.on('blur', () => {
+    cancelSwitch()
     tabs.clearTarget()
     vault.lock()
     if (previewWidth) {
@@ -417,8 +456,12 @@ async function start() {
       update()
     }
   })
-  powerMonitor.on('suspend', () => vault.lock())
-  powerMonitor.on('lock-screen', () => vault.lock())
+  const lock = () => {
+    cancelSwitch()
+    vault.lock()
+  }
+  powerMonitor.on('suspend', lock)
+  powerMonitor.on('lock-screen', lock)
   win.on('close', (event) => {
     if (closing) {
       event.preventDefault()
@@ -452,6 +495,7 @@ async function start() {
     }
     closing = true
     ready = false
+    switcher.reset()
     wallpapers.dismiss()
     printing?.dispose()
     picker?.dispose()
@@ -513,6 +557,8 @@ async function start() {
       ...historyState,
       ...wallpapers.snapshot(tabs.space.id),
       spaces: tabs.summaries(),
+      previousTab: switcher.previous,
+      switcher: panel === 'switcher' ? switcher.snapshot : undefined,
       badges: current().sites.badges,
       customThemes: tabs.privateMode ? temporary!.customThemes : catalog.customThemes,
       space: tabs.space.id,
@@ -599,6 +645,12 @@ async function start() {
 
   function update() {
     if (!ready || win.isDestroyed()) return
+    switcher.sync(
+      tabs.space.id,
+      tabs.pages.map((tab) => tab.id),
+      tabs.active.id,
+    )
+    if (panel === 'switcher' && !switcher.snapshot) return changePanel(null)
     fullscreen.sync()
     if (wallpapers.space !== tabs.space.id) {
       void wallpapers.select(tabs.space.id).then(() => {
@@ -685,6 +737,10 @@ async function start() {
     if (next === 'vault' && tabs.privateMode) return message('Passwords are unavailable in Private.')
     if (next === 'find' && (tabs.active.home || tabs.active.error)) return
     const previous = panel
+    if (next === 'switcher') {
+      if (!switcher.cycling) switchSource = previous || !chrome.isFocused() ? tabs.active.id : undefined
+      switcher.open(current().prefs.switchMode)
+    } else switcher.reset()
     if (enginePanel?.resumeSearch === tabs.active.id && enginePanel?.space === tabs.space.id && !next)
       focusPage = false
     if (previous !== next) {
@@ -884,6 +940,7 @@ async function start() {
     if (!temporary) return
     const old = temporary
     old.downloads.dispose()
+    switcher.remove('private')
     tabs.discardPrivate(catalog.current)
     temporary = undefined
     changePanel(null)
@@ -1638,6 +1695,7 @@ async function start() {
     changePanel(null)
     endPrivate()
     const historyCleared = history.clearAll()
+    for (const space of catalog.spaces) switcher.remove(space.id)
     tabs.reset()
     restorePaused = false
     sessions.forget()
@@ -1722,6 +1780,10 @@ async function start() {
 
   function command(cmd: Command) {
     if (closing) return
+    if (cmd.type === 'switchTab') {
+      if (panel === 'switcher' && win.isFocused()) switcher.action(cmd.id, cmd.action)
+      return
+    }
     const { prefs, blocker, downloads } = current()
     if (
       fullscreen.snapshot &&
@@ -1807,6 +1869,7 @@ async function start() {
           return message('Could not remove this Space’s history. The Space was kept.')
         catalog.spaces.splice(index, 1)
         if (catalog.current === cmd.space) catalog.current = catalog.spaces[0].id
+        switcher.remove(cmd.space)
         tabs.removeSpace(cmd.space)
         if (saveCatalog() && !wallpapers.drop(cmd.space))
           message('Space removed. Could not delete its saved background.')
@@ -1874,6 +1937,7 @@ async function start() {
         tabs.focus()
         return
       case 'panel':
+        if (switcher.pending) switcher.reset()
         if (cmd.panel === null || panels.includes(cmd.panel)) changePanel(cmd.panel)
         if (cmd.panel === 'engines' && enginePanel && cmd.resumeSearch === tabs.active.id)
           enginePanel.resumeSearch = cmd.resumeSearch
@@ -1944,6 +2008,19 @@ async function start() {
       }
       case 'pref': {
         const { key, value } = cmd
+        if (key === 'switchMode') {
+          if (value !== readSwitchMode(value) || value === prefs.switchMode) return
+          if (!tabs.privateMode) {
+            try {
+              writeAtomic(prefsPath, JSON.stringify({ ...prefs, switchMode: value }, null, 2))
+            } catch {
+              message('Could not save your tab switching setting.')
+              return update()
+            }
+          }
+          prefs.switchMode = value
+          return update()
+        }
         if (key === 'webIcons' && typeof value === 'boolean') {
           if (value === prefs.webIcons) return
           if (!tabs.privateMode) {
@@ -2137,6 +2214,10 @@ async function start() {
         chrome.focus()
         signal({ type: 'location', tab: tabs.active.id })
         return
+      case 'previousTab':
+        if (switcher.previous !== undefined) tabs.select(switcher.previous)
+        else message('No previously used tab in this Space.')
+        return
       case 'select':
         tabs.select(cmd.id)
         return
@@ -2174,7 +2255,17 @@ async function start() {
   function shortcut(event: Electron.Event, input: Input) {
     // The local editor handles its own keyboard, including recording a
     // reserved shortcut such as Ctrl+W without closing the user's tab.
-    if (!ready || closing || input.type !== 'keyDown' || input.isComposing || panel === 'hotkeys') return
+    if (!ready || closing || panel === 'hotkeys') return
+    const source = switcher.pending ? switchSource : undefined
+    if (switcher.input(input)) {
+      // Cancelling a native keyDown also drops subsequent keyUp events
+      // in Chromium. During a hold the local shell cancels those keys in
+      // its DOM instead, so that Ctrl release always reaches us.
+      if (!switcher.cycling || !chrome.isFocused()) event.preventDefault()
+      if (source === tabs.active.id && !switcher.pending && !panel && win.isFocused()) tabs.focus()
+      return
+    }
+    if (input.type !== 'keyDown' || input.isComposing) return
     const tool = matchTool(input, current().prefs.hotkeys, panel)
     if (tool) {
       event.preventDefault()
@@ -2318,8 +2409,36 @@ async function start() {
       if (['=', '+', '-', '0'].includes(key))
         cmd = { type: 'zoom', id: key === '0' ? 0 : key === '-' ? -1 : 1 }
       const count = tabs.pages.length
-      if (key === 'tab') {
-        const index = (tabs.pages.indexOf(tabs.active) + (input.shift ? -1 : 1) + count) % count
+      if (key === 'tab' || (!input.shift && (key === 'pageup' || key === 'pagedown'))) {
+        const reverse = key === 'pageup' || input.shift
+        const mode = current().prefs.switchMode
+        if (
+          key === 'tab' &&
+          input.control &&
+          !input.meta &&
+          !panel &&
+          !fullscreen.snapshot &&
+          mode !== 'instant'
+        ) {
+          if (count < 2) return event.preventDefault()
+          if (!chrome.isFocused()) {
+            event.preventDefault()
+            chrome.focus()
+            if (!chrome.isFocused()) return
+            // Transfer just this reserved chord to the local shell so
+            // the page sees neither Tab nor any subsequent cycling keys.
+            chrome.sendInputEvent({
+              type: 'keyDown',
+              keyCode: 'Tab',
+              modifiers: reverse ? ['control', 'shift'] : ['control'],
+            })
+            switchSource = tabs.active.id
+            return
+          }
+          switchSource = undefined
+          return switcher.cycle(mode, reverse)
+        }
+        const index = (tabs.pages.indexOf(tabs.active) + (reverse ? -1 : 1) + count) % count
         cmd = { type: 'select', id: tabs.pages[index].id }
       }
       if (/^[1-9]$/.test(key) && (key === '9' || +key <= count))

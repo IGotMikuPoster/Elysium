@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SwitcherPanel } from './switcher-panel.tsx'
 import { HiddenPanel } from './hidden-panel.tsx'
 import { Check, EyeOff, MousePointer2, Pencil, Plus, RotateCw, Search, Trash2, X } from 'lucide-react'
 import type { ToolbarItem } from './toolbar-model.ts'
@@ -243,6 +244,8 @@ export function Panels({
 }) {
   const type = state.panel
   if (!type || type === 'peek' || type === 'find' || type === 'picker') return null
+  if (type === 'switcher')
+    return state.switcher ? <SwitcherPanel state={state} key={state.switcher.id} /> : null
   if (type === 'hidden') return <HiddenPanel state={state} key={state.hiddenId} />
   if (type === 'trail') return state.trail ? <TrailPanel key={state.trail.id} state={state} /> : null
   if (type === 'hotkeys') return <HotkeyPanel state={state} key={state.hotkeyId} />

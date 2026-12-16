@@ -51,14 +51,21 @@ try {
   }
   await size(1280, 820)
   await edit()
-  assert.equal(await rows.count(), 28)
+  assert.equal(await rows.count(), 30)
   await checkLayout()
   assert.deepEqual(await current(), {})
   assert.ok(await button('Apply').isDisabled())
   await button('Unassigned').click()
-  assert.deepEqual((await ids()).sort(), ['blocker', 'duplicate', 'engines', 'wallpaper'])
+  assert.deepEqual((await ids()).sort(), [
+    'blocker',
+    'duplicate',
+    'engines',
+    'previousTab',
+    'switcher',
+    'wallpaper',
+  ])
   await button('Tabs').click()
-  assert.equal(await rows.count(), 8)
+  assert.equal(await rows.count(), 10)
   await button('All shortcuts').click()
   await page.keyboard.press('Control+f')
   assert.ok(await search.evaluate((el) => el === document.activeElement))
@@ -74,7 +81,7 @@ try {
   await gone(memory)
   await page.keyboard.press('Escape')
   assert.equal(await search.inputValue(), '')
-  assert.equal(await rows.count(), 28)
+  assert.equal(await rows.count(), 30)
   assert.ok(await button('Apply').isDisabled())
   console.log('Search, filters, keyboard selection and reserved Ctrl+W recording passed')
 

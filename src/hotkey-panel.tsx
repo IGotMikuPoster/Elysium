@@ -5,6 +5,7 @@ import {
   Eraser,
   Keyboard,
   KeyboardOff,
+  ArrowLeftRight,
   ListFilter,
   LockKeyhole,
   PanelLeft,
@@ -40,6 +41,7 @@ const extraIcons = {
   verticalTabs: PanelLeft,
   duplicate: Copy,
   filterTabs: ListFilter,
+  previousTab: ArrowLeftRight,
 }
 
 function ActionIcon({ id }: { id: HotkeyId }) {

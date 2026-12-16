@@ -112,6 +112,12 @@ When a tab sleeps, Elysium retains scroll coordinates and a limited list of HTTP
 
 Waking loads the address again and may contact the site. Web app state, form submissions and unsaved content may be lost. Using Memory saver does not clear cookies or other site data.
 
+## Tab switcher
+
+Each Space keeps the order of recently used open tabs in memory as a list of tab IDs. Highlighting a card leaves this order unchanged. The grid uses existing tab titles, hostnames, icons, group names and status indicators. It takes no screenshots and makes no page requests of its own.
+
+Regular Spaces share the Ctrl + Tab setting in `preferences.json`. Private starts with a copy of that setting and its own empty recent list. Ending Private drops both. Restarting Elysium clears all recent lists, even when session restore is on.
+
 ## Tab cleanup
 
 Tab cleanup compares full addresses locally in the current Space. Elysium checks the selected tab identities, addresses, navigation revisions and eligibility again when you confirm. It uses the [Memory saver](#memory-saver) checks before releasing live pages. A page that asks to stay open remains in the tab strip. If you leave the panel during cleanup, some pages may already be asleep. Save your work first. Two tabs with identical addresses may contain different drafts, and Elysium can miss edits.

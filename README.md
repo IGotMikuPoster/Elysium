@@ -11,16 +11,34 @@ A Windows desktop browser built with Electron, React and TypeScript. Organize ta
 <details>
 <summary>Explore Elysium</summary>
 
-- **Workspaces** · [Tab cleanup](#tab-cleanup) · [Saved sessions](#saved-sessions) · [Spaces and Private](#spaces-and-privacy) · [Tab canvas and split view](#working-with-tabs) · [Tab groups](#tab-groups) · [Vertical tabs](#vertical-tabs)
+- **Workspaces** · [Tab switcher](#tab-switcher) · [Tab cleanup](#tab-cleanup) · [Saved sessions](#saved-sessions) · [Spaces and Private](#spaces-and-privacy) · [Tab canvas and split view](#working-with-tabs) · [Tab groups](#tab-groups) · [Vertical tabs](#vertical-tabs)
 - **Browsing** · [Hide page elements](#hide-page-elements) · [Link preview](#link-preview) · [Tab history](#tab-history) · [Bookmarks bar](#bookmarks-bar) · [Search engines](#search-engines) · [Find across tabs](#find-across-tabs) · [Address bar and search](#address-bar-and-local-search) · [Bookmarks](#bookmarks) · [History](#history-and-recently-closed-tabs) · [Downloads](#downloads)
 - **Reading and viewing** · [Media controls](#media-controls) · [Reader and offline articles](#reader-and-offline-articles) · [Highlights and notes](#highlights-and-notes) · [Page capture](#page-capture) · [Print and PDF](#print-and-save-as-pdf) · [Full screen](#full-screen)
 - **Preferences** · [Site icons](#site-icons) · [Customize keyboard shortcuts](#customize-keyboard-shortcuts) · [Customize the toolbar](#customize-the-toolbar) · [Site controls](#site-controls) · [Color themes](#color-themes) · [New tab backgrounds](#new-tab-backgrounds) · [Memory saver](#memory-saver) · [Ad blocker](#ad-blocker) · [Passwords](#passwords)
 
 </details>
 
-## New in Elysium 0.30.0
+## New in Elysium 0.31.0
 
-### Site icons
+### Tab switcher
+
+Hold **Ctrl** and tap **Tab** to see the open tabs in your Space. Keep pressing **Tab** to move forward or add **Shift** to go back. Release **Ctrl** to open the highlighted tab. **Esc** cancels. A quick tap switches on release without showing the grid.
+
+![Tab switcher in the Personal Space with Elysium roadmap active and Quiraing trails highlighted in the Skye trip group](docs/switcher.png)
+
+The grid shows up to eight tabs at a time. Look for the moon on sleeping tabs, the speaker on playing tabs and the colored names of tab groups. Moving the highlight leaves sleeping tabs asleep. Use the arrow keys to move, **Home** or **End** to jump to either end, and **Page Up** or **Page Down** to browse longer lists.
+
+Choose **Customize → Ctrl + Tab** to set your preferred behavior.
+
+- **Tab order** follows the tab strip or sidebar. This is the default.
+- **Recently used** starts with the current tab and then the last tab you visited. Tap **Ctrl + Tab** twice, releasing **Ctrl** each time, to switch away and back.
+- **Instant switch** opens each adjacent tab as you press **Tab**. Full screen also uses instant switching. **Ctrl + Page Up** and **Ctrl + Page Down** always go straight to the adjacent tab while browsing.
+
+To browse without holding a key, open **Menu → Tab switcher** or search for it with **Ctrl + K**. Click a card or press **Enter** to open it. Changing the order inside the grid lasts for that visit only.
+
+**Last used tab** takes you straight back to the previous open tab in this Space. Pin either tool in the [browser menu](#customize-the-toolbar) or [assign a shortcut](#customize-keyboard-shortcuts). Each Space keeps its own [recent order in memory](SECURITY.md#tab-switcher).
+
+## Site icons
 
 Give your calendar a mint rocket or your music player a pink note. Your choices appear on pinned tabs, in the sidebar, on new tab shortcuts and in the bookmarks bar. The preview shows how each design will look at tab size.
 
@@ -54,11 +72,11 @@ Regular Spaces share up to 250 rules, with a limit of 32 per site. Private start
 
 ## Customize keyboard shortcuts
 
-Press **Ctrl + Alt + K** or open **Menu → Keyboard shortcuts** to change the keys for 28 browser tools. For example, give **Duplicate tab** an **F8** shortcut and use it to open a second copy of the current page with its Back and Forward history.
+Press **Ctrl + Alt + K** or open **Menu → Keyboard shortcuts** to change the keys for 30 browser tools. For example, give **Duplicate tab** an **F8** shortcut and use it to open a second copy of the current page with its Back and Forward history.
 
 ![Keyboard shortcuts in the Amethyst theme with two draft changes. Tab canvas uses Ctrl Alt Q and Duplicate tab uses F8.](docs/hotkeys.png)
 
-1. **Find a tool.** Search for a name or key combination like `Ctrl H`. Choose **Changed** to see your customizations or **Unassigned** to find tools that have no shortcut. The ad blocker, search engines, new tab background and duplicate tab start unassigned.
+1. **Find a tool.** Search for a name or key combination like `Ctrl H`. Choose **Changed** to see your customizations or **Unassigned** to find tools that have no shortcut. Ad blocker, Search engines, New tab background, Duplicate tab, Tab switcher and Last used tab start unassigned.
 2. **Choose a key.** Select the action and press the new combination. If another tool uses it, choose **Reassign** to move the shortcut or press a different combination. **Esc** cancels recording.
 3. **Apply your changes.** Press **Ctrl + Enter** or click **Apply**. The browser menu, toolbar hints and command palette reflect the new keys. You can also search the command palette by shortcut.
 
@@ -133,9 +151,9 @@ Regular Spaces share one library and bar setting. Private starts with an empty [
 
 Press **Ctrl + Alt + T** or right-click **Home** to choose which tools appear beside the address bar. Try **Research** for split view, reading and capture, **Media** for playback, or **Focus** for just the command palette and full screen. **Classic** restores the original six buttons.
 
-![Toolbar editor showing the Research preset, nine buttons in the preview and the searchable collection of 28 tools](docs/toolbar.png)
+![Toolbar editor showing the Research preset, nine buttons in the preview and the searchable collection of 30 tools](docs/toolbar.png)
 
-- **Choose tools.** Press **Ctrl + F** to search the 28 regular tools. Click a tool to add or remove it. You can leave the row empty or keep up to 12 buttons.
+- **Choose tools.** Press **Ctrl + F** to search the 30 regular tools. Click a tool to add or remove it. You can leave the row empty or keep up to 12 buttons.
 - **Arrange the row.** Drag buttons in the preview or focus one and use **Shift + Left** or **Shift + Right**. **Delete** removes the focused button. Choose **Apply** to save or **Cancel** to discard the draft.
 - **Pin from the menu.** Press **Alt + F** or click **Menu**. Hover over a tool and click its pin to change the toolbar immediately. With the keyboard, use **Up** or **Down** to reach a tool, then **Right** to reach its pin where available.
 - **Use a smaller window.** Extra buttons move into **More tools** beside the menu. Widen the window to bring them back in the same order. Navigation, the address bar and the menu stay in place.
@@ -597,7 +615,9 @@ This guide uses the defaults. Open [Keyboard shortcuts](#customize-keyboard-shor
 | Play or pause the focused player | Space |
 | Skip ten seconds with the player focused | Left or Right |
 | Move a tab | Ctrl + Shift + Page Up or Page Down |
-| Switch tabs | Ctrl + Tab, Ctrl + Shift + Tab |
+| Cycle forward or back in the [tab switcher](#tab-switcher) | Ctrl + Tab, Ctrl + Shift + Tab. Release Ctrl to switch or press Esc to cancel |
+| Switch immediately to the previous or next tab in tab order | Ctrl + Page Up, Ctrl + Page Down |
+| Navigate the tab switcher grid | Arrows, Home, End, Page Up, Page Down |
 | Select a tab | Ctrl + 1 through 8, Ctrl + 9 for last |
 | Navigate back or forward | Alt + Left, Alt + Right |
 | Search this tab’s Back and Forward entries | Ctrl + Alt + H |
@@ -640,6 +660,8 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 
 Set `$env:ELYSIUM_NETWORK_TEST='1'` before `pnpm smoke` to include a request to example.com. The Windows smoke suite first verifies a hidden window on a temporary [Win32 desktop](https://learn.microsoft.com/en-us/windows/win32/winstation/desktops). Each test launch uses a separate desktop and disposable browser profile. Windows checks each test window’s desktop before the window is shown. If isolation is unavailable, the run stops. The suite never switches your active desktop.
 
+Tab switcher tests send key presses and releases to the focused browser or page. They check quick taps, repeated cycling, cancellation, draft text and selection, split panes, multiple Spaces and Private. A local page counts requests to verify that passing over a sleeping tab leaves it asleep. The separate memory test cycles through eight sleeping tabs and checks that only the original page stays loaded.
+
 Site icon tests compare the rendered pixels of two icons on the same origin, inspect local HTTP requests and exercise dynamic changes, redirects, embedded frames and a delayed response after navigation. Editor tests cover pinned and grouped tabs, bookmark and shortcut updates, keyboard controls, settings write failures, restart and Private isolation.
 
 Element picker tests use local pages to check selection, scrolling, preview and cancellation, including at 150% display scaling and 150% page zoom. Split view tests check that preview stays in one pane and that switching panes cancels it. Other tests cover pages replacing a selection, password fields appearing later, saved rule changes in other tabs, site exceptions, failed writes, restart and Private cleanup.
@@ -679,6 +701,8 @@ The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framew
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. The focused site can request full screen after a user action. Elysium denies other site permission requests, including camera, location and microphone. See [Site access](SECURITY.md#site-access) for details. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.30.0 source](https://github.com/IGotMikuPoster/Elysium/tree/2b29b3105c17e178a56e4447455e1208d3f7bc5e) for automatic website icons and custom site badges.
 
 [View the 0.29.0 source](https://github.com/IGotMikuPoster/Elysium/tree/d5bc1f968caee90829fef3a4e5d15a6c8ac78bd5) for the element picker, preview and per-site hiding rules.
 

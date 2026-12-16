@@ -29,6 +29,8 @@ export const hotkeyDefaults = {
   compactTabs: 'Ctrl Alt B',
   filterTabs: 'Ctrl Shift A',
   duplicate: '',
+  switcher: '',
+  previousTab: '',
 } as const
 
 export type HotkeyId = keyof typeof hotkeyDefaults
@@ -65,12 +67,25 @@ export const hotkeyNames: Record<HotkeyId, string> = {
   compactTabs: 'Compact sidebar',
   filterTabs: 'Search tabs',
   duplicate: 'Duplicate tab',
+  switcher: 'Tab switcher',
+  previousTab: 'Last used tab',
 }
 
 export const hotkeyGroups: { name: string; ids: HotkeyId[] }[] = [
   {
     name: 'Tabs',
-    ids: ['tabs', 'filterTabs', 'groups', 'duplicate', 'split', 'verticalTabs', 'compactTabs', 'cleanup'],
+    ids: [
+      'tabs',
+      'switcher',
+      'previousTab',
+      'filterTabs',
+      'groups',
+      'duplicate',
+      'split',
+      'verticalTabs',
+      'compactTabs',
+      'cleanup',
+    ],
   },
   { name: 'Workspace', ids: ['spaces', 'saved', 'across', 'media', 'memory'] },
   { name: 'Library', ids: ['bookmarks', 'history', 'downloads', 'readingList', 'vault'] },
