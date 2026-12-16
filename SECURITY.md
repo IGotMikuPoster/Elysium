@@ -46,6 +46,8 @@ Switching away keeps the private session alive. **End Private** closes its tabs,
 
 Regular Spaces share tab layout, sidebar position, width and compact mode in plain text in `preferences.json`. Private uses a temporary copy. Sidebar searches run locally on tabs in the current Space. Elysium does not save the filter text. The address match uses the hostname and path and leaves out query strings and fragments. Page titles may still contain search terms or other sensitive information.
 
+The toolbar layout in `preferences.json` is an ordered list of built-in tool IDs. Searches in the editor stay in memory. Private copies the layout when the session starts, substitutes Private options for Passwords and omits Saved sessions, Reading list and New tab background. Edits and menu pins in Private last until you end that session.
+
 Group names and tab membership stay in memory unless you enable startup restore or explicitly save a session. **Group by site** compares the hostnames of open tabs locally. Collapsing a group hides the tabs from the strip and allows loaded sites to keep running. Saving a group to bookmarks creates an ordinary bookmark folder in the current library. In a regular Space this saves the folder name and links in plain text, even if session restore is off.
 
 ## New tab backgrounds

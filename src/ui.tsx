@@ -3,8 +3,6 @@ import { createRoot } from 'react-dom/client'
 import {
   ArrowLeft,
   ArrowRight,
-  ArrowDownToLine,
-  AudioLines,
   Bookmark,
   BookOpen,
   Check,
@@ -13,12 +11,9 @@ import {
   ChevronDown,
   ChevronUp,
   Clock3,
-  Columns2,
   VenetianMask,
   Ellipsis,
-  History,
   House,
-  KeyRound,
   LockKeyhole,
   Link2,
   Menu,
@@ -32,6 +27,8 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react'
+import { splitToolbar } from './toolbar-model.ts'
+import { ToolbarButtons } from './toolbar-buttons.tsx'
 import { FullscreenBar } from './fullscreen-bar.tsx'
 import { themeProps } from './theme-style.tsx'
 import { builtins, engineFor } from './search-engines.ts'
@@ -45,7 +42,7 @@ import { Omnibox } from './omnibox.tsx'
 import { WallpaperLayer } from './wallpaper-panel.tsx'
 import { Panels } from './panels.tsx'
 
-function Address({ tab, state }: { tab: Tab; state: State }) {
+function Address({ tab, state, tools }: { tab: Tab; state: State; tools: ReturnType<typeof splitToolbar> }) {
   const input = useRef<HTMLInputElement>(null)
   const addressTarget = useRef<number | null>(null)
   useLayoutEffect(() => {
@@ -69,7 +66,14 @@ function Address({ tab, state }: { tab: Tab; state: State }) {
     [],
   )
   return (
-    <div className="toolbar">
+    <div
+      className="toolbar"
+      onContextMenu={(event) => {
+        if ((event.target as Element).closest('.address')) return
+        event.preventDefault()
+        panel('toolbar')
+      }}
+    >
       <IconButton title="Back (Alt + Left)" disabled={!tab.url} onClick={() => send({ type: 'back' })}>
         <ArrowLeft />
       </IconButton>
@@ -109,7 +113,7 @@ function Address({ tab, state }: { tab: Tab; state: State }) {
           </IconButton>
         )}
         <Omnibox key={tab.id} field={input} state={state} />
-        {!tab.error && !!cleanLink(tab.url)?.removed && (
+        {!tools.visible.includes('copyLink') && !tab.error && !!cleanLink(tab.url)?.removed && (
           <IconButton
             className="copy-clean"
             title="Copy clean link (Ctrl + Shift + C)"
@@ -154,55 +158,13 @@ function Address({ tab, state }: { tab: Tab; state: State }) {
           <Star className={starred ? 'starred' : ''} />
         </IconButton>
       </div>
+      <ToolbarButtons state={state} tab={tab} {...tools} />
       <IconButton
-        title={
-          state.split?.ids.includes(tab.id)
-            ? 'Exit split view (Ctrl + Shift + S)'
-            : 'Split view (Ctrl + Shift + S)'
-        }
-        className={state.split?.ids.includes(tab.id) ? 'split-active' : ''}
-        onClick={() => send({ type: 'toggleSplit' })}
+        title="Menu"
+        aria-keyshortcuts="Alt+F"
+        aria-expanded={state.panel === 'menu'}
+        onClick={() => panel(state.panel === 'menu' ? null : 'menu')}
       >
-        <Columns2 />
-      </IconButton>
-      {state.space === 'private' ? (
-        <IconButton title="Private browsing options" onClick={() => panel('spaces')}>
-          <VenetianMask />
-        </IconButton>
-      ) : (
-        <IconButton title="Passwords (Ctrl + Shift + P)" onClick={() => panel('vault')}>
-          <KeyRound />
-        </IconButton>
-      )}
-      <IconButton title="Bookmarks (Ctrl + B)" onClick={() => panel('bookmarks')}>
-        <Bookmark />
-      </IconButton>
-      <IconButton
-        title="History (Ctrl + H)"
-        onClick={() => panel(state.panel === 'history' ? null : 'history')}
-      >
-        <History />
-      </IconButton>
-      <IconButton
-        title="Media controls (Ctrl + Shift + I)"
-        aria-pressed={state.panel === 'media'}
-        aria-description={state.mediaPlaying ? 'Media playing' : undefined}
-        className={'media-trigger' + (state.mediaPlaying ? ' playing' : '')}
-        onClick={() => panel(state.panel === 'media' ? null : 'media')}
-      >
-        <AudioLines />
-      </IconButton>
-      <IconButton
-        title="Downloads (Ctrl + J)"
-        className={'download-button' + (state.downloadCount || state.panel === 'downloads' ? ' active' : '')}
-        aria-description={state.downloadCount ? state.downloadCount + ' active' : undefined}
-        onClick={() => panel(state.panel === 'downloads' ? null : 'downloads')}
-      >
-        <ArrowDownToLine />
-        {!!state.downloadCount && <span className="download-count">{state.downloadCount}</span>}
-      </IconButton>
-      <i className="divider" />
-      <IconButton title="Menu" onClick={() => panel(state.panel === 'menu' ? null : 'menu')}>
         <Menu />
       </IconButton>
     </div>
@@ -569,6 +531,7 @@ function Browser() {
   const covered = state.panel && state.panel !== 'find'
   const split = !state.fullscreen && state.split?.ids.includes(tab.id) ? state.split : null
   const layout = state.prefs.tabLayout
+  const tools = splitToolbar(state.prefs.toolbar, width)
   const rail = railLayout(width, layout)
   const showRail = layout.vertical && !covered && !state.fullscreen
   return (
@@ -578,7 +541,7 @@ function Browser() {
       {...themeProps(state.prefs.theme, state.customThemes)}
     >
       <TabStrip key={'tabs-' + state.space} state={state} />
-      <Address key={'address-' + state.space} tab={tab} state={state} />
+      <Address tools={tools} key={'address-' + state.space} tab={tab} state={state} />
       {message && !state.fullscreen && (
         <div className="toast" role="status">
           {message}
@@ -611,7 +574,15 @@ function Browser() {
               </button>
             </div>
           )}
-          {covered && <Panels key={state.space + state.panel!} state={state} tab={tab} index={index} />}
+          {covered && (
+            <Panels
+              overflow={tools.overflow}
+              key={state.space + state.panel!}
+              state={state}
+              tab={tab}
+              index={index}
+            />
+          )}
         </div>
       </div>
       <FullscreenBar state={state} message={message} />

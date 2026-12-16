@@ -1,3 +1,4 @@
+import { defaultToolbar, type ToolbarItem } from './toolbar-model.ts'
 import {
   builtins,
   engineFor,
@@ -209,6 +210,7 @@ export type TabLayout = { vertical: boolean; side: 'left' | 'right'; compact: bo
 export const defaultTabLayout: TabLayout = { vertical: false, side: 'left', compact: false, width: 260 }
 export type Preferences = BookmarkLibrary &
   SitePreferences & {
+    toolbar: ToolbarItem[]
     tabLayout: TabLayout
     reader: ReaderSettings
     adBlock: boolean
@@ -222,6 +224,7 @@ export type Preferences = BookmarkLibrary &
     shortcuts: Link[]
   }
 export const defaults: Preferences = {
+  toolbar: [...defaultToolbar],
   tabLayout: defaultTabLayout,
   reader: defaultReader,
   adBlock: true,
@@ -423,6 +426,8 @@ export type Panel =
   | 'downloads'
   | 'tabs'
   | 'menu'
+  | 'toolbar'
+  | 'overflow'
   | 'shortcut'
   | 'find'
 export type VaultStatus = 'unavailable' | 'new' | 'locked' | 'open'
@@ -455,6 +460,7 @@ export type State = {
   mediaTab?: number
   mediaId?: string
   mediaPlaying: boolean
+  toolbarId?: string
   enginesId?: string
   savedId?: string
   wallpaper?: Wallpaper
@@ -564,6 +570,7 @@ export type Command =
         | 'shortcuts'
         | keyof SitePreferences
         | 'reader'
+        | 'toolbar'
         | 'tabLayout'
       >
       value: string | boolean
@@ -593,6 +600,7 @@ export interface Bridge {
   memory(space: string, request: MemoryRequest): Promise<MemoryResult>
   memoryUsage(): Promise<number | null>
   wallpaper(id: string, request: WallpaperRequest): Promise<WallpaperResult>
+  toolbar(id: string, value: ToolbarItem[] | ToolbarItem): Promise<{ error?: string }>
   engines(id: string, request: EngineRequest): Promise<EngineResult>
   themes(space: string, request: ThemeRequest): Promise<ThemeResult>
   history(space: string, request: HistoryRequest): Promise<HistoryResult>

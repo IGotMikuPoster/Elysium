@@ -14,13 +14,26 @@ A Windows desktop browser built with Electron, React and TypeScript. Organize ta
 - **Workspaces** · [Saved sessions](#saved-sessions) · [Spaces and Private](#spaces-and-privacy) · [Tab canvas and split view](#working-with-tabs) · [Tab groups](#tab-groups) · [Vertical tabs](#vertical-tabs)
 - **Browsing** · [Search engines](#search-engines) · [Find across tabs](#find-across-tabs) · [Address bar and search](#address-bar-and-local-search) · [Bookmarks](#bookmarks) · [History](#history-and-recently-closed-tabs) · [Downloads](#downloads)
 - **Reading and viewing** · [Media controls](#media-controls) · [Reader and offline articles](#reader-and-offline-articles) · [Highlights and notes](#highlights-and-notes) · [Page capture](#page-capture) · [Print and PDF](#print-and-save-as-pdf) · [Full screen](#full-screen)
-- **Preferences** · [Site controls](#site-controls) · [Color themes](#color-themes) · [New tab backgrounds](#new-tab-backgrounds) · [Memory saver](#memory-saver) · [Ad blocker](#ad-blocker) · [Passwords](#passwords)
+- **Preferences** · [Customize the toolbar](#customize-the-toolbar) · [Site controls](#site-controls) · [Color themes](#color-themes) · [New tab backgrounds](#new-tab-backgrounds) · [Memory saver](#memory-saver) · [Ad blocker](#ad-blocker) · [Passwords](#passwords)
 
 </details>
 
-## New in Elysium 0.22.0
+## New in Elysium 0.23.0
 
-### Media controls
+### Customize the toolbar
+
+Press **Ctrl + Alt + T** or right-click **Home** to choose which tools appear beside the address bar. Try **Research** for split view, reading and capture, **Media** for playback, or **Focus** for just the command palette and full screen. **Classic** restores the original six buttons.
+
+![Toolbar editor showing the Research preset, nine buttons in the preview and the searchable collection of 26 tools](docs/toolbar.png)
+
+- **Choose tools.** Press **Ctrl + F** to search the 26 regular tools. Click a tool to add or remove it. You can leave the row empty or keep up to 12 buttons.
+- **Arrange the row.** Drag buttons in the preview or focus one and use **Shift + Left** or **Shift + Right**. **Delete** removes the focused button. Choose **Apply** to save or **Cancel** to discard the draft.
+- **Pin from the menu.** Press **Alt + F** or click **Menu**. Hover over a tool and click its pin to change the toolbar immediately. With the keyboard, use **Up** or **Down** to reach a tool, then **Right** to reach its pin where available.
+- **Use a smaller window.** Extra buttons move into **More tools** beside the menu. Widen the window to bring them back in the same order. Navigation, the address bar and the menu stay in place.
+
+Regular Spaces share one layout. Private starts with a [temporary copy](SECURITY.md#spaces-session-restore-and-private) and discards changes when you end the session.
+
+## Media controls
 
 Hear something playing in another tab? Press **Ctrl + Shift + I** or click the waveform in the toolbar. Choose a player to control it while you stay on your current tab. **Go to tab** takes you to its page, even in another regular Space.
 
@@ -399,6 +412,10 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 
 | Action | Keys |
 | --- | --- |
+| Open the browser menu | Alt + F |
+| Customize the toolbar | Ctrl + Alt + T |
+| Move a focused button in the toolbar preview | Shift + Left or Right |
+| Remove a focused button in the toolbar preview | Delete or Backspace |
 | Open Page capture | Ctrl + Shift + X |
 | Copy image or save PNG in Page capture | Ctrl + C or Ctrl + S |
 | Undo a capture edit | Ctrl + Z |
@@ -486,6 +503,8 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 
 Set `$env:ELYSIUM_NETWORK_TEST='1'` before `pnpm smoke` to include a request to example.com. The Windows smoke suite first verifies a hidden window on a temporary [Win32 desktop](https://learn.microsoft.com/en-us/windows/win32/winstation/desktops). Each test launch uses a separate desktop and disposable browser profile. Windows checks each test window’s desktop before the window is shown. If isolation is unavailable, the run stops. The suite never switches your active desktop.
 
+Toolbar tests exercise menu pins, drag and keyboard reordering, empty and full layouts, restart, Private and recovery after a failed save. They resize the window down to 800 × 540 and check that editing the layout preserves split panes and an unfinished form.
+
 Media tests use silent audio and muted video, including live canvas streams. They cover dragging through a refresh, keyboard seeking, replay, filtered pause, Space changes, replaced players, page reloads, sleeping tabs and Private.
 
 Search engine tests use local responses to check for unexpected requests while typing or previewing. They cover keyboard completion, selection menus, split searches, restart behavior, failed writes and ending Private.
@@ -509,6 +528,8 @@ The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framew
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. The focused site can request full screen after a user action. Elysium denies other site permission requests, including camera, location and microphone. See [Site access](SECURITY.md#site-access) for details. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.22.0 source](https://github.com/IGotMikuPoster/Elysium/tree/8199a83ccca8673a8c922ec6f526e892f371eb2d) for media controls across tabs and Spaces.
 
 [View the 0.21.0 source](https://github.com/IGotMikuPoster/Elysium/tree/2059226081b9e0bdda509eddfdeb2978117eb82c) for custom search engines, shortcuts and selection searches.
 

@@ -1,0 +1,158 @@
+.toolbar [data-tool][aria-pressed='true'],
+.toolbar-more[aria-expanded='true'],
+.toolbar-more:has(i) {
+  color: var(--accent);
+  background: var(--highlight);
+}
+.toolbar-more {
+  position: relative;
+}
+.toolbar-more i {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 5px;
+  height: 5px;
+  background: var(--accent);
+  border-radius: 50%;
+}
+.edit-toolbar {
+  padding: 7px 10px;
+  color: var(--accent);
+  background: var(--highlight);
+}
+.edit-toolbar svg {
+  width: 16px;
+  height: 16px;
+}
+.edit-toolbar svg:last-child {
+  margin-left: auto;
+}
+.browser-menu {
+  width: min(666px, calc(100vw - 24px));
+  max-height: calc(100vh - 106px);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  font-size: 13px;
+  border-radius: 18px;
+}
+.menu-quick,
+.menu-bottom,
+.menu-entry {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.menu-quick,
+.menu-bottom {
+  padding: 8px 12px;
+  gap: 10px;
+  background: color-mix(in srgb, var(--base) 42%, transparent);
+  flex-shrink: 0;
+}
+.menu-quick {
+  border-bottom: 1px solid var(--line);
+}
+.menu-quick > :last-child,
+.menu-bottom > :last-child {
+  margin-left: auto;
+}
+.menu-quick .zoom {
+  padding: 0 3px;
+  margin-left: auto;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+.menu-quick .zoom + button {
+  margin-left: 0;
+}
+.menu-quick > button:not(.icon),
+.menu-bottom button {
+  height: 34px;
+  padding: 0 10px;
+  gap: 10px;
+}
+.menu-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 15px 12px;
+  gap: 14px 18px;
+  overflow-y: auto;
+  scrollbar-color: var(--edge) transparent;
+  scrollbar-width: thin;
+}
+.menu-groups strong {
+  display: block;
+  padding: 0 10px 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.menu-entry > button:first-child {
+  padding: 0 9px;
+  height: 34px;
+  flex: 1;
+  gap: 11px;
+  justify-content: flex-start;
+  white-space: nowrap;
+}
+.browser-menu kbd {
+  font-size: 11px;
+}
+.menu-entry:focus-within > button:first-child svg,
+.menu-entry:hover > button:first-child svg {
+  color: var(--accent);
+}
+.menu-entry .menu-pin {
+  width: 29px;
+  height: 29px;
+}
+.menu-pin svg {
+  width: 14px;
+  height: 14px;
+}
+.menu-pin[aria-pressed='true'] svg {
+  color: var(--accent);
+  fill: var(--highlight);
+}
+.menu-pin[aria-pressed='false']:not(:focus-visible) {
+  opacity: 0;
+}
+.menu-entry:hover .menu-pin[aria-pressed='false'] {
+  opacity: 1;
+}
+.menu-entry:hover .menu-pin:disabled {
+  opacity: 0.4;
+}
+.menu-bottom {
+  border-top: 1px solid var(--line);
+}
+.menu .menu-edit,
+.menu .menu-edit svg {
+  color: var(--accent);
+}
+.menu .menu-edit {
+  background: var(--highlight);
+}
+.menu-failure {
+  padding: 6px 20px;
+}
+.toolbar-overflow {
+  width: 300px;
+}
+.toolbar-overflow .rule {
+  margin-bottom: 6px;
+}
+@media (max-height: 715px) {
+  .menu-entry > button:first-child {
+    height: 31px;
+  }
+  .menu-groups {
+    padding-block: 10px;
+    gap: 10px 14px;
+  }
+}

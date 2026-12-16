@@ -1,38 +1,12 @@
 import { useState } from 'react'
-import {
-  Archive,
-  Files,
-  ArrowDownToLine,
-  Bookmark,
-  BookOpen,
-  LibraryBig,
-  Check,
-  Columns2,
-  History,
-  KeyRound,
-  Layers,
-  Folders,
-  Maximize,
-  MemoryStick,
-  AudioLines,
-  Orbit,
-  Minus,
-  Palette,
-  ImagePlus,
-  Pencil,
-  Plus,
-  Printer,
-  ScanLine,
-  Search,
-  ShieldCheck,
-  SlidersHorizontal,
-  RotateCw,
-  Trash2,
-  X,
-} from 'lucide-react'
+import { Check, Pencil, Plus, RotateCw, Search, Trash2, X } from 'lucide-react'
+import type { ToolbarItem } from './toolbar-model.ts'
+import { items } from './toolbar-items.tsx'
+import { BrowserMenu, OverflowMenu } from './browser-menu.tsx'
+import { ToolbarPanel } from './toolbar-panel.tsx'
 import { EnginePanel } from './engine-panel.tsx'
 import { Customize } from './customize.tsx'
-import { siteURL, type Panel, type Preferences, type State, type Tab } from './shared.ts'
+import { siteURL, type Preferences, type State, type Tab } from './shared.ts'
 import { IconButton, SiteIcon, panel, send } from './common.tsx'
 import { SitePanel } from './site-panel.tsx'
 import { CapturePanel } from './capture-panel.tsx'
@@ -52,30 +26,6 @@ import { Commands } from './commands.tsx'
 import { SplitPicker } from './split.tsx'
 import { TabCanvas } from './canvas.tsx'
 import { Passwords } from './passwords.tsx'
-
-const items = {
-  spaces: ['Spaces', Orbit, 'Ctrl Shift E'],
-  saved: ['Saved sessions', Archive, 'Ctrl Shift O'],
-  tabs: ['Tab canvas', Layers, 'Ctrl Space'],
-  across: ['Find across tabs', Files, 'Ctrl Shift F'],
-  groups: ['Tab groups', Folders, 'Ctrl Shift G'],
-  media: ['Media controls', AudioLines, 'Ctrl Shift I'],
-  memory: ['Memory saver', MemoryStick, 'Ctrl Shift U'],
-  split: ['Split view', Columns2, 'Ctrl Shift S'],
-  capture: ['Page capture', ScanLine, 'Ctrl Shift X'],
-  print: ['Print', Printer, 'Ctrl P'],
-  reader: ['Reader mode', BookOpen, 'F9'],
-  readingList: ['Reading list', LibraryBig, 'Ctrl Shift L'],
-  bookmarks: ['Bookmarks', Bookmark, 'Ctrl B'],
-  history: ['History', History, 'Ctrl H'],
-  downloads: ['Downloads', ArrowDownToLine, 'Ctrl J'],
-  sites: ['Site controls', SlidersHorizontal, 'Ctrl Shift Y'],
-  blocker: ['Ad blocker', ShieldCheck, ''],
-  vault: ['Passwords', KeyRound, 'Ctrl Shift P'],
-  wallpaper: ['New tab background', ImagePlus, ''],
-  engines: ['Search engines', Search, ''],
-  themes: ['Customize', Palette, 'Ctrl ,'],
-} as const
 
 function Blocker({ state, tab }: { state: State; tab: Tab }) {
   const { protection, prefs } = state
@@ -258,71 +208,21 @@ function TabList({ state }: { state: State }) {
   )
 }
 
-function Menu({ tab, paired, privateMode }: { tab: Tab; paired: boolean; privateMode: boolean }) {
-  return (
-    <section className="dialog menu" aria-label="Browser menu">
-      <button onClick={() => send({ type: 'new' })}>
-        <Plus />
-        New tab<kbd>Ctrl T</kbd>
-      </button>
-      <button aria-label="Full screen" aria-keyshortcuts="F11" onClick={() => send({ type: 'fullscreen' })}>
-        <Maximize />
-        Full screen<kbd>F11</kbd>
-      </button>
-      {Object.entries(items)
-        .filter(
-          ([key]) =>
-            (!privateMode || !['vault', 'readingList', 'saved', 'wallpaper'].includes(key)) &&
-            (!['reader', 'print', 'capture'].includes(key) || (tab.url && !tab.error)),
-        )
-        .map(([key, [title, Icon, shortcut]]) => (
-          <button
-            key={key}
-            onClick={() => (key === 'split' ? send({ type: 'toggleSplit' }) : panel(key as Panel))}
-          >
-            <Icon />
-            {key === 'split' && paired ? 'Exit split view' : title}
-            <kbd>{shortcut}</kbd>
-          </button>
-        ))}
-      {privateMode ? (
-        <button onClick={() => send({ type: 'endPrivate' })}>
-          <X />
-          End Private
-        </button>
-      ) : (
-        <button onClick={() => send({ type: 'clearData' })}>
-          <Trash2 />
-          Clear browsing data
-        </button>
-      )}
-      {tab.url && !tab.error && (
-        <>
-          <button onClick={() => panel('find')}>
-            <Search />
-            Find in page<kbd>Ctrl F</kbd>
-          </button>
-          <div className="rule" />
-          <div className="line zoom">
-            Zoom
-            <div className="spacer" />
-            <IconButton title="Zoom out" onClick={() => send({ type: 'zoom', id: -1 })}>
-              <Minus />
-            </IconButton>
-            <button onClick={() => send({ type: 'zoom', id: 0 })}>{tab.zoom}%</button>
-            <IconButton title="Zoom in" onClick={() => send({ type: 'zoom', id: 1 })}>
-              <Plus />
-            </IconButton>
-          </div>
-        </>
-      )}
-    </section>
-  )
-}
-
-export function Panels({ state, tab, index }: { state: State; tab: Tab; index: number }) {
+export function Panels({
+  state,
+  tab,
+  index,
+  overflow,
+}: {
+  state: State
+  tab: Tab
+  index: number
+  overflow: ToolbarItem[]
+}) {
   const type = state.panel
   if (!type || type === 'find') return null
+  if (type === 'toolbar') return <ToolbarPanel state={state} key={state.toolbarId} />
+  if (type === 'overflow') return <OverflowMenu state={state} tab={tab} overflow={overflow} />
   if (type === 'reader' || type === 'readingList') return <ReaderPanel state={state} />
   if (type === 'groups') return <GroupPanel state={state} />
   if (type === 'bookmarks') return <Bookmarks state={state} />
@@ -354,11 +254,7 @@ export function Panels({ state, tab, index }: { state: State; tab: Tab; index: n
       }}
     >
       {type === 'menu' ? (
-        <Menu
-          privateMode={state.space === 'private'}
-          tab={tab}
-          paired={!!state.split?.ids.includes(tab.id)}
-        />
+        <BrowserMenu state={state} tab={tab} key={state.toolbarId} />
       ) : (
         <section role="dialog" aria-label={title} className={'dialog ' + type}>
           <header>

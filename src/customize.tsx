@@ -9,6 +9,7 @@ import {
   Moon,
   Orbit,
   Palette,
+  PanelTopDashed,
   Pencil,
   Pipette,
   Plus,
@@ -92,6 +93,9 @@ function Settings({ prefs, space }: Pick<State, 'prefs' | 'space'>) {
           <SlidersHorizontal />
         </IconButton>
       </div>
+      <button className="line edit-toolbar" onClick={() => panel('toolbar')}>
+        <PanelTopDashed /> Customize toolbar <ChevronRight />
+      </button>
       <div className="rule" />
       {(
         [

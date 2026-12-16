@@ -1,3 +1,4 @@
+import { readToolbar } from './toolbar-model.ts'
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { readSiteRules, readDefaultZoom, validSiteHost } from './site-model.ts'
@@ -33,6 +34,7 @@ export function loadPrefs(file: string): Preferences {
   if (!existsSync(file)) return prefs
   try {
     const data = JSON.parse(readFileSync(file, 'utf8'))
+    prefs.toolbar = readToolbar(data.toolbar)
     prefs.tabLayout = readTabLayout(data.tabLayout)
     prefs.reader = readerSettings(data.reader) ?? prefs.reader
     if (themes.includes(data.theme)) prefs.theme = data.theme

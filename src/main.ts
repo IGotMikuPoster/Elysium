@@ -43,6 +43,7 @@ import { readerSettings } from './reading.ts'
 import { Vault, type Protector } from './vault.ts'
 import { isLink, loadPrefs, writeAtomic } from './store.ts'
 import { changeEngines } from './engine-library.ts'
+import { maxToolbar, privateToolbar, toolbarAllowed, validToolbar } from './toolbar-model.ts'
 import { engineFor } from './search-engines.ts'
 import {
   type EngineRequest,
@@ -108,6 +109,8 @@ const panels: Panel[] = [
   'reader',
   'readingList',
   'menu',
+  'toolbar',
+  'overflow',
   'spaces',
   'saved',
   'across',
@@ -196,6 +199,7 @@ async function start() {
   })
   await history.load(catalog.spaces)
   const savedStore = protector ? new SavedStore(dir, protector) : null
+  let toolbarPanel: { id: string; space: string } | undefined
   let enginePanel: { id: string; space: string; resumeSearch?: number } | undefined
   let savedLibrary: SavedLibrary | undefined
   let media: MediaControls | undefined
@@ -442,6 +446,7 @@ async function start() {
       mediaTab: media?.preferredTab,
       mediaPlaying: tabs.mediaPlaying,
       find: panel === 'find' ? tabs.findOptions : undefined,
+      toolbarId: toolbarPanel?.id,
       enginesId: enginePanel?.id,
       savedId: savedLibrary?.id,
       siteId: siteSource?.id,
@@ -510,6 +515,7 @@ async function start() {
     if (media && media.space !== tabs.space.id) return changePanel(null)
     if (across && across.space !== tabs.space.id) return changePanel(null)
     if (panel === 'find' && (tabs.active.home || tabs.active.error)) return changePanel(null)
+    if (toolbarPanel && toolbarPanel.space !== tabs.space.id) return changePanel(null)
     if (enginePanel && enginePanel.space !== tabs.space.id) return changePanel(null)
     if (savedLibrary && savedLibrary.space !== tabs.space.id) return changePanel(null)
     if (siteSource && !validSiteSource()) return changePanel(null)
@@ -632,6 +638,8 @@ async function start() {
           : undefined
       if (next === 'find' && seed) tabs.findOptions = seed
       if (previous === 'saved') savedStore?.dismiss()
+      toolbarPanel =
+        next === 'toolbar' || next === 'menu' ? { id: randomUUID(), space: tabs.space.id } : undefined
       enginePanel = next === 'engines' ? { id: randomUUID(), space: tabs.space.id } : undefined
       savedLibrary = next === 'saved' ? new SavedLibrary(tabs) : undefined
       siteSource =
@@ -689,6 +697,7 @@ async function start() {
       const prefs = {
         ...structuredClone({
           ...normalPrefs,
+          toolbar: privateToolbar(normalPrefs.toolbar),
           engine: engineFor(normalPrefs.engine)?.id ?? ('Google' as const),
           customEngines: [],
           bookmarks: [],
@@ -951,6 +960,40 @@ async function start() {
     update()
     return { id: result.id }
   }
+  ipcMain.handle('toolbar', (event, id: string, value: unknown) => {
+    if (
+      !trusted(event) ||
+      !ready ||
+      closing ||
+      !toolbarPanel ||
+      toolbarPanel.id !== id ||
+      toolbarPanel.space !== tabs.space.id
+    )
+      return { error: 'Reopen the menu or toolbar editor to make changes.' }
+
+    const { prefs } = current()
+    let toolbar = value
+    if (panel === 'menu' && toolbarAllowed(value, tabs.privateMode)) {
+      // Apply a single pin to the most recent layout, even on rapid repeated clicks.
+      toolbar = prefs.toolbar.includes(value)
+        ? prefs.toolbar.filter((item) => item !== value)
+        : [...prefs.toolbar, value]
+    } else if (panel !== 'toolbar') return { error: 'Choose a tool from the menu.' }
+
+    if (!validToolbar(toolbar, tabs.privateMode))
+      return { error: 'Choose up to ' + maxToolbar + ' different tools for this toolbar.' }
+    if (!tabs.privateMode) {
+      try {
+        writeAtomic(prefsPath, JSON.stringify({ ...prefs, toolbar }, null, 2))
+      } catch {
+        return { error: 'Could not save your toolbar. Check available disk space and try again.' }
+      }
+    }
+    prefs.toolbar = toolbar
+    if (panel === 'toolbar') changePanel(null)
+    else sendState()
+    return {}
+  })
   ipcMain.handle('engines', (event, id: string, request: EngineRequest): EngineResult => {
     if (
       !trusted(event) ||
@@ -1329,7 +1372,7 @@ async function start() {
       fullscreen.exit({ focus: false })
     switch (cmd.type) {
       case 'fullscreen':
-        if (panel && panel !== 'menu' && panel !== 'commands') return
+        if (panel && panel !== 'menu' && panel !== 'commands' && panel !== 'overflow') return
         if (panel) changePanel(null)
         suggestions = undefined
         previewWidth = undefined
@@ -1345,7 +1388,7 @@ async function start() {
       case 'addressMenu':
         return addressMenu()
       case 'copyLink':
-        if (panel === 'commands') changePanel(null)
+        if (panel === 'commands' || panel === 'overflow') changePanel(null)
         if (!panel) copyLink()
         return
       case 'private':
@@ -1501,7 +1544,7 @@ async function start() {
       case 'verticalTabs':
       case 'compactTabs': {
         if (cmd.type === 'compactTabs' && !prefs.tabLayout.vertical) return
-        if (panel === 'commands') changePanel(null)
+        if (panel === 'commands' || panel === 'overflow' || panel === 'menu') changePanel(null)
         const key = cmd.type === 'verticalTabs' ? 'vertical' : 'compact'
         previewWidth = undefined
         prefs.tabLayout = { ...prefs.tabLayout, [key]: !prefs.tabLayout[key] }
@@ -1606,6 +1649,7 @@ async function start() {
         tabs.togglePin(cmd.id)
         return
       case 'mute':
+        if (panel === 'overflow') changePanel(null)
         tabs.toggleMute(cmd.id)
         return
       case 'reorder':
@@ -1782,6 +1826,7 @@ async function start() {
         panel === 'sites' ||
         panel === 'saved' ||
         panel === 'media' ||
+        panel === 'toolbar' ||
         panel === 'engines') &&
       (key === 'escape' || (control && key === 'f'))
     )
@@ -1839,9 +1884,13 @@ async function start() {
       if (/^[1-9]$/.test(key) && (key === '9' || +key <= count))
         cmd = { type: 'select', id: tabs.pages[key === '9' ? count - 1 : +key - 1].id }
     }
+    if (input.alt && !control && !input.shift && key === 'f' && !input.isAutoRepeat)
+      cmd = { type: 'panel', panel: panel === 'menu' ? null : 'menu' }
     if (input.alt && key === 'arrowleft') cmd = { type: 'back' }
     if (input.alt && key === 'arrowright') cmd = { type: 'forward' }
     if (control && input.alt && !input.shift) {
+      if (key === 't' && !input.isAutoRepeat)
+        cmd = { type: 'panel', panel: panel === 'toolbar' ? null : 'toolbar' }
       if (key === 'v') cmd = { type: 'verticalTabs' }
       if (key === 'b' && current().prefs.tabLayout.vertical) cmd = { type: 'compactTabs' }
     }

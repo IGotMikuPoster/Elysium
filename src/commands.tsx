@@ -36,6 +36,7 @@ type Choice = {
 }
 
 const hints: Partial<Record<Panel, string>> = {
+  toolbar: 'pin unpin toolbar buttons actions rearrange order icons layout tools',
   wallpaper: 'wallpaper picture local image photo customization',
   engines: 'keyword alias !bang shortcuts search provider default site template',
   themes: 'colors theme appearance settings palette custom create edit glow',
