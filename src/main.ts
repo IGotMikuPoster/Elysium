@@ -35,7 +35,8 @@ import { AcrossSearch } from './across-search.ts'
 import { WallpaperStore, type WallpaperAction } from './wallpaper-store.ts'
 import { SavedStore } from './saved-store.ts'
 import { SavedLibrary } from './saved-actions.ts'
-import { Shelf } from './shelf.ts'
+import { Shelf, sameArticle } from './shelf.ts'
+import { highlightQuote } from './highlights.ts'
 import { readerSettings } from './reading.ts'
 import { Vault, type Protector } from './vault.ts'
 import { isLink, loadPrefs, writeAtomic } from './store.ts'
@@ -195,8 +196,8 @@ async function start() {
     : null
   let readingSource: { id: number; url: string; space: string } | undefined
   let readingGeneration = 0
-  let readingArticle: Article | undefined
-  let readingId: string | undefined
+  let reader: { token: string; article: Article; bookId?: string; changed?: boolean } | undefined
+  let highlightSearch = 0
   const vault = new Vault(join(dir, 'logins.vault'), protector, update)
   let restoreError = ''
   let restorePaused = false
@@ -620,8 +621,7 @@ async function start() {
           ? { id: tabs.active.id, url: tabs.active.url, space: tabs.space.id }
           : undefined
       readingGeneration++
-      readingArticle = undefined
-      readingId = undefined
+      reader = undefined
     }
     groupIntent = next === 'groups' && typeof intent === 'object' ? intent : undefined
     memoryIntent = next === 'memory' && typeof intent === 'number' ? intent : undefined
@@ -977,8 +977,19 @@ async function start() {
   })
   ipcMain.handle('reading', async (event, request: ReadingRequest): Promise<ReadingResult> => {
     if (!trusted(event) || closing || !request || (panel !== 'reader' && panel !== 'readingList')) return {}
-    const generation = readingGeneration
     const page = tabs.active
+    if (request.type === 'extract' || request.type === 'open' || request.type === 'list') {
+      if (request.type === 'open' && panel === 'reader' && (!reader?.changed || reader.bookId !== request.id))
+        return {}
+      if (
+        (request.type === 'list' && panel !== 'readingList') ||
+        (request.type === 'extract' && panel !== 'reader')
+      )
+        return {}
+      readingGeneration++
+      reader = undefined
+    }
+    const generation = readingGeneration
     const same = () => generation === readingGeneration && page === tabs.active && !closing
     try {
       if (request.type === 'extract' && panel === 'reader') {
@@ -989,37 +1000,103 @@ async function start() {
             error:
               'No readable article found. Try a page with a longer body of text after it finishes loading.',
           }
-        const book = tabs.privateMode ? undefined : await shelf?.find(article.url).catch(() => undefined)
+        if (tabs.privateMode || !shelf) return { article }
+        let saved: Awaited<ReturnType<Shelf['open']>> | undefined
+        try {
+          const existing = await shelf.find(article.url)
+          if (!same()) return {}
+          if (existing) saved = await shelf.open(existing.id)
+        } catch {
+          return same()
+            ? { article, error: 'Offline storage is unavailable. You can still read this page.' }
+            : {}
+        }
         if (!same()) return {}
-        readingArticle = article
-        readingId = book?.id
-        return { article, book }
+        const changed = saved && !sameArticle(saved.article, article)
+        reader = { token: randomUUID(), article, bookId: saved?.book.id, changed }
+        return {
+          article,
+          reader: reader.token,
+          book: saved?.book,
+          changed,
+          highlights: changed ? undefined : saved?.highlights,
+        }
       }
       if (tabs.privateMode || !shelf)
         return { error: 'Offline reading requires a regular Space and Windows protection.' }
-      if (request.type === 'save' && panel === 'reader' && readingArticle) {
+      const source = reader
+      if (
+        request.type === 'save' &&
+        panel === 'reader' &&
+        source &&
+        source.token === request.reader &&
+        !source.bookId
+      ) {
         if (!Number.isFinite(request.progress) || request.progress < 0 || request.progress > 1) return {}
-        const book = await shelf.save(readingArticle, request.progress)
+        const book = await shelf.save(source.article, request.progress, same)
         if (!same()) return {}
-        readingId = book.id
+        source.bookId = book.id
         return { book }
       }
-      if (request.type === 'position' && readingId && request.id === readingId) {
-        shelf.position(readingId, request.progress)
+      if (request.type === 'copyQuote') {
+        if (!source?.bookId || source.changed || source.token !== request.reader)
+          return { error: 'Reopen the saved article.' }
+        const saved = await shelf.open(source.bookId)
+        if (!same()) return {}
+        const mark = saved.highlights?.find((item) => item.id === request.id)
+        if (!mark || !sameArticle(saved.article, source.article))
+          return { error: 'This highlight is no longer available.' }
+        const { title, author, url } = saved.article
+        const citation = [author, title].filter(Boolean).join(', ').replace(/\s+/gu, ' ')
+        const quote = highlightQuote(saved.article, mark)
+        try {
+          await clipboard.writeText('“' + quote + '”\n— ' + citation + '\n' + url)
+          if (same()) message('Quote and source copied.')
+          return {}
+        } catch {
+          return { error: 'Could not copy the quote. Please try again.' }
+        }
+      }
+      if (request.type === 'annotate') {
+        if (!source || request.reader !== source.token || source.changed)
+          return { error: 'Reopen the saved article to edit its highlights.' }
+        const result = await shelf.annotate(
+          source.article,
+          source.bookId,
+          request.progress,
+          request.change,
+          same,
+        )
+        if (!same()) return {}
+        if (result.book) source.bookId = result.book.id
+        return result
+      }
+      if (
+        request.type === 'position' &&
+        source?.bookId &&
+        source.token === request.reader &&
+        !source.changed &&
+        request.id === source.bookId
+      ) {
+        shelf.position(source.bookId, request.progress)
         return {}
       }
-      if (panel !== 'readingList') return {}
       if (request.type === 'open') {
         const result = await shelf.open(request.id)
         if (!same()) return {}
-        readingId = result.book.id
-        return result
+        reader = { token: randomUUID(), article: result.article, bookId: result.book.id }
+        return { ...result, reader: reader.token }
       }
-      if (request.type === 'remove') {
-        await shelf.remove(request.id)
+      if (panel !== 'readingList') return {}
+      if (request.type === 'highlights' && !source) {
+        const search = ++highlightSearch
+        return await shelf.search(request, () => same() && highlightSearch === search)
       }
-      if (request.type === 'list' || request.type === 'remove') {
-        readingId = undefined
+      if (request.type === 'remove' && !source) {
+        await shelf.remove(request.id, same)
+        if (!same()) return {}
+      }
+      if (request.type === 'list' || (request.type === 'remove' && !source)) {
         const result = await shelf.list()
         return same() ? result : {}
       }
@@ -1584,7 +1661,8 @@ async function start() {
     }
     if (
       (panel === 'reader' || panel === 'readingList') &&
-      (key === 'escape' || (control && ['f', '=', '+', '-', '0'].includes(key)))
+      (key === 'escape' ||
+        (control && (['f', '=', '+', '-', '0'].includes(key) || (input.shift && key === 'h'))))
     )
       return
     if (

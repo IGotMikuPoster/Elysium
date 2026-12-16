@@ -160,13 +160,39 @@ export type Block = {
   parts: Passage[]
 }
 export type Article = Link & { author: string; blocks: Block[]; words: number }
-export type SavedArticle = Link & { id: string; time: number; progress: number; words: number }
+export const highlightColors = ['Gold', 'Mint', 'Sky', 'Rose'] as const
+export type HighlightColor = (typeof highlightColors)[number]
+export type HighlightRange = { startBlock: number; startOffset: number; endBlock: number; endOffset: number }
+export type HighlightDraft = HighlightRange & { color: HighlightColor; note: string }
+export type Highlight = HighlightDraft & { id: string }
+export type HighlightChange =
+  | { type: 'add'; draft: HighlightDraft }
+  | { type: 'edit'; id: string; color: HighlightColor; note: string }
+  | { type: 'delete'; id: string }
+export type HighlightHit = { id: string; bookId: string; quote: string; note: string; color: HighlightColor }
+export const highlightPageSize = 20
+export type HighlightPage = { rows: HighlightHit[]; total: number; offset: number; unavailable: number }
+export type SavedArticle = Link & {
+  id: string
+  time: number
+  progress: number
+  words: number
+  highlightCount?: number
+}
 export type ReadingRequest =
   | { type: 'extract' | 'list' }
-  | { type: 'save'; progress: number }
+  | { type: 'copyQuote'; reader: string; id: string }
+  | { type: 'annotate'; reader: string; change: HighlightChange; progress: number }
+  | { type: 'highlights'; query: string; color?: HighlightColor; offset: number }
+  | { type: 'save'; reader: string; progress: number }
   | { type: 'open' | 'remove'; id: string }
-  | { type: 'position'; id: string; progress: number }
+  | { type: 'position'; reader: string; id: string; progress: number }
 export type ReadingResult = {
+  reader?: string
+  changed?: boolean
+  highlights?: Highlight[]
+  selected?: string
+  matches?: HighlightPage
   article?: Article
   book?: SavedArticle
   list?: SavedArticle[]

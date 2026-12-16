@@ -92,9 +92,15 @@ Reader extracts a text snapshot on request from the active page’s main frame. 
 
 **Save offline** stores the title, author, article text, links, original URL, save time and approximate reading progress in a randomly named `.article` file under the profile’s `reading` folder. This uses the same [Windows account protection](https://www.electronjs.org/docs/latest/api/safe-storage) as session restore. There is no separate master passphrase. Anyone using your Windows account may be able to read these copies. Saved text and URLs can contain personal details. Save only material you want to keep on this device.
 
+**Save article and highlight** saves the same offline copy along with the passage boundaries, color, highlight ID and optional note. Later edits update that protected file. Older articles open with an empty set of highlights. Once annotated, an article requires version 0.20.0 or later. Readers with a different version of the page text cannot edit the saved passages. Open the saved copy to see their original context.
+
+Regular Spaces share one reading list. Highlight searches read saved copies locally, return up to 20 results at a time and leave no separate search index or query log on disk. A matching result can display the quote and note to anyone looking at the screen. Private has no access to the saved notes or their controls.
+
+**Copy quote with source** sends the selected passage, author if available, title and full original URL to the system clipboard. It omits the note. The address can include private query parameters or fragments. Clipboard history and other applications can keep copies after you remove the article.
+
 The reading list works without a network connection. Following links and opening originals can contact websites. Progress writes are batched and flushed on normal close. Reader appearance preferences are stored in the regular preferences file. Private keeps appearance changes temporary and disables reading-list access and offline saves.
 
-Remove an offline copy using the trash icon in **Reading list**, then choose **Remove**. Clearing browsing data leaves explicit saves intact. Unreadable files are reported and left on disk. Deleting a copy does not erase backups.
+Remove an offline copy using the trash icon in **Reading list**, then choose **Remove**. This also removes the article’s highlights and notes. Removing a single highlight deletes its note and keeps the article. Clearing browsing data leaves explicit saves intact. Unreadable files are reported and left on disk. Deleting a copy does not erase backups.
 
 ## Bookmarks and file transfer
 

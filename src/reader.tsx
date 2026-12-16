@@ -8,6 +8,7 @@ import {
   ChevronUp,
   Clock3,
   Download,
+  Highlighter,
   LibraryBig,
   List,
   Minus,
@@ -18,11 +19,17 @@ import {
 } from 'lucide-react'
 import { IconButton, panel, send } from './common.tsx'
 import { minutes } from './reading.ts'
-import { ReadingList } from './reading-list.tsx'
+import { HighlightPanel, HighlightTools } from './highlight-panel.tsx'
+import { markedText, usePassage, type Match, type Segment } from './reader-marks.tsx'
+import { highlightSegments } from './highlights.ts'
+import { ReadingList, type LibraryView } from './reading-list.tsx'
 import {
   defaultReader,
   type Article,
   type Block,
+  type Highlight,
+  type HighlightDraft,
+  type HighlightChange,
   type Passage,
   type ReaderSettings,
   type ReadingResult,
@@ -130,22 +137,23 @@ const tags = {
   caption: 'figcaption',
 } as const
 const textOf = (block: Block) => block.parts.map((part) => part.text).join('')
-type Match = { start: number; end: number; index: number }
+
 function searchArticle(article: Article, query: string) {
   const matches = new Map<number, Match[]>()
-  const needle = query.trim().toLowerCase()
+  const needle = query.trim()
   let count = 0
-  if (needle)
-    article.blocks.forEach((block, i) => {
-      const text = textOf(block).toLowerCase()
-      let pos = 0
+  if (needle) {
+    // Preserve original offsets even for characters that expand when lowercased.
+    const literal = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu')
+    for (let i = 0; i < article.blocks.length && count < 500; i++) {
+      const text = textOf(article.blocks[i])
       const hits: Match[] = []
-      while (count < 500 && (pos = text.indexOf(needle, pos)) >= 0) {
-        hits.push({ start: pos, end: pos + needle.length, index: count++ })
-        pos += needle.length
-      }
+      let hit
+      while (count < 500 && (hit = literal.exec(text)))
+        hits.push({ start: hit.index, end: hit.index + hit[0].length, index: count++ })
       if (hits.length) matches.set(i, hits)
-    })
+    }
+  }
   return { matches, count }
 }
 
@@ -153,8 +161,12 @@ const TextBlock = memo(function TextBlock({
   block,
   hits,
   selected,
+  marks,
+  active,
   index,
 }: {
+  marks?: Segment[]
+  active?: string
   block: Block
   hits?: Match[]
   selected: number
@@ -166,46 +178,52 @@ const TextBlock = memo(function TextBlock({
     <Tag className={'read-' + block.kind} data-block={index} dir="auto">
       {block.parts.map((part, i) => {
         const start = offset
-        const end = (offset += part.text.length)
-        if (!hits) return <span key={i}>{decorated(part, part.text)}</span>
-        const pieces: ReactNode[] = []
-        let cursor = 0
-        for (const hit of hits) {
-          if (hit.end <= start || hit.start >= end) continue
-          const a = Math.max(0, hit.start - start)
-          const b = Math.min(part.text.length, hit.end - start)
-          pieces.push(
-            part.text.slice(cursor, a),
-            <mark key={hit.index} data-selected={hit.index === selected}>
-              {part.text.slice(a, b)}
-            </mark>,
-          )
-          cursor = b
-        }
-        pieces.push(part.text.slice(cursor))
-        return <span key={i}>{decorated(part, pieces)}</span>
+        offset += part.text.length
+        return (
+          <span key={i}>{decorated(part, markedText(part.text, start, hits, marks, selected, active))}</span>
+        )
       })}
     </Tag>
   )
 })
 
-function Reader({ data, state, back }: { data: ReadingResult; state: State; back: () => void }) {
+function Reader({
+  data,
+  state,
+  back,
+  openSaved,
+  offline,
+}: {
+  data: ReadingResult
+  state: State
+  back: () => void
+  openSaved: (result: ReadingResult) => void
+  offline: boolean
+}) {
   const article = data.article!
-  const offline = state.panel === 'readingList'
   const privateMode = state.space === 'private'
   const prefs = state.prefs.reader
   const [book, setBook] = useState(data.book)
+  const enabled = !!data.reader && !privateMode && !data.changed
+  const [highlights, setHighlights] = useState<Highlight[]>(() => data.highlights ?? [])
+  const [showNotes, setShowNotes] = useState(!!data.selected)
+  const [active, setActive] = useState(data.selected)
+  const [draft, setDraft] = useState<HighlightDraft & { id?: string }>()
+  const [noteError, setNoteError] = useState('')
+  const [seek, setSeek] = useState(data.selected)
+  const segments = useMemo(() => highlightSegments(highlights), [highlights])
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(data.error ?? '')
   const [settings, setSettings] = useState(false)
-  const [contents, setContents] = useState(window.innerWidth >= 1140)
+  const [contents, setContents] = useState(window.innerWidth >= 1140 && !data.selected)
   const [finding, setFinding] = useState(false)
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
   const [section, setSection] = useState(-1)
-  const [progress, setProgress] = useState(data.book?.progress ?? 0)
+  const [progress, setProgress] = useState(data.changed ? 0 : (data.book?.progress ?? 0))
   const position = useRef(progress)
   const area = useRef<HTMLDivElement>(null)
+  const picked = usePassage(area, article, highlights, enabled && !busy && !draft)
   const input = useRef<HTMLInputElement>(null)
   const anchor = useRef<HTMLDivElement>(null)
   const { matches, count } = useMemo(() => searchArticle(article, query), [article, query])
@@ -221,9 +239,17 @@ function Reader({ data, state, back }: { data: ReadingResult; state: State; back
   const paragraphs = useMemo(
     () =>
       article.blocks.map((block, i) => (
-        <TextBlock key={i} block={block} index={i} hits={matches.get(i)} selected={index} />
+        <TextBlock
+          key={i}
+          block={block}
+          index={i}
+          hits={matches.get(i)}
+          selected={index}
+          marks={segments.get(i)}
+          active={active}
+        />
       )),
-    [article, index, matches],
+    [article, index, matches, segments, active],
   )
   const change = (patch: Partial<ReaderSettings>) =>
     send({ type: 'readerSettings', value: { ...prefs, ...patch } })
@@ -236,6 +262,86 @@ function Reader({ data, state, back }: { data: ReadingResult; state: State; back
   const next = (delta: number) => {
     if (count) setIndex((index + count + delta) % count)
   }
+  function closeNotes() {
+    if (busy) return
+    setShowNotes(false)
+    setDraft(undefined)
+    setActive(undefined)
+    setNoteError('')
+    area.current?.focus({ preventScroll: true })
+  }
+  function browse(id?: string) {
+    setShowNotes(true)
+    setContents(false)
+    setSettings(false)
+    setNoteError('')
+    setActive(id)
+    setSeek(id)
+  }
+  function add() {
+    if (!picked || picked.issue || busy || draft) return
+    const range = picked.range
+    window.getSelection()?.removeAllRanges()
+    browse()
+    setDraft({ ...range, color: 'Gold', note: '' })
+  }
+  function edit(mark?: Highlight) {
+    if (busy) return
+    setDraft(mark)
+    setNoteError('')
+    if (mark) {
+      setActive(mark.id)
+      setSeek(mark.id)
+    }
+  }
+  async function annotate(change: HighlightChange) {
+    if (!data.reader || busy) return
+    setBusy(true)
+    setNoteError('')
+    try {
+      const result = await window.elysium.reading({
+        type: 'annotate',
+        reader: data.reader,
+        change,
+        progress: position.current,
+      })
+      if (!result.book || !result.highlights) {
+        setNoteError(result.error || 'Could not save your changes. Please try again.')
+        return
+      }
+      setBook(result.book)
+      setHighlights(result.highlights)
+      setDraft(undefined)
+      setActive(result.selected)
+      setSeek(result.selected)
+      setError('')
+    } catch {
+      setNoteError('Could not save your changes. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function copyQuote(id: string) {
+    if (!data.reader || busy) return
+    setNoteError('')
+    try {
+      const result = await window.elysium.reading({ type: 'copyQuote', id, reader: data.reader })
+      if (result.error) setNoteError(result.error)
+    } catch {
+      setNoteError('Could not copy the quote.')
+    }
+  }
+  async function loadSaved() {
+    if (!book || busy) return
+    setBusy(true)
+    try {
+      const result = await window.elysium.reading({ type: 'open', id: book.id })
+      if (result.article) openSaved(result)
+      else setError(result.error || 'Could not open the saved copy.')
+    } finally {
+      setBusy(false)
+    }
+  }
   function showFind() {
     setSettings(false)
     setFinding(true)
@@ -246,9 +352,20 @@ function Reader({ data, state, back }: { data: ReadingResult; state: State; back
   }
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
+      if (event.isComposing || event.defaultPrevented) return
+      if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'h' && enabled && !busy && !draft) {
+        event.preventDefault()
+        if (picked) add()
+        else if (showNotes) closeNotes()
+        else browse()
+        return
+      }
       if (event.key === 'Escape') {
         if (settings) setSettings(false)
+        else if (picked) window.getSelection()?.removeAllRanges()
         else if (finding) closeFind()
+        else if (draft) edit()
+        else if (showNotes) closeNotes()
         else if (contents && window.innerWidth < 1140) setContents(false)
         else back()
       }
@@ -288,6 +405,16 @@ function Reader({ data, state, back }: { data: ReadingResult; state: State; back
   useLayoutEffect(() => {
     if (count) area.current?.querySelector('mark[data-selected="true"]')?.scrollIntoView({ block: 'center' })
   }, [query, count, index])
+  useLayoutEffect(() => {
+    if (!seek) return
+    const node = area.current!
+    const mark = node.querySelector<HTMLElement>('[data-highlight="' + seek + '"]')
+    if (mark) {
+      mark.scrollIntoView({ block: 'center' })
+      onScroll()
+    }
+    setSeek(undefined)
+  }, [seek])
   function onScroll() {
     const node = area.current!
     const range = node.scrollHeight - node.clientHeight
@@ -296,7 +423,13 @@ function Reader({ data, state, back }: { data: ReadingResult; state: State; back
     if (rounded !== position.current) {
       position.current = rounded
       setProgress(rounded)
-      if (book) void window.elysium.reading({ type: 'position', id: book.id, progress: rounded })
+      if (book && !data.changed)
+        void window.elysium.reading({
+          type: 'position',
+          reader: data.reader!,
+          id: book.id,
+          progress: rounded,
+        })
     }
     if (headings.length) {
       const offset = node.getBoundingClientRect().top + 100
@@ -318,7 +451,11 @@ function Reader({ data, state, back }: { data: ReadingResult; state: State; back
   async function save() {
     setBusy(true)
     try {
-      const result = await window.elysium.reading({ type: 'save', progress: position.current })
+      const result = await window.elysium.reading({
+        type: 'save',
+        reader: data.reader!,
+        progress: position.current,
+      })
       if (result.book) {
         setBook(result.book)
         setError('')
@@ -331,7 +468,10 @@ function Reader({ data, state, back }: { data: ReadingResult; state: State; back
     <section className="reader-page" role="dialog" aria-label="Reader mode" data-tone={prefs.tone}>
       <div className="reader-bar">
         {offline && (
-          <IconButton title="Back to reading list" onClick={back}>
+          <IconButton
+            title="Back to reading list"
+            onClick={() => (state.panel === 'reader' ? panel('readingList') : back())}
+          >
             <ArrowLeft />
           </IconButton>
         )}
@@ -343,7 +483,11 @@ function Reader({ data, state, back }: { data: ReadingResult; state: State; back
           <IconButton
             title="Table of contents"
             aria-pressed={contents}
-            onClick={() => setContents(!contents)}
+            disabled={!!draft}
+            onClick={() => {
+              if (showNotes) closeNotes()
+              setContents(!contents)
+            }}
           >
             <List />
           </IconButton>
@@ -360,6 +504,17 @@ function Reader({ data, state, back }: { data: ReadingResult; state: State; back
         >
           <Search />
         </IconButton>
+        {enabled && (
+          <IconButton
+            title="Highlights"
+            aria-keyshortcuts="Control+Shift+H"
+            aria-pressed={showNotes}
+            disabled={busy}
+            onClick={() => (showNotes ? closeNotes() : browse())}
+          >
+            <Highlighter />
+          </IconButton>
+        )}
         <div className="reader-anchor" ref={anchor}>
           <IconButton
             title="Reading appearance"
@@ -371,7 +526,10 @@ function Reader({ data, state, back }: { data: ReadingResult; state: State; back
           {settings && <Appearance prefs={prefs} change={change} />}
         </div>
         {!privateMode && (
-          <IconButton title="Reading list" onClick={() => (offline ? back() : panel('readingList'))}>
+          <IconButton
+            title="Reading list"
+            onClick={() => (state.panel === 'readingList' ? back() : panel('readingList'))}
+          >
             <LibraryBig />
           </IconButton>
         )}
@@ -388,7 +546,7 @@ function Reader({ data, state, back }: { data: ReadingResult; state: State; back
         ) : (
           <button
             className={book ? 'secondary' : 'primary'}
-            disabled={busy || !state.restoreAvailable || !!book}
+            disabled={busy || !!draft || !state.restoreAvailable || !data.reader || !!book}
             title={
               state.restoreAvailable
                 ? 'Save a Windows-protected text copy on this device'
@@ -405,6 +563,14 @@ function Reader({ data, state, back }: { data: ReadingResult; state: State; back
         </IconButton>
         <progress className="reader-progress" max={1} value={progress} />
       </div>
+      {data.changed && (
+        <div className="reader-different">
+          <span>This page differs from your saved copy. Highlights stay with the saved text.</span>
+          <button className="secondary" disabled={busy} onClick={() => void loadSaved()}>
+            Open saved copy
+          </button>
+        </div>
+      )}
       {error && (
         <div role="alert" className="reader-alert">
           {error}
@@ -417,6 +583,7 @@ function Reader({ data, state, back }: { data: ReadingResult; state: State; back
             ref={input}
             autoFocus
             aria-label="Find text"
+            maxLength={1000}
             placeholder="Find in article"
             spellCheck={false}
             value={query}
@@ -442,7 +609,8 @@ function Reader({ data, state, back }: { data: ReadingResult; state: State; back
           </IconButton>
         </div>
       )}
-      <div className="reader-body" data-width={prefs.width}>
+      {picked && !draft && <HighlightTools x={picked.x} y={picked.y} issue={picked.issue} onAdd={add} />}
+      <div className="reader-body" data-width={prefs.width} data-highlights={showNotes || undefined}>
         {contents && !!headings.length && (
           <nav aria-label="Article sections" className="reader-outline">
             <strong>Contents</strong>
@@ -471,7 +639,17 @@ function Reader({ data, state, back }: { data: ReadingResult; state: State; back
             if (window.innerWidth < 1140) setContents(false)
           }}
         >
-          <article data-font={prefs.font} style={{ fontSize: prefs.size + 'px' }}>
+          <article
+            data-font={prefs.font}
+            style={{ fontSize: prefs.size + 'px' }}
+            onClick={(event) => {
+              if (draft || busy || !window.getSelection()?.isCollapsed) return
+              const target = event.target as Element
+              if (target.closest('a')) return
+              const id = target.closest<HTMLElement>('[data-highlight]')?.dataset.highlight
+              if (id) browse(id)
+            }}
+          >
             <div className="article-meta">
               <span>{new URL(article.url).hostname}</span>
               <Clock3 />
@@ -491,16 +669,39 @@ function Reader({ data, state, back }: { data: ReadingResult; state: State; back
               </button>
               <button
                 onClick={() => {
-                  if (book) void window.elysium.reading({ type: 'position', id: book.id, progress: 1 })
+                  if (book && !data.changed)
+                    void window.elysium.reading({
+                      type: 'position',
+                      reader: data.reader!,
+                      id: book.id,
+                      progress: 1,
+                    })
                   back()
                 }}
               >
-                {book ? 'Finish reading' : offline ? 'Reading list' : 'Return to page'}
+                {book && !data.changed ? 'Finish reading' : offline ? 'Reading list' : 'Return to page'}
                 <Check />
               </button>
             </div>
           </article>
         </div>
+        {enabled && showNotes && (
+          <HighlightPanel
+            article={article}
+            highlights={highlights}
+            draft={draft}
+            current={active}
+            onCopy={copyQuote}
+            onEdit={edit}
+            onJump={browse}
+            onClose={closeNotes}
+            onCancel={() => edit()}
+            onSave={annotate}
+            busy={busy}
+            error={noteError}
+            requiresSave={!book}
+          />
+        )}
       </div>
     </section>
   )
@@ -509,6 +710,8 @@ function Reader({ data, state, back }: { data: ReadingResult; state: State; back
 export function ReaderPanel({ state }: { state: State }) {
   const offline = state.panel === 'readingList'
   const [data, setData] = useState<ReadingResult>()
+  const [showingCopy, setShowingCopy] = useState(false)
+  const [library, setLibrary] = useState<LibraryView>({ query: '', offset: 0, highlights: false })
   useEffect(() => {
     if (offline) return
     let live = true
@@ -528,8 +731,20 @@ export function ReaderPanel({ state }: { state: State }) {
     return () => window.removeEventListener('keydown', close)
   }, [data, offline])
   if (data?.article)
-    return <Reader data={data} state={state} back={() => (offline ? setData(undefined) : panel(null))} />
-  if (offline) return <ReadingList open={setData} />
+    return (
+      <Reader
+        key={data.reader}
+        data={data}
+        state={state}
+        offline={offline || showingCopy}
+        openSaved={(result) => {
+          setShowingCopy(true)
+          setData(result)
+        }}
+        back={() => (offline ? setData(undefined) : panel(null))}
+      />
+    )
+  if (offline) return <ReadingList open={setData} library={library} setLibrary={setLibrary} />
   return (
     <div className="reader-loading" role="status">
       <BookOpen />

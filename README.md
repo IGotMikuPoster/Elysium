@@ -1,6 +1,6 @@
 # Elysium
 
-A Windows desktop browser built with Electron, React and TypeScript. Organize tabs in themed Spaces, lay out research on a zoomable canvas, work in split view or save a page for offline reading. Elysium includes ad blocking, a local password vault and a memory saver.
+A Windows desktop browser built with Electron, React and TypeScript. Organize tabs in themed Spaces, lay out research on a zoomable canvas, work in split view or annotate articles offline. Elysium includes ad blocking, a local password vault and a memory saver.
 
 [Run on Windows](#run-on-windows) · [Keyboard shortcuts](#keyboard-shortcuts) · [Privacy and storage](SECURITY.md) · [Development](#development)
 
@@ -13,14 +13,34 @@ A Windows desktop browser built with Electron, React and TypeScript. Organize ta
 
 - **Workspaces** · [Saved sessions](#saved-sessions) · [Spaces and Private](#spaces-and-privacy) · [Tab canvas and split view](#working-with-tabs) · [Tab groups](#tab-groups) · [Vertical tabs](#vertical-tabs)
 - **Browsing** · [Find across tabs](#find-across-tabs) · [Address bar and search](#address-bar-and-local-search) · [Bookmarks](#bookmarks) · [History](#history-and-recently-closed-tabs) · [Downloads](#downloads)
-- **Reading and viewing** · [Reader and offline articles](#reader-and-offline-articles) · [Page capture](#page-capture) · [Print and PDF](#print-and-save-as-pdf) · [Full screen](#full-screen)
+- **Reading and viewing** · [Reader and offline articles](#reader-and-offline-articles) · [Highlights and notes](#highlights-and-notes) · [Page capture](#page-capture) · [Print and PDF](#print-and-save-as-pdf) · [Full screen](#full-screen)
 - **Preferences** · [Site controls](#site-controls) · [Color themes](#color-themes) · [New tab backgrounds](#new-tab-backgrounds) · [Memory saver](#memory-saver) · [Ad blocker](#ad-blocker) · [Passwords](#passwords)
 
 </details>
 
-## New in Elysium 0.19.0
+## New in Elysium 0.20.0
 
-### New tab backgrounds
+### Highlights and notes
+
+Press **F9** on an article, select a passage and choose **Highlight**. Pick Gold, Mint, Sky or Rose and add an optional note. The first time, choose **Save article and highlight** to keep both in your [offline reading list](#reader-and-offline-articles). Later edits update the same copy.
+
+![Reader with a passage highlighted across two paragraphs and a sidebar of color-coded notes](docs/highlights.png)
+
+- **Collect a passage.** Drag across text, including formatted words and paragraph breaks. **Ctrl + Shift + H** opens the editor for a selection or toggles the Highlights sidebar. **Ctrl + Enter** saves from the editor.
+- **Return to a line.** Search the sidebar or filter by color. Choose a passage to jump to it. The pencil opens its note, color and removal controls.
+- **Copy quote with source** copies the passage, author when available, article title and full URL. Your note stays in Elysium. Review the address before sharing.
+- **Search across articles.** Press **Ctrl + Shift + L** and choose **Highlights**. Search by quote, note, title or site and combine it with a color filter. Opening a result takes you to the passage without contacting the site. Going back restores the search.
+
+<details>
+<summary>Explore highlights from multiple articles</summary>
+
+![The reading list showing quotes, source sites and notes from three saved articles](docs/highlight-library.png)
+
+</details>
+
+Each article can hold 200 non-overlapping highlights. A passage can span up to 4,000 characters and a note up to 2,000. If the text changes on the website, choose **Open saved copy** to see your notes in their original context. Highlights use the [article’s Windows account protection](SECURITY.md#reader-and-offline-copies) and stay out of Private.
+
+## New tab backgrounds
 
 Give each regular Space its own picture. Press **Ctrl + ,** and choose **New tab background → Choose image**. You can also search for “wallpaper” with **Ctrl + K**. All 12 [color presets](#color-themes) work with or without a picture.
 
@@ -245,7 +265,7 @@ Private has a separate, temporary bookmark library. Import and export are disabl
 
 ![Reader with a section outline, reading time and an article about the night sky](docs/reader.png)
 
-**Reading list** · Choose **Save offline** in Reader to keep a Windows-protected text copy on this device. Press **Ctrl + Shift + L** to open saved articles, filter by reading progress or search by title and site. Reopening a saved copy takes you back to your approximate scroll position. Choose **Open original** to see the current website in a new tab.
+**Reading list** · Choose **Save offline** in Reader to keep a Windows-protected text copy on this device. Press **Ctrl + Shift + L** to open saved articles, filter by reading progress or search by title and site. Reopening a saved copy takes you back to your approximate scroll position. Switch to [Highlights](#highlights-and-notes) to find your notes across articles. Choose **Open original** to see the current website in a new tab.
 
 ![Reading list with unread, in-progress and finished articles](docs/reading-list.png)
 
@@ -363,6 +383,8 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 | Focus the address bar and leave full screen | Ctrl + L |
 | Enter or exit Reader | F9 |
 | Open the reading list | Ctrl + Shift + L |
+| Highlight selected text or toggle Highlights in Reader and the reading list | Ctrl + Shift + H |
+| Save a highlight from its editor | Ctrl + Enter |
 | Find in Reader, next or previous match | Ctrl + F, Enter or Shift + Enter |
 | Adjust Reader text size, reset | Ctrl + Plus or Minus, Ctrl + 0 |
 | Select and open a suggestion | Up or Down, Enter |
@@ -421,12 +443,14 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 | `pnpm typecheck` | Check the TypeScript sources |
 | `pnpm test` | Run unit tests for browser behavior, storage, encryption, preferences, site rules, layouts, crop geometry and redacted pixels |
 | `pnpm test:memory` | Compare private memory across Elysium processes before and after sleeping eight of nine local test pages on an isolated Windows desktop. Results vary by machine and load |
-| `pnpm smoke` | Exercise the browser on isolated Windows desktops, including live tabs, downloads, the vault, filtering, restart behavior, Private, print preview, page capture, saved sessions, text search across tabs and picture backgrounds |
+| `pnpm smoke` | Exercise the browser on isolated Windows desktops, including live tabs, downloads, the vault, filtering, restart behavior, Private, print preview, page capture, saved sessions, text search across tabs, picture backgrounds and Reader highlights |
 | `pnpm filters:update` | Refresh and compile both upstream lists. Review the [filter attribution and update notes](filters/README.md) |
 | `pnpm build` | Bundle the renderer and Electron code in `dist` |
 | `pnpm package:win` | Assemble a Windows folder with archive integrity verification |
 
 Set `$env:ELYSIUM_NETWORK_TEST='1'` before `pnpm smoke` to include a request to example.com. The Windows smoke suite first verifies a hidden window on a temporary [Win32 desktop](https://learn.microsoft.com/en-us/windows/win32/winstation/desktops). Each test launch uses a separate desktop and disposable browser profile. Windows checks each test window’s desktop before the window is shown. If isolation is unavailable, the run stops. The suite never switches your active desktop.
+
+Reader tests drag across formatted text, save notes, reopen articles offline and search several sources. They also cover older articles, Private, changed live pages and a save interrupted by closing Reader. The quote test replaces the system clipboard with a test double.
 
 Background tests use color swatches in disposable profiles and simulate the file picker. They check image conversion, keyboard and pointer positioning, the compact layout, switching Spaces during an import, Private and restarting without the original picture.
 
@@ -445,6 +469,8 @@ The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framew
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. The focused site can request full screen after a user action. Elysium denies other site permission requests, including camera, location and microphone. See [Site access](SECURITY.md#site-access) for details. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.19.0 source](https://github.com/IGotMikuPoster/Elysium/tree/e2a0fd4f966b0d8234f8a18a6d591783ade9b52e) for local new tab pictures and matching color themes.
 
 [View the 0.18.0 source](https://github.com/IGotMikuPoster/Elysium/tree/21f0f9614e1c8d56cfce2339a80356116df68078) for text search across loaded tabs and improvements to Find in page.
 

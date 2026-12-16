@@ -1,0 +1,411 @@
+:is(.reader-page, .reading-library) [data-color='Gold'] {
+  --marker: #ffd36b;
+}
+:is(.reader-page, .reading-library) [data-color='Mint'] {
+  --marker: #70dbb1;
+}
+:is(.reader-page, .reading-library) [data-color='Sky'] {
+  --marker: #86c8ff;
+}
+:is(.reader-page, .reading-library) [data-color='Rose'] {
+  --marker: #ff9db7;
+}
+
+.highlight-tools {
+  position: fixed;
+  z-index: 4;
+  color: var(--ink);
+  background: var(--card);
+  width: max-content;
+  max-width: min(320px, 100vw - 16px);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 3px;
+  box-shadow: 0 5px 24px #0003;
+  font-size: 13px;
+}
+.highlight-tools button {
+  padding: 7px 12px;
+  gap: 7px;
+  font-weight: 700;
+}
+.highlight-tools button:hover:not(:disabled) {
+  background: var(--highlight);
+}
+.highlight-tools svg,
+.highlight-heading > svg,
+.highlight-storage svg,
+.highlight-empty svg {
+  color: var(--accent);
+}
+.highlight-tools span {
+  display: block;
+  padding: 6px 9px;
+}
+
+.highlight-panel {
+  --pad: 18px;
+  min-width: 0;
+  min-height: 0;
+  background: var(--chrome);
+  border-left: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.app[data-tone='light'] .highlight-panel {
+  color-scheme: light;
+}
+.app[data-tone='dark'] .highlight-panel {
+  color-scheme: dark;
+}
+.highlight-panel,
+.highlight-editor,
+.highlight-browser,
+.highlight-note,
+.highlight-empty {
+  display: flex;
+  flex-direction: column;
+}
+.highlight-heading,
+.highlight-actions,
+.highlight-search,
+.highlight-filters,
+.highlight-entry,
+.highlight-note > span,
+.highlight-storage,
+.highlight-jump small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.highlight-heading {
+  padding: 11px 12px 11px var(--pad);
+  border-bottom: 1px solid var(--line);
+}
+.highlight-heading h2 {
+  font-size: 16px;
+  letter-spacing: -0.025em;
+}
+.highlight-heading button,
+.highlight-filters small,
+.highlight-note small {
+  margin-left: auto;
+}
+.highlight-panel .warning {
+  padding: 9px var(--pad) 0;
+  font-size: 12px;
+}
+.highlight-panel :is(.primary, .secondary, .danger) {
+  font-size: 12px;
+  padding: 9px 11px;
+  flex-shrink: 1;
+}
+.highlight-panel :is(.primary, .secondary, .danger):focus-visible {
+  outline-offset: 2px;
+}
+.highlight-browser,
+.highlight-editor {
+  flex: 1;
+  min-height: 0;
+}
+.highlight-fields,
+.highlight-confirm,
+.highlight-list,
+.highlight-empty,
+.highlight-panel blockquote,
+.highlight-panel textarea {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+
+/* Keep the save controls in reach while a long passage or note scrolls. */
+.highlight-fields {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  padding: var(--pad);
+}
+.highlight-panel blockquote {
+  margin: 0;
+  padding: 10px 13px;
+  border-left: 3px solid var(--marker);
+  border-radius: 2px 10px 10px 2px;
+  background: color-mix(in srgb, var(--marker) 9%, transparent);
+  font:
+    16px/1.5 Georgia,
+    serif;
+  white-space: pre-line;
+  max-height: clamp(68px, 17vh, 166px);
+  user-select: text;
+}
+.highlight-colors {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.highlight-colors button {
+  flex-direction: column;
+  gap: 6px;
+  border: 1px solid var(--edge);
+  padding: 8px 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.highlight-swatch {
+  forced-color-adjust: none;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  background: var(--marker);
+  box-shadow: inset 0 0 0 1px #0001;
+  color: #141622;
+  border-radius: 50%;
+}
+.highlight-swatch svg {
+  width: 70%;
+  height: 70%;
+  stroke-width: 3;
+}
+.highlight-colors button[aria-pressed='true'] {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--marker) 13%, transparent);
+  border-color: color-mix(in srgb, var(--marker) 75%, var(--ink));
+}
+.highlight-note {
+  gap: 8px;
+}
+.highlight-note > span {
+  font-weight: 700;
+}
+.highlight-filters small,
+.highlight-note small {
+  font-weight: 500;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.highlight-note textarea,
+.highlight-search {
+  border-radius: 10px;
+  border: 1px solid var(--edge);
+  color: var(--ink);
+  background: var(--base);
+}
+.highlight-note textarea {
+  height: clamp(98px, 20vh, 212px);
+  font: inherit;
+  padding: 11px 12px;
+  line-height: 1.6;
+  resize: none;
+  outline: none;
+  user-select: text;
+}
+.highlight-note textarea::placeholder {
+  color: var(--muted);
+}
+.highlight-note textarea:focus,
+.highlight-search:focus-within {
+  border-color: var(--accent);
+}
+.highlight-storage {
+  align-items: flex-start;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.highlight-storage svg,
+.highlight-jump svg {
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+}
+.highlight-confirm {
+  padding: var(--pad);
+}
+.highlight-confirm strong {
+  font-size: 15px;
+}
+.highlight-confirm blockquote {
+  margin-block: 14px;
+}
+.highlight-actions {
+  padding: 14px var(--pad);
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+}
+.highlight-actions .icon {
+  margin-right: auto;
+  color: var(--muted);
+}
+.highlight-confirm .highlight-actions {
+  border-top: none;
+  padding-inline: 0;
+}
+
+.highlight-search {
+  margin: var(--pad) var(--pad) 0;
+  padding: 0 6px 0 11px;
+  min-height: 39px;
+}
+.highlight-search input {
+  flex: 1;
+}
+.highlight-search svg,
+.highlight-entry .icon svg,
+.highlight-tools svg {
+  width: 16px;
+  height: 16px;
+}
+.highlight-search > svg,
+.highlight-entry .icon {
+  color: var(--muted);
+}
+.highlight-search .icon {
+  width: 27px;
+  height: 27px;
+}
+.highlight-filters {
+  padding: 10px var(--pad);
+  gap: 4px;
+}
+.highlight-filters button {
+  padding: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  border-radius: 16px;
+}
+.highlight-filters button:first-child {
+  padding-inline: 10px;
+}
+.highlight-filters button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--highlight);
+}
+.highlight-filters .highlight-swatch {
+  width: 16px;
+  height: 16px;
+}
+.highlight-empty {
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  line-height: 1.65;
+  padding: clamp(28px, 9vh, 84px) 28px;
+}
+.highlight-empty p {
+  color: var(--muted);
+}
+.highlight-empty strong {
+  font-size: 16px;
+}
+.highlight-empty svg {
+  width: 28px;
+  height: 28px;
+}
+.highlight-list {
+  padding: 0 var(--pad) var(--pad);
+  margin: 0;
+  list-style: none;
+}
+.highlight-entry {
+  align-items: flex-start;
+  gap: 0;
+  border-left: 3px solid var(--marker);
+  border-radius: 2px 11px 11px 2px;
+  background: color-mix(in srgb, var(--marker) 6%, transparent);
+}
+.highlight-entry + .highlight-entry {
+  margin-top: 12px;
+}
+.highlight-entry:has([aria-current='true']) {
+  background: color-mix(in srgb, var(--marker) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--marker) 46%, transparent);
+}
+.highlight-entry .icon {
+  margin: 6px 5px 0 0;
+  width: 29px;
+  height: 29px;
+}
+.highlight-jump {
+  flex: 1;
+  align-items: stretch;
+  flex-direction: column;
+  padding: 12px 6px 12px 13px;
+  text-align: left;
+}
+.highlight-jump > span,
+.highlight-jump bdi {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-line;
+  text-align: start;
+}
+.highlight-jump > span {
+  font:
+    15px/1.45 Georgia,
+    serif;
+  -webkit-line-clamp: 4;
+}
+.highlight-jump small {
+  align-items: flex-start;
+  line-height: 1.55;
+}
+.highlight-jump bdi {
+  -webkit-line-clamp: 3;
+}
+
+@media (max-width: 960px), (max-height: 640px) {
+  .highlight-panel {
+    --pad: 13px;
+  }
+  .highlight-heading {
+    padding-block: 6px;
+  }
+  .highlight-fields,
+  .highlight-actions {
+    padding-block: 10px;
+    gap: 10px;
+  }
+  .highlight-panel :is(.primary, .secondary, .danger) {
+    padding: 8px 9px;
+  }
+  .highlight-colors button {
+    gap: 3px;
+    padding: 5px 0;
+  }
+  .highlight-note textarea {
+    height: clamp(65px, 13vh, 150px);
+  }
+  .highlight-panel blockquote {
+    padding: 7px 10px;
+    font-size: 14px;
+    max-height: 13vh;
+  }
+  .highlight-storage {
+    font-size: 11px;
+  }
+}
+
+.highlight-commands {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  padding-bottom: 6px;
+}
+.highlight-commands .icon + .icon {
+  margin-top: 0;
+}
+.highlight-jump {
+  min-width: 0;
+}
+
+.shelf-hit mark,
+.highlight-jump mark {
+  background: color-mix(in srgb, var(--marker) 38%, transparent);
+  color: var(--ink);
+  border-radius: 3px;
+  box-shadow: inset 0 -1px var(--marker);
+}
