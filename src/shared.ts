@@ -1,3 +1,4 @@
+import type { TrailDirection, TrailRequest, TrailSnapshot } from './trail-model.ts'
 import { defaultToolbar, type ToolbarItem } from './toolbar-model.ts'
 import {
   builtins,
@@ -434,6 +435,7 @@ export type Panel =
   | 'history'
   | 'bookmarks'
   | 'bar'
+  | 'trail'
   | 'downloads'
   | 'tabs'
   | 'menu'
@@ -471,6 +473,7 @@ export type State = {
   mediaTab?: number
   mediaId?: string
   mediaPlaying: boolean
+  trail?: TrailSnapshot
   toolbarId?: string
   enginesId?: string
   savedId?: string
@@ -525,6 +528,7 @@ export type Command =
   | { type: 'fullscreen' | 'exitFullscreen' | 'fullscreenControls' }
   | { type: 'fullscreenHover'; inside: boolean }
   | { type: 'closedTab'; space: string; action: 'restore' | 'forget'; id: string }
+  | { type: 'showTrail'; direction: TrailDirection; tab: number }
   | { type: 'showBookmarks'; view: BookmarkBarView }
   | { type: 'tabLayout'; space: string; value: TabLayout }
   | { type: 'railWidth'; space: string; width: number | null; commit?: boolean }
@@ -618,6 +622,7 @@ export interface Bridge {
   memory(space: string, request: MemoryRequest): Promise<MemoryResult>
   memoryUsage(): Promise<number | null>
   wallpaper(id: string, request: WallpaperRequest): Promise<WallpaperResult>
+  trail(id: string, request: TrailRequest): Promise<{ error?: string }>
   toolbar(id: string, value: ToolbarItem[] | ToolbarItem): Promise<{ error?: string }>
   engines(id: string, request: EngineRequest): Promise<EngineResult>
   themes(space: string, request: ThemeRequest): Promise<ThemeResult>

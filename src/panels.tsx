@@ -3,6 +3,7 @@ import { Check, Pencil, Plus, RotateCw, Search, Trash2, X } from 'lucide-react'
 import type { ToolbarItem } from './toolbar-model.ts'
 import { items } from './toolbar-items.tsx'
 import { BrowserMenu, OverflowMenu } from './browser-menu.tsx'
+import { TrailPanel } from './trail-panel.tsx'
 import { ToolbarPanel } from './toolbar-panel.tsx'
 import { EnginePanel } from './engine-panel.tsx'
 import { Customize } from './customize.tsx'
@@ -222,6 +223,7 @@ export function Panels({
 }) {
   const type = state.panel
   if (!type || type === 'find') return null
+  if (type === 'trail') return state.trail ? <TrailPanel key={state.trail.id} state={state} /> : null
   if (type === 'toolbar') return <ToolbarPanel state={state} key={state.toolbarId} />
   if (type === 'overflow') return <OverflowMenu state={state} tab={tab} overflow={overflow} />
   if (type === 'reader' || type === 'readingList') return <ReaderPanel state={state} />

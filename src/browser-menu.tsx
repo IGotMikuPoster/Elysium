@@ -8,7 +8,7 @@ import type { State, Tab } from './shared.ts'
 const groups = [
   ['Workspace', ['spaces', 'tabs', 'groups', 'across', 'split', 'memory']],
   ['Library', ['saved', 'bookmarks', 'history', 'downloads', 'readingList', 'vault']],
-  ['Page tools', ['find', 'reader', 'capture', 'print', 'sites', 'blocker']],
+  ['Page tools', ['trail', 'find', 'reader', 'capture', 'print', 'sites', 'blocker']],
   ['Browser', ['commands', 'media', 'engines', 'verticalTabs', 'themes', 'wallpaper']],
 ] as const
 

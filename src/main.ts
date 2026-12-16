@@ -21,6 +21,8 @@ import type { CaptureRequest, CaptureResult } from './capture-model.ts'
 import { CaptureSession } from './capturing.ts'
 import { PrintSession } from './printing.ts'
 import { Fullscreen } from './fullscreen.ts'
+import { createTrail } from './tab-trail.ts'
+import type { TrailDirection } from './trail-model.ts'
 import { BrowsingHistory } from './history.ts'
 import { isTheme, paletteFor, themeColors } from './theme-model.ts'
 import { changeThemes } from './theme-library.ts'
@@ -126,6 +128,7 @@ const panels: Panel[] = [
   'split',
   'bookmarks',
   'history',
+  'trail',
   'engines',
   'themes',
   'wallpaper',
@@ -232,6 +235,7 @@ async function start() {
       'Restore paused. Your saved tabs could not be opened. Restart to retry, or turn off restore to delete that session.'
   }
   let panel: Panel | null = null
+  let trail: ReturnType<typeof createTrail> | undefined
   let barView: BookmarkBarView = 'all'
   let siteSource:
     { id: string; space: string; tab: number; revision: number; host?: string; url: string } | undefined
@@ -341,6 +345,16 @@ async function start() {
   const expiry = setInterval(maintainTabs, 60_000)
   expiry.unref()
   powerMonitor.on('resume', maintainTabs)
+  win.on('app-command', (event, key) => {
+    if (!ready || closing || (key !== 'browser-backward' && key !== 'browser-forward')) return
+    event.preventDefault()
+    if (panel) {
+      if (key === 'browser-backward') changePanel(null)
+      return
+    }
+    if (key === 'browser-backward' && !tabs.active.home) command({ type: 'back' })
+    if (key === 'browser-forward') command({ type: 'forward' })
+  })
   win.on('focus', refreshHistory)
   win.on('resize', layout)
   win.on('maximize', update)
@@ -460,6 +474,7 @@ async function start() {
       mediaTab: media?.preferredTab,
       mediaPlaying: tabs.mediaPlaying,
       find: panel === 'find' ? tabs.findOptions : undefined,
+      trail: trail?.snapshot,
       toolbarId: toolbarPanel?.id,
       enginesId: enginePanel?.id,
       savedId: savedLibrary?.id,
@@ -532,6 +547,7 @@ async function start() {
     if (media && media.space !== tabs.space.id) return changePanel(null)
     if (across && across.space !== tabs.space.id) return changePanel(null)
     if (panel === 'find' && (tabs.active.home || tabs.active.error)) return changePanel(null)
+    if (trail && !trail.valid()) return changePanel(null)
     if (toolbarPanel && toolbarPanel.space !== tabs.space.id) return changePanel(null)
     if (enginePanel && enginePanel.space !== tabs.space.id) return changePanel(null)
     if (savedLibrary && savedLibrary.space !== tabs.space.id) return changePanel(null)
@@ -592,6 +608,7 @@ async function start() {
     focusPage = true,
     intent?: GroupIntent | number,
     seed?: FindOptions,
+    direction: TrailDirection = 'all',
   ) {
     if (next === 'wallpaper' && tabs.privateMode) return message('Pictures are unavailable in Private.')
     if (next === 'saved' && tabs.privateMode) return message('Saved sessions are unavailable in Private.')
@@ -677,6 +694,7 @@ async function start() {
       readingGeneration++
       reader = undefined
     }
+    trail = next === 'trail' ? createTrail(tabs, direction) : undefined
     groupIntent = next === 'groups' && typeof intent === 'object' ? intent : undefined
     memoryIntent = next === 'memory' && typeof intent === 'number' ? intent : undefined
     panel = next
@@ -977,6 +995,11 @@ async function start() {
     update()
     return { id: result.id }
   }
+  ipcMain.handle('trail', (event, id: string, request: unknown) => {
+    if (!trusted(event) || !ready || closing || panel !== 'trail' || !trail || trail.snapshot.id !== id)
+      return { error: 'Reopen Tab history to choose a page.' }
+    return trail.choose(request, () => changePanel(null, false))
+  })
   ipcMain.handle('toolbar', (event, id: string, value: unknown) => {
     if (
       !trusted(event) ||
@@ -1725,6 +1748,9 @@ async function start() {
         save()
         changePanel(null)
         return
+      case 'showTrail':
+        if (cmd.tab !== tabs.active.id || !['back', 'forward', 'all'].includes(cmd.direction)) return
+        return changePanel('trail', true, undefined, undefined, cmd.direction)
       case 'showBookmarks':
         if (cmd.view !== 'all' && cmd.view !== 'favorites') return
         barView = cmd.view
@@ -1979,6 +2005,7 @@ async function start() {
         panel === 'saved' ||
         panel === 'media' ||
         panel === 'bar' ||
+        panel === 'trail' ||
         panel === 'toolbar' ||
         panel === 'engines') &&
       (key === 'escape' || (control && key === 'f'))
@@ -2042,6 +2069,8 @@ async function start() {
     if (input.alt && key === 'arrowleft') cmd = { type: 'back' }
     if (input.alt && key === 'arrowright') cmd = { type: 'forward' }
     if (control && input.alt && !input.shift) {
+      if (key === 'h' && !input.isAutoRepeat)
+        cmd = { type: 'panel', panel: panel === 'trail' ? null : 'trail' }
       if (key === 't' && !input.isAutoRepeat)
         cmd = { type: 'panel', panel: panel === 'toolbar' ? null : 'toolbar' }
       if (key === 'v') cmd = { type: 'verticalTabs' }

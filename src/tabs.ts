@@ -10,6 +10,7 @@ import {
 } from 'electron'
 import type { SiteSettings } from './site-settings.ts'
 import type { SiteRequest } from './site-model.ts'
+import { readTrail, duplicateHistory } from './trail-model.ts'
 import { TabSleep } from './tab-sleep.ts'
 import { builtins, engineFor, searchURL, type SearchEngine } from './search-engines.ts'
 import { acrossQuery } from './across-model.ts'
@@ -32,6 +33,8 @@ import { changeGroup, uniqueGroupName, type GroupState } from './group-actions.t
 import { groupName, reorderGrouped, tidyGroups } from './tab-groups.ts'
 
 type Environment = { web: Session; blocker: AdBlocker; sites: SiteSettings; prefs: Preferences }
+
+type PageHistory = NonNullable<ReturnType<typeof duplicateHistory>>
 
 type SpaceLayout = Pick<SessionLayout, 'active' | 'tabGroups' | 'split'> & {
   pages: (SessionPage & { title?: string })[]
@@ -57,7 +60,7 @@ export type SpaceState = GroupState<Page> & {
   meta: SpaceMeta
   active: Page
   split: Split | null
-  closed: (ClosedTab & { parent?: number; lastGroup?: TabGroup })[]
+  closed: (ClosedTab & { parent?: number; lastGroup?: TabGroup; navigation?: PageHistory })[]
 }
 
 export class Tabs {
@@ -739,7 +742,7 @@ export class Tabs {
   }
 
   add(
-    url = '',
+    url: string | PageHistory = '',
     foreground = true,
     parent?: number,
     pinned = false,
@@ -767,7 +770,8 @@ export class Tabs {
       this.focusChanged()
       this.active = page
     }
-    if (url) this.navigate(url, page)
+    if (typeof url !== 'string') this.restoreHistory(page, url)
+    else if (url) this.navigate(url, page)
     else this.changed()
     return page
   }
@@ -819,9 +823,48 @@ export class Tabs {
     this.changed()
   }
 
+  private copyHistory(page: Page): PageHistory | undefined {
+    if (!page.url || page.error) return
+    const wc = page.view?.webContents
+    if (!wc) return this.sleeper.savedHistory(page)
+    if (wc.isDestroyed()) return
+    const trail = readTrail(wc.navigationHistory, '', false, 'all')
+    const copy = duplicateHistory(trail)
+    return copy?.entries[copy.index].url === page.url ? copy : undefined
+  }
+
+  private restoreHistory(page: Page, history: PageHistory) {
+    const { url, title } = history.entries[history.index]
+    page.url = url
+    page.title = title
+    page.home = false
+    const wc = this.createView(page)
+    // Only URL/title pairs were copied. The selected entry loads afresh.
+    const fallback = () => {
+      if (
+        page.view?.webContents === wc &&
+        !wc.isDestroyed() &&
+        !wc.getURL() &&
+        !wc.isLoading() &&
+        !page.home &&
+        !page.error &&
+        page.url === url
+      )
+        this.navigate(url, page)
+    }
+    try {
+      void wc.navigationHistory.restore(history).catch(fallback)
+    } catch {
+      fallback()
+    }
+    this.changed()
+    if (page === this.active) this.focus()
+  }
+
   duplicate(id: number) {
     const page = this.get(id)
-    if (page) this.add(page.home ? '' : page.url, true, page.id, false, page.muted)
+    if (page)
+      this.add(page.home ? '' : (this.copyHistory(page) ?? page.url), true, page.id, false, page.muted)
   }
 
   memoryRows() {
@@ -984,6 +1027,16 @@ export class Tabs {
     this.host.webContents.focus()
   }
 
+  goToEntry(index: number) {
+    const wc = this.contents
+    if (!wc || wc.isDestroyed()) return
+    const history = wc.navigationHistory
+    if (index !== history.getActiveIndex()) history.goToIndex(index)
+    this.active.home = false
+    this.changed()
+    this.focus()
+  }
+
   move(direction: -1 | 1) {
     if (this.active.home && direction === 1) {
       this.active.home = !this.contents
@@ -1031,6 +1084,7 @@ export class Tabs {
     if (sibling) this.split = null
     if (page.url) {
       this.closed.unshift({
+        navigation: this.copyHistory(page),
         id: randomUUID(),
         title: page.title || new URL(page.url).hostname,
         time: Date.now(),
@@ -1076,7 +1130,7 @@ export class Tabs {
     if (group && !this.tabGroups.some((g) => g.id === group.id)) {
       this.tabGroups.push({ ...group, name: uniqueGroupName(group.name, this.tabGroups) })
     }
-    this.add(page.url, true, page.parent, page.pinned, page.muted, group?.id ?? '')
+    this.add(page.navigation ?? page.url, true, page.parent, page.pinned, page.muted, group?.id ?? '')
   }
 
   reopen() {

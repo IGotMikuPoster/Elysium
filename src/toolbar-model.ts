@@ -10,6 +10,7 @@ const commonTools = [
   'print',
   'bookmarks',
   'history',
+  'trail',
   'downloads',
   'engines',
   'themes',

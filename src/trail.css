@@ -1,0 +1,259 @@
+.trail-shade {
+  place-items: start;
+  padding: 6px 12px;
+}
+.dialog.trail-panel {
+  --visit-height: 56px;
+  display: flex;
+  flex-direction: column;
+  width: min(474px, 100%);
+  max-height: min(666px, calc(100vh - 112px));
+  padding: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  font-size: 13px;
+}
+.trail-panel > :not(.trail-scroll) {
+  flex: none;
+}
+.trail-panel svg {
+  width: 16px;
+  height: 16px;
+}
+.trail-head {
+  padding: 14px 13px 13px 17px;
+  gap: 11px;
+}
+.trail-head h2 {
+  font-size: 17px;
+  line-height: 1.3;
+}
+.trail-mark,
+.trail-site {
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.trail-mark {
+  width: 38px;
+  height: 38px;
+  background: var(--highlight);
+  color: var(--accent);
+  border-radius: 12px;
+}
+.trail-mark svg {
+  width: 20px;
+  height: 20px;
+}
+.trail-head small,
+.trail-foot small {
+  gap: 5px;
+  font-size: 11.5px;
+}
+.trail-head small svg,
+.trail-foot small svg {
+  width: 13px;
+  height: 13px;
+}
+.trail-head small i,
+.trail-foot small i {
+  width: 3px;
+  height: 3px;
+  margin: 0 3px;
+  border-radius: 50%;
+  background: var(--edge);
+}
+.trail-history,
+.trail-private {
+  padding: 7px 10px;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--hi);
+  border-radius: 10px;
+}
+.trail-search {
+  margin: 0 15px 11px;
+  padding: 0 11px;
+  background: var(--base);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  height: 36px;
+}
+.trail-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--highlight);
+}
+.trail-search input {
+  color: var(--ink);
+  flex: 1;
+  height: 100%;
+}
+.trail-search .icon {
+  margin-right: -6px;
+  height: 26px;
+  width: 26px;
+}
+.trail-panel > small {
+  margin: 0 17px 9px;
+}
+.trail-scroll {
+  margin: 0 8px 8px;
+  position: relative;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+.trail-row {
+  display: flex;
+  width: 100%;
+  height: var(--visit-height);
+  justify-content: flex-start;
+  padding: 0 9px;
+  gap: 10px;
+  text-align: left;
+  border-radius: 11px;
+}
+.trail-row[aria-selected='true']:enabled {
+  background-color: var(--highlight);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 23%, transparent);
+}
+.trail-track {
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+  justify-items: center;
+  width: 12px;
+  height: 100%;
+  flex: none;
+}
+.trail-track::before,
+.trail-track::after {
+  content: '';
+  width: 1px;
+  background: var(--edge);
+}
+.trail-row:first-child .trail-track::before,
+.trail-row:last-child .trail-track::after {
+  visibility: hidden;
+}
+.trail-track i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+.trail-row[data-current='true'] .trail-track i {
+  width: 10px;
+  height: 10px;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--highlight);
+}
+.trail-site {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--hi);
+  color: var(--muted);
+}
+.trail-label {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+.trail-label > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trail-label bdi {
+  font-weight: 700;
+}
+.trail-label small {
+  font-weight: 500;
+  font-size: 11.5px;
+}
+.trail-position {
+  flex: none;
+  text-align: center;
+  min-width: 72px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+.trail-row[data-current='true'] .trail-position {
+  color: var(--accent);
+  background: var(--highlight);
+}
+.trail-row[data-hover='true'] .trail-position {
+  visibility: hidden;
+}
+.trail-quick {
+  position: absolute;
+  right: 9px;
+  height: var(--visit-height);
+  gap: 5px;
+}
+.trail-quick .icon {
+  background: var(--card);
+  border: 1px solid var(--edge);
+}
+.trail-quick .icon:enabled:hover {
+  background: var(--accent);
+  color: var(--contrast);
+}
+.trail-empty {
+  display: grid;
+  justify-items: center;
+  padding: 32px 12px;
+  gap: 4px;
+}
+.trail-empty svg {
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
+  margin-bottom: 5px;
+}
+.trail-foot {
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--base) 42%, transparent);
+  border-top: 1px solid var(--line);
+}
+.trail-foot button {
+  flex: 1;
+  gap: 7px;
+  padding: 9px;
+  background: var(--hi);
+  font-size: 12px;
+}
+.trail-foot button:enabled:hover {
+  background-color: var(--edge);
+}
+.trail-foot .trail-branch {
+  flex: 1.25;
+  background: var(--highlight);
+  color: var(--accent);
+}
+.trail-foot .trail-branch:enabled:hover {
+  background: var(--accent);
+  color: var(--contrast);
+}
+.trail-foot small {
+  margin-top: 9px;
+  justify-content: center;
+}
+@media (max-height: 640px) {
+  .dialog.trail-panel {
+    --visit-height: 49px;
+  }
+  .trail-head,
+  .trail-foot {
+    padding-block: 9px;
+  }
+  .trail-foot small {
+    margin-top: 6px;
+  }
+}

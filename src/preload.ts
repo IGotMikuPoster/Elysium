@@ -25,6 +25,7 @@ const bridge: Bridge = {
       return { error: 'This picture could not be prepared. Choose a different still image.' }
     }
   },
+  trail: (id, request) => ipcRenderer.invoke('trail', id, request),
   toolbar: (id, value) => ipcRenderer.invoke('toolbar', id, value),
   engines: (id, request) => ipcRenderer.invoke('engines', id, request),
   themes: (space, request) => ipcRenderer.invoke('themes', space, request),

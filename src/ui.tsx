@@ -1,8 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  ArrowLeft,
-  ArrowRight,
   Bookmark,
   BookOpen,
   Check,
@@ -30,6 +28,7 @@ import {
 import { splitToolbar } from './toolbar-model.ts'
 import { BookmarkBar } from './bookmark-bar.tsx'
 import { ToolbarButtons } from './toolbar-buttons.tsx'
+import { NavigationButton } from './navigation-button.tsx'
 import { FullscreenBar } from './fullscreen-bar.tsx'
 import { themeProps } from './theme-style.tsx'
 import { builtins, engineFor } from './search-engines.ts'
@@ -75,16 +74,8 @@ function Address({ tab, state, tools }: { tab: Tab; state: State; tools: ReturnT
         panel('toolbar')
       }}
     >
-      <IconButton title="Back (Alt + Left)" disabled={!tab.url} onClick={() => send({ type: 'back' })}>
-        <ArrowLeft />
-      </IconButton>
-      <IconButton
-        title="Forward (Alt + Right)"
-        disabled={!tab.forward}
-        onClick={() => send({ type: 'forward' })}
-      >
-        <ArrowRight />
-      </IconButton>
+      <NavigationButton direction="back" tab={tab} />
+      <NavigationButton direction="forward" tab={tab} />
       <IconButton
         title={tab.loading ? 'Stop' : 'Reload (Ctrl + R)'}
         disabled={!tab.url}
@@ -243,7 +234,7 @@ function Home({
   return (
     <main
       hidden={state.panel === 'engines'}
-      inert={state.panel === 'bar'}
+      inert={state.panel === 'bar' || state.panel === 'trail'}
       className={wallpaper ? 'home has-wallpaper' : 'home'}
       data-align={wallpaper?.settings.align}
     >
@@ -555,18 +546,20 @@ function Browser() {
         <div className="surface">
           {state.panel === 'find' && <Find state={state} key={state.active} />}
           {split && !covered && <SplitView width={rail.content} split={split} state={state} />}
-          {!split && !tab.url && (!covered || state.panel === 'engines' || state.panel === 'bar') && (
-            <Home
-              state={state}
-              privateMode={state.space === 'private'}
-              key={tab.id}
-              prefs={state.prefs}
-              shortcut={(id) => {
-                setIndex(id)
-                panel('shortcut')
-              }}
-            />
-          )}
+          {!split &&
+            !tab.url &&
+            (!covered || state.panel === 'engines' || state.panel === 'bar' || state.panel === 'trail') && (
+              <Home
+                state={state}
+                privateMode={state.space === 'private'}
+                key={tab.id}
+                prefs={state.prefs}
+                shortcut={(id) => {
+                  setIndex(id)
+                  panel('shortcut')
+                }}
+              />
+            )}
           {!split && tab.error && !covered && (
             <div className="error">
               <TriangleAlert />

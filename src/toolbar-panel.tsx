@@ -37,6 +37,7 @@ const presetIcons = [LayoutPanelTop, Focus, BookOpen, AudioLines]
 const keywords: Partial<Record<ToolbarItem, string>> = {
   capture: 'screenshot snapshot',
   commands: 'command palette',
+  trail: 'forward back navigation branch',
   engines: 'keyword alias',
   media: 'audio video music playback',
   memory: 'sleep tabs',

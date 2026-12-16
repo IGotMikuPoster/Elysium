@@ -49,6 +49,11 @@ export class TabSleep {
     return info
   }
 
+  // Duplicating or reopening a sleeping tab should leave the source asleep.
+  savedHistory(page: Page) {
+    return this.activity.get(page)?.saved?.history
+  }
+
   revision(page: Page) {
     return this.info(page).revision
   }

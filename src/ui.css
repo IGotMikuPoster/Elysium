@@ -2002,3 +2002,8 @@ code {
 .home[inert] + .is-menu {
   background: color-mix(in srgb, var(--base) 42%, transparent);
 }
+
+.nav-step[aria-disabled='true'] {
+  opacity: 0.33;
+  cursor: default;
+}
