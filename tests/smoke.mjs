@@ -150,6 +150,7 @@ try {
   await click('History (Ctrl + H)')
   await wait(host + '/two')
   await button('Clear session list')
+  await button('Clear this Space')
   await wait('No pages visited this session')
   await key('Escape')
   console.log('Local browsing, navigation, find, bookmarks, tabs and history passed')

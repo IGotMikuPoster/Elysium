@@ -5,7 +5,6 @@ import {
   BookOpen,
   LibraryBig,
   Check,
-  Clock3,
   Columns2,
   History,
   KeyRound,
@@ -24,6 +23,7 @@ import {
 } from 'lucide-react'
 import { engines, siteURL, themes, type Panel, type Preferences, type State, type Tab } from './shared.ts'
 import { IconButton, SiteIcon, panel, send } from './common.tsx'
+import { HistoryPanel } from './history-panel.tsx'
 import { Downloads } from './downloads.tsx'
 import { GroupPanel } from './group-panel.tsx'
 import { Bookmarks } from './bookmarks.tsx'
@@ -264,25 +264,23 @@ function EditShortcut({ prefs, index }: { prefs: Preferences; index: number }) {
   )
 }
 
-export function Library({ state, type }: { state: State; type: 'history' | 'tabs' }) {
+function TabList({ state }: { state: State }) {
   const [q, setQ] = useState('')
-  const entries = type === 'tabs' ? state.tabs : state.history
-  const hits = entries.filter((item) => {
-    const group = 'group' in item ? state.tabGroups.find((g) => g.id === item.group)?.name : ''
+  const hits = state.tabs.filter((item) => {
+    const group = state.tabGroups.find((g) => g.id === item.group)?.name
     return [item.title, item.url, group].join(' ').toLowerCase().includes(q.toLowerCase())
   })
-  function open(item: (typeof entries)[number]) {
-    if ('id' in item) send({ type: 'select', id: Number(item.id) })
-    else send({ type: 'navigate', value: item.url })
+  function open(item: Tab) {
+    send({ type: 'select', id: item.id })
   }
   return (
     <div className="stack">
       <input
         className="field"
-        placeholder={'Search ' + type}
+        placeholder="Search tabs"
         autoFocus
         value={q}
-        aria-label={'Search ' + type}
+        aria-label="Search tabs"
         onChange={(event) => setQ(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Enter' && hits[0]) open(hits[0])
@@ -290,7 +288,7 @@ export function Library({ state, type }: { state: State; type: 'history' | 'tabs
       />
       <div className="results">
         {hits.map((item) => (
-          <div key={'id' in item ? Number(item.id) : item.url} className="line row">
+          <div key={item.id} className="line row">
             <button className="list-link" onClick={() => open(item)}>
               <SiteIcon url={item.url} />
               <span className="grow">
@@ -298,32 +296,23 @@ export function Library({ state, type }: { state: State; type: 'history' | 'tabs
                 <small>{item.url}</small>
               </span>
             </button>
-            {'id' in item && item.id === state.active && <Check />}
-            {'id' in item && (
-              <IconButton title="Close tab" onClick={() => send({ type: 'close', id: Number(item.id) })}>
-                <X />
-              </IconButton>
-            )}
+            {item.id === state.active && <Check />}
+            <IconButton title="Close tab" onClick={() => send({ type: 'close', id: item.id })}>
+              <X />
+            </IconButton>
           </div>
         ))}
         {!hits.length && (
           <div className="empty">
-            {type === 'history' ? <Clock3 /> : <Search />}
-            {q ? 'No matches' : 'No pages visited this session'}
+            <Search />
+            No matches
           </div>
         )}
       </div>
-      {type === 'history' && entries.length > 0 && (
-        <button className="secondary" onClick={() => send({ type: 'clearHistory' })}>
-          Clear session list
-        </button>
-      )}
-      {type === 'tabs' && (
-        <button className="secondary" onClick={() => send({ type: 'new' })}>
-          <Plus />
-          New tab
-        </button>
-      )}
+      <button className="secondary" onClick={() => send({ type: 'new' })}>
+        <Plus />
+        New tab
+      </button>
     </div>
   )
 }
@@ -392,9 +381,10 @@ export function Panels({ state, tab, index }: { state: State; tab: Tab; index: n
   if (type === 'reader' || type === 'readingList') return <ReaderPanel state={state} />
   if (type === 'groups') return <GroupPanel state={state} />
   if (type === 'bookmarks') return <Bookmarks state={state} />
+  if (type === 'history') return <HistoryPanel state={state} />
   if (type === 'downloads') return <Downloads state={state} />
   if (type === 'commands') return <Commands state={state} active={tab} items={items} />
-  if (type === 'tabs') return <TabCanvas state={state} list={<Library state={state} type="tabs" />} />
+  if (type === 'tabs') return <TabCanvas state={state} list={<TabList state={state} />} />
   const [title, Icon] =
     type === 'menu'
       ? ['', Plus]
@@ -435,9 +425,7 @@ export function Panels({ state, tab, index }: { state: State; tab: Tab; index: n
             <Themes prefs={state.prefs} space={state.space} />
           ) : type === 'shortcut' ? (
             <EditShortcut prefs={state.prefs} index={index} />
-          ) : (
-            <Library state={state} type={type} />
-          )}
+          ) : null}
         </section>
       )}
     </div>

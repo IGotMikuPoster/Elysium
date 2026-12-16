@@ -12,6 +12,14 @@ export type SpaceIcon = (typeof spaceIcons)[number]
 export type SpaceMeta = { id: string; name: string; icon: SpaceIcon; theme: Theme }
 export type SpaceSummary = SpaceMeta & { count: number; playing: boolean }
 export type Link = { title: string; url: string }
+export type Visit = Link & { id: string; time: number; count: number }
+export type ClosedTab = Visit & { pinned: boolean; muted: boolean; groupName?: string }
+export type HistoryDays = 0 | 7 | 30 | 90
+export type HistoryRequest =
+  | { type: 'setDays'; days: HistoryDays }
+  | { type: 'remove'; ids: string[] }
+  | { type: 'undo' | 'clear' | 'discard' }
+export type HistoryResult = { error?: string; message?: string }
 export type Bookmark = Link & { folder?: string[]; favorite?: boolean; note?: string }
 export type BookmarkLibrary = { bookmarks: Bookmark[]; bookmarkFolders: string[][] }
 export type BookmarkEdit =
@@ -255,14 +263,22 @@ export type State = {
   panel: Panel | null
   maximized: boolean
   prefs: Preferences
-  history: Link[]
+  history: Visit[]
+  recentlyClosed: ClosedTab[]
+  historyDays: HistoryDays
+  historyAvailable: boolean
+  historyProblem: string
+  historyPaused: boolean
+  historyUndo: boolean
+  reuseHistory?: boolean
   downloads: Download[]
   downloadCount: number
   vault: VaultStatus
   matches: string
 }
-export type SearchData = Pick<State, 'otherTabs' | 'history'> & { bookmarks?: Bookmark[] }
+export type SearchData = Pick<State, 'otherTabs'> & { history: Link[]; bookmarks?: Bookmark[] }
 export type Command =
+  | { type: 'closedTab'; space: string; action: 'restore' | 'forget'; id: string }
   | { type: 'tabLayout'; space: string; value: TabLayout }
   | { type: 'railWidth'; space: string; width: number | null; commit?: boolean }
   | { type: 'manageGroup'; id: string }
@@ -283,7 +299,6 @@ export type Command =
         | 'minimize'
         | 'maximize'
         | 'quit'
-        | 'clearHistory'
         | 'clearData'
         | 'focusPage'
         | 'swap'
@@ -331,6 +346,7 @@ export type VaultResult = { error?: string; entries?: Login[]; password?: string
 export type Signal = { type: 'location' | 'filterTabs' } | { type: 'message'; text: string }
 export interface Bridge {
   state(): Promise<State>
+  history(space: string, request: HistoryRequest): Promise<HistoryResult>
   tabGroups(space: string, request: GroupChange): Promise<GroupResult>
   bookmarks(request: BookmarkRequest): Promise<BookmarkResult>
   reading(request: ReadingRequest): Promise<ReadingResult>

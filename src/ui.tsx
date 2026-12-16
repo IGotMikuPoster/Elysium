@@ -150,7 +150,10 @@ function Address({ tab, state }: { tab: Tab; state: State }) {
       <IconButton title="Bookmarks (Ctrl + B)" onClick={() => panel('bookmarks')}>
         <Bookmark />
       </IconButton>
-      <IconButton title="History (Ctrl + H)" onClick={() => panel('history')}>
+      <IconButton
+        title="History (Ctrl + H)"
+        onClick={() => panel(state.panel === 'history' ? null : 'history')}
+      >
         <History />
       </IconButton>
       <IconButton
@@ -414,10 +417,11 @@ function Browser() {
   useEffect(() => {
     const stop = window.elysium.onState((next) =>
       setState((previous) => {
-        if (!next.reuseBookmarks || previous?.space !== next.space || previous.panel !== next.panel)
-          return next
+        if (previous?.space !== next.space || previous.panel !== next.panel) return next
+        const history = next.reuseHistory ? previous.history : next.history
+        if (!next.reuseBookmarks) return next.reuseHistory ? { ...next, history } : next
         const { bookmarks, bookmarkFolders } = previous.prefs
-        return { ...next, prefs: { ...next.prefs, bookmarks, bookmarkFolders } }
+        return { ...next, history, prefs: { ...next.prefs, bookmarks, bookmarkFolders } }
       }),
     )
     let timer: ReturnType<typeof setTimeout>

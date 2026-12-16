@@ -34,6 +34,14 @@ Regular Spaces share tab layout, sidebar position, width and compact mode in pla
 
 Group names and tab membership stay in memory unless you enable session restore. **Group by site** compares the hostnames of open tabs locally. Collapsing a group hides the tabs from the strip and allows loaded sites to keep running. Saving a group to bookmarks creates an ordinary bookmark folder in the current library. In a regular Space this saves the folder name and links in plain text, even if session restore is off.
 
+## History and recently closed tabs
+
+By default, each regular Space keeps its timeline in memory for the current session. **Keep history** lets you save 7, 30 or 90 local calendar days, including today. Enabling this also saves existing entries within that period. Each Space has room for 2,000 daily entries or two million characters of addresses, titles and identifiers, whichever limit is reached first. Expired entries are pruned on load, on new visits and when a new day is detected while running. An expired file can remain on disk until Elysium next runs.
+
+Each opted-in Space uses a separate `history-<space>.bin` file protected by [Electron’s asynchronous safeStorage API on Windows](https://www.electronjs.org/docs/latest/api/safe-storage). An app running under your Windows account may also be able to read it. This file is independent of the password vault and saved tab session. It includes the retention period, Space and entry identifiers, titles, full URLs, most recent visit times and daily visit counts. URLs can contain search terms and private links. Elysium batches writes and flushes on normal shutdown. If it cannot read a file, it leaves that file alone and records new visits in memory. Restart to retry or explicitly discard the unreadable copy in History.
+
+**Recently closed** keeps up to 20 pages per Space in memory. Removing a visit leaves the recently closed list alone, and forgetting a closed tab leaves its visits in history. Clearing the whole Space’s history clears both lists. Switching to **Session only** clears both lists and removes the saved file. Merging a Space discards its history. Open pages, their Back and Forward lists, saved tab sessions, bookmarks, downloads and site data remain separate. Restoring a tab can record a new visit. The History panel shows no Private visits or closed tabs. **Ctrl + Shift + T** still works within an active Private session.
+
 ## Reader and offline copies
 
 Reader extracts a text snapshot on request from the active page’s main frame. It builds a separate document without scripts, forms, editable fields, images or embedded frames, then runs [Mozilla Readability](https://github.com/mozilla/readability). The main process validates the result and the source URL. The interface renders typed text blocks and web links. The original page remains open in the background and can continue making requests.
@@ -73,8 +81,8 @@ Address bar and new tab suggestions use local data. Entering text does not reque
 ## Other local data
 
 - The app profile is under Electron’s user data directory, normally `%APPDATA%\Elysium`. Preferences, shortcuts and bookmarks are ordinary JSON outside the vault. Bookmarking a URL also saves its query string.
-- Each Space keeps recently closed tabs in memory. Regular Spaces also keep history lists in memory. Chromium stores regular site data, cookies and caches on disk.
-- **Menu → Clear browsing data** closes tabs across all Spaces, ends Private and clears site data, saved tabs and session lists after confirmation. It leaves bookmarks, offline articles, preferences, the password vault and downloaded files intact.
+- Chromium stores regular site data, cookies and caches on disk, including when history is set to **Session only**.
+- **Menu → Clear browsing data** closes tabs across all Spaces, ends Private and clears site data, saved tabs, saved history and session lists after confirmation. It resets history to **Session only** for all Spaces. It leaves bookmarks, offline articles, other preferences, the password vault and downloaded files intact.
 - The packaged executable uses an ASAR integrity hash. Archive integrity checks cannot establish the identity of the publisher. There is no code signing or automatic update service. Keep Electron and the build dependencies current.
 
 ## References

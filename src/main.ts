@@ -15,6 +15,8 @@ import {
 import { join } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
+import { BrowsingHistory } from './history.ts'
+import { recentLinks } from './history-model.ts'
 import { DownloadManager } from './download-manager.ts'
 import { BookmarkManager } from './bookmark-manager.ts'
 import { Tabs } from './tabs.ts'
@@ -47,6 +49,8 @@ import {
   type GroupChange,
   type GroupIntent,
   type GroupResult,
+  type HistoryRequest,
+  type HistoryResult,
   type VaultCommand,
 } from './shared.ts'
 
@@ -115,6 +119,11 @@ async function start() {
         unprotect: async (data) => (await safeStorage.decryptStringAsync(data)).result,
       }
     : null
+  let ready = false
+  const history = new BrowsingHistory(dir, protector, (text) => {
+    if (ready && !tabs.privateMode) message(text)
+  })
+  await history.load(catalog.spaces)
   const shelf = protector
     ? new Shelf(dir, protector, () => message('Could not save reading progress.'))
     : null
@@ -142,7 +151,6 @@ async function start() {
   let groupIntent: GroupIntent | undefined
   let previewWidth: { space: string; width: number } | undefined
   let suggestions: { id: number; height: number } | undefined
-  let ready = false
   let closing = false
   let confirmingQuit = false
   let quitConfirmed = false
@@ -188,12 +196,19 @@ async function start() {
   function current(): Environment {
     return tabs.privateMode ? temporary! : regular
   }
-  const tabs = new Tabs(win, current, endPrivate, update, shortcut, () => {
+  const tabs = new Tabs(win, history, current, endPrivate, update, shortcut, () => {
     if (panel === 'find') {
       tabs.find('')
       panel = null
     }
   })
+  function refreshHistory() {
+    if (ready && !closing && history.refresh()) sendState()
+  }
+  const expiry = setInterval(refreshHistory, 60_000)
+  expiry.unref()
+  powerMonitor.on('resume', refreshHistory)
+  win.on('focus', refreshHistory)
   win.on('resize', layout)
   win.on('maximize', update)
   win.on('unmaximize', update)
@@ -242,10 +257,10 @@ async function start() {
     regular.downloads.dispose()
     temporary?.downloads.dispose()
     vault.lock()
-    const writes: Promise<void>[] = []
+    clearInterval(expiry)
+    const writes: Promise<void>[] = [history.close()]
     if (catalog.restore && protector && !restorePaused) writes.push(sessions.flush(tabs.layouts()))
     if (shelf) writes.push(shelf.flush())
-    if (!writes.length) return tabs.destroy()
     event.preventDefault()
     void Promise.allSettled(writes).then(() => {
       tabs.destroy()
@@ -263,6 +278,7 @@ async function start() {
 
   // Page titles, network counters and downloads can change many times a second.
   // Keep the last immutable library snapshot while the same panel stays open.
+  let sentHistory: { space: string; panel: Panel; entries: State['history'] } | undefined
   let sentLibrary:
     (Pick<Preferences, 'bookmarks' | 'bookmarkFolders'> & { space: string; panel: Panel }) | undefined
   function tabLayout() {
@@ -271,7 +287,9 @@ async function start() {
   }
   function state(full = false): State {
     const { prefs, blocker, downloads } = current()
+    const { history: visits, ...historyState } = history.snapshot(tabs.space.id)
     return {
+      ...historyState,
       spaces: tabs.summaries(),
       space: tabs.space.id,
       restoreAvailable: !!protector,
@@ -300,7 +318,8 @@ async function start() {
       panel,
       downloads: full || panel === 'downloads' ? downloads.items : [],
       downloadCount: downloads.activeCount,
-      history: panel === 'history' || panel === 'commands' ? tabs.history : [],
+      history: panel === 'history' || panel === 'commands' ? visits : [],
+      recentlyClosed: panel === 'history' ? tabs.recent() : [],
       vault: vault.status,
       matches: tabs.matches,
     }
@@ -332,6 +351,16 @@ async function start() {
   }
   function sendState() {
     const next = state()
+    if (panel === 'history' || panel === 'commands') {
+      if (
+        sentHistory?.panel === panel &&
+        sentHistory.space === next.space &&
+        sentHistory.entries === next.history
+      ) {
+        next.reuseHistory = true
+        next.history = []
+      } else sentHistory = { space: next.space, panel, entries: next.history }
+    } else sentHistory = undefined
     if (panel === 'bookmarks' || panel === 'commands') {
       const { bookmarks, bookmarkFolders } = current().prefs
       if (
@@ -361,6 +390,7 @@ async function start() {
     if (next === 'find' && (tabs.active.home || tabs.active.error)) return
     const previous = panel
     if (previous !== next) {
+      if (previous === 'history') history.dismiss()
       if (previous === 'bookmarks') {
         regular.manager.dismiss()
         temporary?.manager.dismiss()
@@ -458,9 +488,31 @@ async function start() {
     if (panel) changePanel(null, false)
     const bookmarks = current().prefs.bookmarks
     if (tabs.privateMode) return { otherTabs: [], history: [], bookmarks }
-    return { otherTabs: tabs.otherTabs(), history: tabs.history, bookmarks }
+    return {
+      otherTabs: tabs.otherTabs(),
+      history: recentLinks(history.snapshot(tabs.space.id).history),
+      bookmarks,
+    }
   })
   ipcMain.handle('state', (event) => (trusted(event) ? state(true) : null))
+  ipcMain.handle('history', async (event, space: string, request: HistoryRequest): Promise<HistoryResult> => {
+    if (
+      !trusted(event) ||
+      closing ||
+      tabs.privateMode ||
+      panel !== 'history' ||
+      space !== tabs.space.id ||
+      !request
+    )
+      return { error: 'Open history in this Space first.' }
+    const result = await history.edit(space, request)
+    if (!result.error && (request.type === 'clear' || (request.type === 'setDays' && request.days === 0))) {
+      tabs.clearClosed(space)
+      regular.blocker.resetCounts()
+    }
+    if (!closing && ready) sendState()
+    return result
+  })
   ipcMain.handle('tabGroups', (event, space: string, request: GroupChange): GroupResult => {
     if (!trusted(event) || closing || space !== tabs.space.id || !request)
       return { error: 'Open the current Space first.' }
@@ -596,7 +648,7 @@ async function start() {
       title: 'Clear browsing data',
       message: 'Close tabs in every Space and clear site data?',
       detail:
-        'Clears cookies, cache, site storage, saved tabs and session lists. You will be signed out of websites. Bookmarks, offline articles, saved passwords and downloaded files will stay on this device.',
+        'Clears cookies, cache, site storage, saved tabs and all Spaces’ browsing history. Resets history to session only. You will be signed out of websites. Bookmarks, offline articles, saved passwords and downloaded files will stay on this device.',
       buttons: ['Cancel', 'Clear data'],
       defaultId: 0,
       cancelId: 0,
@@ -605,6 +657,7 @@ async function start() {
     if (pendingCount()) return message('Wait for your downloads to finish first.')
     changePanel(null)
     endPrivate()
+    const historyCleared = history.clearAll()
     tabs.reset()
     restorePaused = false
     sessions.forget()
@@ -613,7 +666,9 @@ async function start() {
     update()
     try {
       await Promise.all([web.clearData(), web.clearAuthCache()])
-      message(restoreError || 'Site data cleared.')
+      message(
+        !historyCleared ? 'Could not remove all saved history files.' : restoreError || 'Site data cleared.',
+      )
     } catch {
       message('Could not clear all site data.')
     }
@@ -723,6 +778,8 @@ async function start() {
         if (panel !== 'spaces') return
         const index = catalog.spaces.findIndex((space) => space.id === cmd.space)
         if (index < 1) return
+        if (!history.drop(cmd.space))
+          return message('Could not remove this Space’s history. The Space was kept.')
         catalog.spaces.splice(index, 1)
         if (catalog.current === cmd.space) catalog.current = catalog.spaces[0].id
         tabs.removeSpace(cmd.space)
@@ -898,13 +955,23 @@ async function start() {
         if (result.error || result.message) message(result.error || result.message!)
         return
       }
+      case 'closedTab': {
+        if (
+          panel !== 'history' ||
+          tabs.privateMode ||
+          cmd.space !== tabs.space.id ||
+          !tabs.closed.some((row) => row.id === cmd.id)
+        )
+          return
+        if (cmd.action === 'forget') tabs.takeClosed(cmd.id, false)
+        if (cmd.action === 'restore') {
+          changePanel(null, false)
+          tabs.takeClosed(cmd.id, true)
+        }
+        return
+      }
       case 'clearData':
         if (panel === 'menu' && !tabs.privateMode) void clearData()
-        return
-      case 'clearHistory':
-        tabs.clearHistory()
-        blocker.resetCounts()
-        update()
         return
       case 'download':
         if (panel === 'downloads' && win.isFocused()) void downloads.action(cmd.action, cmd.id)
@@ -1036,7 +1103,7 @@ async function start() {
     )
       return
     if (
-      (panel === 'bookmarks' || panel === 'groups') &&
+      (panel === 'bookmarks' || panel === 'groups' || panel === 'history') &&
       (key === 'escape' || (control && ['f', 'z'].includes(key)))
     )
       return

@@ -1,0 +1,462 @@
+.dialog.history-panel {
+  width: min(1010px, 95vw);
+  height: min(714px, calc(100vh - 128px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+.history-panel header {
+  margin: 0;
+  padding: 20px 21px 20px 25px;
+  border-bottom: 1px solid var(--line);
+  gap: 14px;
+}
+.hist-mark {
+  width: 45px;
+  height: 45px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--highlight);
+  color: var(--accent);
+}
+.hist-mark svg {
+  width: 24px;
+  height: 24px;
+}
+.hist-title {
+  min-width: 0;
+  flex: 1;
+}
+.hist-title small,
+.hist-link strong,
+.hist-link small,
+.hist-body aside bdi {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hist-title h2 {
+  font-size: 21px;
+  line-height: 1.28;
+}
+.hist-title small {
+  font-size: 12px;
+  margin-top: 1px;
+}
+.hist-search,
+.hist-body,
+.hist-actions,
+.history-row,
+.closed-row,
+.hist-buttons,
+.hist-footer,
+.hist-notice {
+  display: flex;
+  align-items: center;
+}
+.hist-search {
+  height: 40px;
+  border-radius: 12px;
+  gap: 9px;
+  border: 1px solid var(--line);
+  background: var(--base);
+  color: var(--muted);
+  padding: 0 10px 0 13px;
+  width: min(39%, 365px);
+  font-size: 13px;
+}
+.hist-search input {
+  flex: 1;
+  height: 100%;
+  color: var(--ink);
+}
+.hist-search:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 72%, transparent);
+}
+.hist-search svg {
+  width: 16px;
+  height: 16px;
+}
+.hist-search kbd {
+  font-size: 10px;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.hist-search .icon {
+  width: 26px;
+  height: 26px;
+}
+.history-panel header > .icon {
+  margin: 0;
+}
+.history-panel select {
+  width: 146px;
+  height: 40px;
+  padding-block: 5px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.hist-body {
+  align-items: stretch;
+  flex: 1;
+  min-height: 0;
+}
+.hist-body aside {
+  width: clamp(182px, 22%, 224px);
+  flex: none;
+  padding: 21px 12px;
+  background: var(--chrome);
+  border-right: 1px solid var(--line);
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+.hist-body h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 750;
+}
+.hist-body aside h3 {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 0 10px 12px;
+}
+.hist-body aside button {
+  width: 100%;
+  justify-content: start;
+  font-size: 12px;
+  height: 38px;
+  padding-inline: 10px;
+  margin-bottom: 3px;
+  color: var(--muted);
+}
+.hist-body aside button svg {
+  width: 16px;
+  height: 16px;
+}
+.hist-body aside button span {
+  color: var(--muted);
+  margin-left: auto;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.hist-body aside button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--highlight);
+}
+.hist-body aside button[aria-pressed='true'] span {
+  color: var(--accent);
+}
+.hist-body aside > button:first-of-type {
+  margin-bottom: 10px;
+}
+.hist-body aside nav {
+  padding-bottom: 10px;
+  margin-bottom: 17px;
+  border-bottom: 1px solid var(--line);
+}
+.hist-body aside h3 {
+  display: flex;
+  justify-content: space-between;
+}
+.hist-body aside h3 span {
+  font-weight: 550;
+}
+.hist-body aside > button[aria-pressed='true'] {
+  background: var(--hi);
+  color: var(--ink);
+}
+.hist-buttons > svg {
+  margin-right: 6px;
+  color: var(--muted);
+}
+.hist-buttons .hist-repeat {
+  max-width: 100px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-right: 8px;
+}
+.hist-actions > svg {
+  width: 15px;
+  height: 15px;
+  color: var(--accent);
+}
+.hist-main {
+  min-width: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.hist-actions {
+  flex: none;
+  height: 49px;
+  padding: 0 23px;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.hist-actions button,
+.hist-footer button,
+.hist-notice button,
+.hist-empty button {
+  padding: 7px 10px;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--accent);
+}
+.hist-actions button svg,
+.hist-footer svg {
+  width: 16px;
+  height: 16px;
+}
+.history-panel input[type='checkbox'] {
+  appearance: auto;
+  accent-color: var(--accent);
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  flex: none;
+  opacity: 0.75;
+}
+.history-panel input[type='checkbox']::after {
+  display: none;
+}
+.history-panel input[type='checkbox']:checked {
+  opacity: 1;
+}
+.history-panel input[type='checkbox']:focus-visible {
+  outline-offset: 2px;
+}
+.hist-list {
+  flex: 1;
+  scrollbar-width: thin;
+  padding: 0 13px 10px;
+  scrollbar-color: var(--edge) transparent;
+  overflow: auto;
+  scroll-padding: 6px;
+}
+.hist-list h3 {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 18px 10px 8px;
+  color: var(--accent);
+  font-size: 14px;
+}
+.hist-list h3 small {
+  font-size: 11px;
+  font-weight: 550;
+}
+.history-row,
+.closed-row {
+  gap: 12px;
+  padding: 4px 7px 4px 10px;
+  border-radius: 12px;
+}
+.closed-row:hover,
+.closed-row:focus-within,
+.history-row:hover,
+.history-row:focus-within {
+  background: var(--hi);
+}
+.history-row:is(.hist-focus, .hist-picked) {
+  background: var(--highlight);
+}
+.closed-row.hist-focus,
+.history-row.hist-focus {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.closed-row time,
+.history-row time {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.hist-link {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 6px 5px;
+  gap: 13px;
+}
+.hist-link svg {
+  width: 19px;
+  height: 19px;
+  color: var(--muted);
+}
+.hist-link:not(:disabled):hover {
+  background: none;
+}
+.hist-link span {
+  min-width: 0;
+}
+.hist-link strong {
+  font-size: 13px;
+  font-weight: 650;
+}
+.hist-link small {
+  font-size: 11.5px;
+  font-weight: 500;
+  margin-top: 3px;
+}
+.hist-repeat {
+  font-size: 11px;
+  color: var(--accent);
+  background: var(--highlight);
+  padding: 3px 8px;
+  border-radius: 7px;
+}
+.hist-buttons .icon {
+  height: 29px;
+  width: 29px;
+  color: var(--muted);
+}
+.hist-buttons svg {
+  width: 15px;
+  height: 15px;
+}
+.hist-buttons .icon:last-child:hover {
+  color: #eb7194;
+}
+.hist-more {
+  display: flex;
+  margin: 12px auto;
+}
+.hist-footer {
+  gap: 10px;
+  padding: 13px 20px 13px 26px;
+  font-size: 12px;
+  border-top: 1px solid var(--line);
+}
+.hist-footer > svg {
+  color: var(--accent);
+}
+.hist-footer label {
+  font-weight: 650;
+}
+.hist-footer select {
+  height: 34px;
+  width: 140px;
+}
+.hist-footer button {
+  color: var(--muted);
+}
+.hist-footer small {
+  font-size: 11.5px;
+}
+.hist-empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.hist-empty > svg {
+  width: 34px;
+  height: 34px;
+  margin-bottom: 7px;
+  color: var(--accent);
+}
+.hist-empty strong {
+  color: var(--ink);
+  font-size: 16px;
+}
+.history-panel.hist-private {
+  width: min(490px, 90vw);
+  height: 320px;
+}
+.hist-notice {
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--highlight);
+  padding: 6px 24px;
+  font-size: 12px;
+  justify-content: space-between;
+}
+.hist-notice button {
+  flex: none;
+}
+.history-confirm {
+  padding: 23px 24px;
+  overflow: auto;
+}
+.history-confirm p {
+  margin: 14px 0 21px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+@media (max-width: 900px) {
+  .hist-body aside {
+    padding-inline: 7px;
+  }
+  .hist-body aside button {
+    gap: 6px;
+    padding-inline: 8px;
+  }
+  .hist-list {
+    padding-inline: 8px;
+  }
+  .hist-actions {
+    padding-inline: 18px;
+    gap: 8px;
+  }
+  .hist-buttons .icon {
+    width: 26px;
+    height: 28px;
+  }
+  .history-row {
+    gap: 8px;
+  }
+  .hist-link {
+    padding-inline: 1px;
+    gap: 9px;
+  }
+  .hist-repeat {
+    padding-inline: 5px;
+  }
+  .hist-search kbd {
+    display: none;
+  }
+}
+@media (max-height: 680px) {
+  .history-panel header {
+    padding-block: 11px;
+  }
+  .hist-body aside {
+    padding-block: 13px;
+  }
+  .hist-body aside h3 {
+    margin-bottom: 6px;
+  }
+  .hist-body aside button {
+    height: 32px;
+  }
+  .hist-list h3 {
+    padding-block: 10px 4px;
+  }
+  .hist-actions {
+    height: 40px;
+  }
+  .hist-footer {
+    padding-block: 8px;
+  }
+  .hist-link {
+    padding-block: 3px;
+  }
+  .hist-notice {
+    padding: 3px 16px;
+  }
+}

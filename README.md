@@ -4,7 +4,24 @@ A Windows desktop browser with themed Spaces, vertical tabs, tab groups, a zooma
 
 ![Vertical tabs with three pins, two color groups and the Amethyst new tab page](docs/vertical-tabs.png)
 
-## New in Elysium 0.9.0
+## New in Elysium 0.10.0
+
+**History** · Press **Ctrl + H** to see a timeline for the current Space. Repeated visits to the same address on one day share a row with a visit count and the latest time. The sidebar counts visits across the whole list.
+
+![History showing two days of visits, the sites sidebar, a repeated visit and the optional 30-day setting](docs/history.png)
+
+- **Find a page** by typing words from its title or address. Choose a day or time range, then select a site in the sidebar. The filter icon on any row narrows the list to that exact host. Searches run locally.
+- **Open a result** by clicking its title or using Up, Down and Enter in the search box. **Alt + Enter** opens a new tab. **Shift + Enter** opens split view. You can also search the current Space’s history from the address bar with `@history`.
+- **Remove visits** with the × button or select several rows. The checkbox at the top selects all matching entries, including ones below **Show more**. **Undo** restores the latest removal until the next visit, edit, panel close or change of day.
+- **Recover a tab** in **Recently closed**. Search and reopen any of the last 20 closed pages in this Space. Elysium restores the pin, mute and group settings, even if you reopen grouped tabs in a different order. Reopening loads the address again. Unsaved form contents are lost. These entries stay in memory and disappear when you quit.
+
+### How long to keep history
+
+Each regular Space starts with **Session only**. To keep visits across restarts, select **7**, **30** or **90 days** under **Keep history** and confirm. This includes existing entries within that period. Windows protects saved history for your user account. History saving is independent of **Restore tabs on startup**. Private browsing keeps its history list empty.
+
+Each Space holds up to 2,000 daily entries, with a size limit for long addresses. **Clear history** clears the current Space’s entire timeline and recently closed tabs while retaining the selected period. Switching back to **Session only** clears both lists and removes the saved copy. **Clear browsing data** resets history for all Spaces. See [History and recently closed tabs](SECURITY.md#history-and-recently-closed-tabs) for storage details.
+
+## Downloads
 
 **Downloads** · Press **Ctrl + J** or click the download arrow. Its badge counts unfinished transfers. The panel shows each file’s source host, bytes received and speed. When the server supplies the file size, Elysium also shows a percentage and estimates the time left while data is flowing.
 
@@ -102,7 +119,7 @@ Elysium uses [Mozilla Readability](https://github.com/mozilla/readability) on th
 | --- | --- |
 | `@tabs sky` | Find matching open tabs by name, address, group or Space |
 | `@bookmarks guides` | Find bookmarks by title, site, path, folder or note |
-| `@history journal` | Search the current Space’s session history |
+| `@history journal` | Search the current Space’s browsing history |
 | `!yt night sky` | Search YouTube once, keeping your usual default |
 | `= (22 + 15) * 2` | Calculate locally and press Enter to select the result |
 | `2 mi in km` or `68 F to C` | Convert units locally |
@@ -113,7 +130,7 @@ Type **!** or click **! Sites** to pick Google (`!g`), DuckDuckGo (`!d`), Bing (
 
 ## Spaces and privacy
 
-**Spaces** · Click **Personal** in the tab strip or press **Ctrl + Shift + E**. Give each Space a name, an icon and a color theme. Each keeps its own tabs, canvas, split pair and session history. Regular Spaces share site sign-ins, bookmarks and the password vault.
+**Spaces** · Click **Personal** in the tab strip or press **Ctrl + Shift + E**. Give each Space a name, an icon and a color theme. Each keeps its own tabs, canvas, split pair and history settings. Regular Spaces share site sign-ins, bookmarks and the password vault.
 
 - Right-click a tab and choose **Move to Space** to move a live page without reloading it. Use the arrow beside a destination in the Spaces panel to move the active tab.
 - Press **Ctrl + K** and type a site or Space name to jump straight to a tab across regular Spaces.
@@ -140,7 +157,7 @@ Type **!** or click **! Sites** to pick Google (`!g`), DuckDuckGo (`!d`), Bing (
 
 **Split view** · Press **Ctrl + Shift + S** to pair the active tab with an open tab, a search or a new page. Drag the divider to resize. Double-click to center it. Use the pane controls to swap sides or expand one tab. Switching to a third tab temporarily hides the pair. Return to either member to see both again. Each Space supports one pair at a time.
 
-**Command palette** · Press **Ctrl + K** to search actions, tabs, bookmarks and session history locally. Use the arrow keys to select a result and Enter to open it. Use **Ctrl + L** for web searches.
+**Command palette** · Press **Ctrl + K** to search actions, tabs, bookmarks and the current Space’s history locally. Use the arrow keys to select a result and Enter to open it. Use **Ctrl + L** for web searches.
 
 **Tab controls** · Drag tabs along the strip to reorder them. Right-click a tab to pin, mute, duplicate or split it. Pinning keeps a tab at the front. The canvas uses page titles and addresses and never takes page screenshots.
 
@@ -163,7 +180,7 @@ The browser uses the [Ghostery filtering engine](https://github.com/ghostery/adb
 
 - Browse in Chromium tabs, move through page history, find text, zoom, switch tabs and reopen closed tabs.
 - Search with Google, DuckDuckGo, Bing or Brave. Right-click a shortcut to edit it.
-- Save bookmarks, view this session’s history and manage downloads.
+- Save bookmarks, search history by date and website, and manage downloads.
 - Choose Amethyst, Graphite, Forest, Ocean, Rose or Pearl. Toggle the background glow, clock and shortcuts independently.
 - Create a local password vault, generate and edit logins, and choose when to fill a matching site.
 
@@ -225,6 +242,8 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 | Focus search in Bookmarks | Ctrl + F |
 | Undo the last library change outside a text field | Ctrl + Z |
 | History, downloads | Ctrl + H, Ctrl + J |
+| Search History, undo a removal | Ctrl + F, Ctrl + Z |
+| Open a History result in a new tab or split | Alt + Enter, Shift + Enter |
 | Search downloads, clear query | Ctrl + F, Esc |
 | Passwords | Ctrl + Shift + P |
 | Customize | Ctrl + , |
@@ -242,8 +261,8 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 | Command | Purpose |
 | --- | --- |
 | `pnpm typecheck` | Check the TypeScript sources |
-| `pnpm test` | Test address parsing, preferences, encryption, locking, tab and sidebar geometry, tab filters, group ordering, session validation, local search, conversions, article validation, offline storage, bookmark migration, HTML round trips, download controls and progress estimates |
-| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands, ad filtering, Spaces, Private, session restore, the address bar, Reader, offline reopening, bookmarks, group editing, on-demand loading, sidebar resizing, tab filtering, live transfers, right-click saving and Private downloads |
+| `pnpm test` | Test address parsing, preferences, encryption, locking, tab and sidebar geometry, tab filters, group ordering, session validation, local search, conversions, article validation, offline storage, bookmark migration, HTML round trips, download controls, progress estimates, history expiry and protected storage |
+| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands, ad filtering, Spaces, Private, session restore, the address bar, Reader, offline reopening, bookmarks, group editing, on-demand loading, sidebar resizing, tab filtering, live transfers, right-click saving, Private downloads, history across restarts and selective tab reopening |
 | `pnpm filters:update` | Refresh and compile both upstream lists. Review the [filter attribution and update notes](filters/README.md) |
 | `pnpm build` | Bundle the renderer and Electron code in `dist` |
 | `pnpm package:win` | Assemble a Windows folder with archive integrity verification |
@@ -255,6 +274,8 @@ The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framew
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. Site permission requests, including camera, location and microphone, are currently denied. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.9.0 source](https://github.com/IGotMikuPoster/Elysium/tree/39ed6e6ed45eff9f731ea22948402da723d82720) for the download manager, live transfer controls and right-click saving.
 
 [View the 0.8.0 source](https://github.com/IGotMikuPoster/Elysium/tree/97a5d7419183721bdad82ae3370c270aa4b04829) for the first resizable vertical tabs and sidebar filters.
 

@@ -8,8 +8,9 @@ import {
   type Session,
   type Input,
 } from 'electron'
+import type { BrowsingHistory } from './history.ts'
 import { articleFrom } from './reading.ts'
-import type { Article, TabLayout } from './shared.ts'
+import type { Article, TabLayout, ClosedTab } from './shared.ts'
 import type { AdBlocker } from './blocker.ts'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
@@ -27,6 +28,7 @@ type Page = {
   view?: WebContentsView
   url: string
   error?: string
+  visit?: { id: string; time: number }
   title: string
   home: boolean
   parent?: number
@@ -40,8 +42,7 @@ type SpaceState = GroupState<Page> & {
   meta: SpaceMeta
   active: Page
   split: Split | null
-  history: Link[]
-  closed: (Pick<Page, 'url' | 'parent' | 'pinned' | 'muted' | 'group'> & { lastGroup?: TabGroup })[]
+  closed: (ClosedTab & { parent?: number; lastGroup?: TabGroup })[]
 }
 
 export class Tabs {
@@ -58,6 +59,7 @@ export class Tabs {
   private clip = new View()
   private clipping = false
   private focusChanged: () => void
+  private history: BrowsingHistory
   get space() {
     return this.current.meta
   }
@@ -97,9 +99,6 @@ export class Tabs {
   set split(value: Split | null) {
     this.current.split = value
   }
-  get history() {
-    return this.current.history
-  }
   get closed() {
     return this.current.closed
   }
@@ -108,12 +107,14 @@ export class Tabs {
 
   constructor(
     host: BrowserWindow,
+    history: BrowsingHistory,
     environment: () => { web: Session; blocker: AdBlocker },
     endPrivate: () => void,
     changed: () => void,
     input: (event: Electron.Event, input: Input) => void,
     focusChanged: () => void,
   ) {
+    this.history = history
     this.environment = environment
     this.endPrivate = endPrivate
     this.host = host
@@ -139,7 +140,6 @@ export class Tabs {
       active,
       tabGroups: layout?.tabGroups ?? [],
       split: layout?.split ?? null,
-      history: [],
       closed: [],
     }
     this.groups.set(meta.id, group)
@@ -400,11 +400,7 @@ export class Tabs {
     page.title = page.view!.webContents.getTitle().slice(0, 256) || new URL(url).hostname
     page.error = undefined
     const group = this.owner(page)
-    if (group && group.meta.id !== 'private')
-      group.history = [
-        { url, title: page.title },
-        ...group.history.filter((entry) => entry.url !== url),
-      ].slice(0, 300)
+    if (group) page.visit = this.history.visit(group.meta.id, url, page.title)
     this.changed()
   }
 
@@ -458,8 +454,8 @@ export class Tabs {
     })
     wc.on('page-title-updated', (_event, title) => {
       page.title = title.slice(0, 256)
-      const item = this.owner(page)?.history.find((entry) => entry.url === page.url)
-      if (item) item.title = page.title
+      const group = this.owner(page)
+      if (group && page.visit) this.history.retitle(group.meta.id, page.visit, page.title)
       this.changed()
     })
     wc.on('did-fail-load', (_event, code, error, url, main) => {
@@ -736,21 +732,22 @@ export class Tabs {
     if (this.privateMode && this.pages.length === 1) return this.endPrivate()
     const [page] = this.pages.splice(index, 1)
     this.current.groupUndo = undefined
-    const lastGroup =
-      page.group && !this.pages.some((other) => other.group === page.group)
-        ? this.tabGroups.find((g) => g.id === page.group)
-        : undefined
+    const lastGroup = this.tabGroups.find((g) => g.id === page.group)
     tidyGroups(this.pages, this.tabGroups)
     const sibling = this.split?.ids.includes(id) ? this.split.ids.find((other) => other !== id) : undefined
     if (sibling) this.split = null
     if (page.url) {
       this.closed.unshift({
+        id: randomUUID(),
+        title: page.title || new URL(page.url).hostname,
+        time: Date.now(),
+        count: 1,
         url: page.url,
         pinned: page.pinned,
         muted: page.muted,
         parent: page.parent,
-        group: page.group,
-        lastGroup,
+        groupName: lastGroup?.name,
+        lastGroup: lastGroup ? { ...lastGroup } : undefined,
       })
       this.closed.length = Math.min(20, this.closed.length)
     }
@@ -762,17 +759,39 @@ export class Tabs {
     page.view?.webContents.close()
   }
 
-  reopen() {
-    const page = this.closed.shift()
-    if (!page) return
-    if (page.lastGroup) {
-      this.tabGroups.push({ ...page.lastGroup, name: uniqueGroupName(page.lastGroup.name, this.tabGroups) })
-    }
-    this.add(page.url, true, page.parent, page.pinned, page.muted, page.group ?? '')
+  recent(): ClosedTab[] {
+    if (this.privateMode) return []
+    return this.closed.map(({ id, title, url, time, count, pinned, muted, groupName }) => ({
+      id,
+      title,
+      url,
+      time,
+      count,
+      pinned,
+      muted,
+      groupName,
+    }))
   }
-  clearHistory() {
-    this.closed.length = 0
-    this.history.length = 0
+
+  takeClosed(id: string, restore: boolean) {
+    const index = this.closed.findIndex((tab) => tab.id === id)
+    if (index < 0) return
+    const [page] = this.closed.splice(index, 1)
+    if (!restore) return this.changed()
+    // The final tab from a removed group need not be the first one reopened.
+    const group = page.lastGroup
+    if (group && !this.tabGroups.some((g) => g.id === group.id)) {
+      this.tabGroups.push({ ...group, name: uniqueGroupName(group.name, this.tabGroups) })
+    }
+    this.add(page.url, true, page.parent, page.pinned, page.muted, group?.id ?? '')
+  }
+
+  reopen() {
+    if (this.closed.length) this.takeClosed(this.closed[0].id, true)
+  }
+  clearClosed(space: string) {
+    const group = this.groups.get(space)
+    if (group) group.closed.length = 0
   }
   reset() {
     const previous = [...this.groups.values()].flatMap((group) => group.pages)
@@ -782,7 +801,6 @@ export class Tabs {
       group.pages = [group.active]
       group.tabGroups = []
       group.groupUndo = undefined
-      group.history = []
       group.closed = []
     }
     this.changed()
