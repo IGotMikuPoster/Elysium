@@ -68,7 +68,8 @@ export function Spaces({ state }: { state: State }) {
             Merge {draft.name} into {personal.name}?
           </strong>
           <p className="muted">
-            All open tabs will move to {personal.name}. The old Space and its history will be removed.
+            All open tabs will move to {personal.name}. The old Space, its history and its background will be
+            removed.
           </p>
           <div className="actions">
             <button className="secondary" onClick={() => setMerge(false)}>

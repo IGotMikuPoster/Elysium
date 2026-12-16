@@ -14,13 +14,26 @@ A Windows desktop browser built with Electron, React and TypeScript. Organize ta
 - **Workspaces** · [Saved sessions](#saved-sessions) · [Spaces and Private](#spaces-and-privacy) · [Tab canvas and split view](#working-with-tabs) · [Tab groups](#tab-groups) · [Vertical tabs](#vertical-tabs)
 - **Browsing** · [Find across tabs](#find-across-tabs) · [Address bar and search](#address-bar-and-local-search) · [Bookmarks](#bookmarks) · [History](#history-and-recently-closed-tabs) · [Downloads](#downloads)
 - **Reading and viewing** · [Reader and offline articles](#reader-and-offline-articles) · [Page capture](#page-capture) · [Print and PDF](#print-and-save-as-pdf) · [Full screen](#full-screen)
-- **Preferences** · [Site controls](#site-controls) · [Color themes](#color-themes) · [Memory saver](#memory-saver) · [Ad blocker](#ad-blocker) · [Passwords](#passwords)
+- **Preferences** · [Site controls](#site-controls) · [Color themes](#color-themes) · [New tab backgrounds](#new-tab-backgrounds) · [Memory saver](#memory-saver) · [Ad blocker](#ad-blocker) · [Passwords](#passwords)
 
 </details>
 
-## New in Elysium 0.18.0
+## New in Elysium 0.19.0
 
-### Find across tabs
+### New tab backgrounds
+
+Give each regular Space its own picture. Press **Ctrl + ,** and choose **New tab background → Choose image**. You can also search for “wallpaper” with **Ctrl + K**. All 12 [color presets](#color-themes) work with or without a picture.
+
+![New tab background editor with a color swatch, left-aligned search and controls for fit, zoom, tint and blur](docs/wallpaper.png)
+
+- **Frame the picture.** Choose **Fill** to cover the page or **Fit** to see the whole image. Drag in the preview to set the focal point. Arrow keys move it in small steps, **Shift** moves it faster and **Home** centers it.
+- **Keep details in view.** Move search and shortcuts left, center or right. Use **Zoom**, **Tint** and **Blur** to adjust the picture. **Save background** applies it to new tabs in this Space. **Esc** discards your edits.
+- **Match the browser colors.** Reopen **Customize** and choose **Create theme from picture**. Edit the suggested colors, name the palette and click **Save theme**. The resulting color theme works in other Spaces, too.
+- **Return to a plain background.** Choose **Remove background** and confirm. Your original file and saved color themes stay intact. Private always uses a color theme alone.
+
+Choose a still PNG, JPEG or WebP of up to 16 MiB, 24 megapixels and 8,192 pixels per side. Elysium processes the picture locally and saves a [Windows-protected copy](SECURITY.md#new-tab-backgrounds). Moving or deleting the original leaves the background in place.
+
+## Find across tabs
 
 Remember a phrase from a page you were reading? Press **Ctrl + Shift + F** to search the text of loaded tabs in the current Space. You can also select a short passage on a page, right-click and choose **Find selection across tabs**.
 
@@ -263,7 +276,7 @@ Type **!** or click **! Sites** to pick Google (`!g`), DuckDuckGo (`!d`), Bing (
 
 - Right-click a tab and choose **Move to Space** to move a live page without reloading it. Use the arrow beside a destination in the Spaces panel to move the active tab.
 - Press **Ctrl + K** and type a site or Space name to jump straight to a tab across regular Spaces.
-- Choose the pencil beside a Space to edit it. **Merge** moves all its open tabs into the first Space and removes the old Space and its history.
+- Choose the pencil beside a Space to edit it. **Merge** moves all its open tabs into the first Space and removes the old Space, its history and its background.
 
 ![Spaces with Personal and Studio, Private, Saved sessions and the startup restore switch](docs/spaces.png)
 
@@ -311,7 +324,7 @@ The browser uses the [Ghostery filtering engine](https://github.com/ghostery/adb
 - Search with Google, DuckDuckGo, Bing or Brave. Right-click a shortcut to edit it.
 - Save bookmarks, search history by date and website, and manage downloads.
 - Capture a page as a PNG, print it or export selected pages to PDF.
-- Give each Space its own colors. Toggle the background glow, clock and shortcuts independently.
+- Give each regular Space its own colors and optional new tab picture. Toggle the background glow, clock and shortcuts independently.
 - Create a local password vault, generate and edit logins, and choose when to fill a matching site.
 
 ## Run on Windows
@@ -408,12 +421,14 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 | `pnpm typecheck` | Check the TypeScript sources |
 | `pnpm test` | Run unit tests for browser behavior, storage, encryption, preferences, site rules, layouts, crop geometry and redacted pixels |
 | `pnpm test:memory` | Compare private memory across Elysium processes before and after sleeping eight of nine local test pages on an isolated Windows desktop. Results vary by machine and load |
-| `pnpm smoke` | Exercise the browser on isolated Windows desktops, including live tabs, downloads, the vault, filtering, restart behavior, Private, print preview, page capture, saved sessions and text search across tabs |
+| `pnpm smoke` | Exercise the browser on isolated Windows desktops, including live tabs, downloads, the vault, filtering, restart behavior, Private, print preview, page capture, saved sessions, text search across tabs and picture backgrounds |
 | `pnpm filters:update` | Refresh and compile both upstream lists. Review the [filter attribution and update notes](filters/README.md) |
 | `pnpm build` | Bundle the renderer and Electron code in `dist` |
 | `pnpm package:win` | Assemble a Windows folder with archive integrity verification |
 
 Set `$env:ELYSIUM_NETWORK_TEST='1'` before `pnpm smoke` to include a request to example.com. The Windows smoke suite first verifies a hidden window on a temporary [Win32 desktop](https://learn.microsoft.com/en-us/windows/win32/winstation/desktops). Each test launch uses a separate desktop and disposable browser profile. Windows checks each test window’s desktop before the window is shown. If isolation is unavailable, the run stops. The suite never switches your active desktop.
+
+Background tests use color swatches in disposable profiles and simulate the file picker. They check image conversion, keyboard and pointer positioning, the compact layout, switching Spaces during an import, Private and restarting without the original picture.
 
 Find across tabs tests check for unwanted requests, tab wakeups and scroll changes. They exercise keyboard navigation, case sensitivity, search during reloads, omitted content and isolation across regular Spaces and Private.
 
@@ -430,6 +445,8 @@ The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framew
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. The focused site can request full screen after a user action. Elysium denies other site permission requests, including camera, location and microphone. See [Site access](SECURITY.md#site-access) for details. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.18.0 source](https://github.com/IGotMikuPoster/Elysium/tree/21f0f9614e1c8d56cfce2339a80356116df68078) for text search across loaded tabs and improvements to Find in page.
 
 [View the 0.17.0 source](https://github.com/IGotMikuPoster/Elysium/tree/d0afb84099738b48c552909907e226f52736a8f4) for named saved sessions, selective restores and protected layout storage.
 
@@ -469,4 +486,4 @@ The main process owns native tabs, site permissions, storage and vault operation
 
 ## Design
 
-The new tab page uses CSS colors, a vector mark, Manrope, Lucide icons and Simple Icons site marks. No wallpaper packs ship in this build. Brand names and marks belong to their respective owners.
+The new tab page uses CSS colors, a vector mark, Manrope, Lucide icons and Simple Icons site marks. Backgrounds are optional and use pictures you supply. There is no bundled artwork collection. Brand names and marks belong to their respective owners.

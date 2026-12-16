@@ -32,6 +32,7 @@ import { readTabLayout } from './workspace.ts'
 import { AdBlocker } from './blocker.ts'
 import { readCatalog, SessionStore, spaceName, validPosition, type SessionLayout } from './sessions.ts'
 import { AcrossSearch } from './across-search.ts'
+import { WallpaperStore, type WallpaperAction } from './wallpaper-store.ts'
 import { SavedStore } from './saved-store.ts'
 import { SavedLibrary } from './saved-actions.ts'
 import { Shelf } from './shelf.ts'
@@ -112,6 +113,7 @@ const panels: Panel[] = [
   'bookmarks',
   'history',
   'themes',
+  'wallpaper',
   'vault',
   'shortcut',
   'downloads',
@@ -139,6 +141,23 @@ async function start() {
   restrict(web)
   local.protocol.handle('elysium', async (request) => {
     const url = new URL(request.url)
+    if (
+      ready &&
+      url.host === 'shell' &&
+      !url.search &&
+      request.method === 'GET' &&
+      url.pathname.startsWith('/wallpaper/')
+    ) {
+      const bytes = wallpapers.bytes(tabs.space.id, url.pathname.slice('/wallpaper/'.length))
+      return new Response(bytes ? new Uint8Array(bytes) : null, {
+        status: bytes ? 200 : 404,
+        headers: {
+          'Content-Type': 'image/webp',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      })
+    }
     const type = files.get(url.pathname)
     if (url.host !== 'shell' || !type) return new Response(null, { status: 404 })
     return new Response(await readFile(join(__dirname, url.pathname.slice(1))), {
@@ -162,6 +181,8 @@ async function start() {
         unprotect: async (data) => (await safeStorage.decryptStringAsync(data)).result,
       }
     : null
+  const wallpapers = new WallpaperStore(dir, protector)
+  await wallpapers.select(catalog.current)
   const history = new BrowsingHistory(dir, protector, (text) => {
     if (ready && !tabs.privateMode) message(text)
   })
@@ -342,6 +363,7 @@ async function start() {
     }
     closing = true
     ready = false
+    wallpapers.dismiss()
     printing?.dispose()
     capture?.dispose()
     across?.dispose()
@@ -388,6 +410,7 @@ async function start() {
     const { history: visits, ...historyState } = history.snapshot(tabs.space.id)
     return {
       ...historyState,
+      ...wallpapers.snapshot(tabs.space.id),
       spaces: tabs.summaries(),
       customThemes: tabs.privateMode ? temporary!.customThemes : catalog.customThemes,
       space: tabs.space.id,
@@ -458,6 +481,12 @@ async function start() {
   function update() {
     if (!ready || win.isDestroyed()) return
     fullscreen.sync()
+    if (wallpapers.space !== tabs.space.id) {
+      void wallpapers.select(tabs.space.id).then(() => {
+        if (ready && !win.isDestroyed()) sendState()
+      })
+      if (panel === 'wallpaper') return changePanel(null)
+    }
     if (across && across.space !== tabs.space.id) return changePanel(null)
     if (panel === 'find' && (tabs.active.home || tabs.active.error)) return changePanel(null)
     if (savedLibrary && savedLibrary.space !== tabs.space.id) return changePanel(null)
@@ -519,6 +548,7 @@ async function start() {
     intent?: GroupIntent | number,
     seed?: FindOptions,
   ) {
+    if (next === 'wallpaper' && tabs.privateMode) return message('Pictures are unavailable in Private.')
     if (next === 'saved' && tabs.privateMode) return message('Saved sessions are unavailable in Private.')
     if (next === 'readingList' && tabs.privateMode)
       return message('Saved articles are unavailable in Private.')
@@ -559,6 +589,8 @@ async function start() {
         printing?.dispose()
         printing = undefined
       }
+      if (previous === 'wallpaper') wallpapers.dismiss()
+      if (next === 'wallpaper') wallpapers.begin()
       if (previous === 'history') history.dismiss()
       if (previous === 'bookmarks') {
         regular.manager.dismiss()
@@ -823,6 +855,24 @@ async function start() {
     return {
       message: sleepMinutes ? 'Automatic sleep enabled in this Space.' : 'Automatic sleep turned off.',
     }
+  })
+  ipcMain.handle('wallpaper', async (event, id: string, request: WallpaperAction) => {
+    const active = () =>
+      ready && !closing && panel === 'wallpaper' && !tabs.privateMode && tabs.space.id === wallpapers.space
+    if (!trusted(event) || !active()) return { error: 'Reopen the background editor in this Space.' }
+    const result = await wallpapers.run(id, request, async () => {
+      const selection = await dialog.showOpenDialog(win, {
+        title: 'Choose a background',
+        properties: ['openFile'],
+        filters: [{ name: 'Still pictures', extensions: ['jpg', 'jpeg', 'png', 'webp'] }],
+      })
+      return selection.canceled ? undefined : selection.filePaths[0]
+    })
+    if (result.saved && active()) {
+      changePanel(null)
+      message(request.type === 'remove' ? 'Background removed.' : 'Background saved for this Space.')
+    }
+    return result
   })
   ipcMain.handle('themes', (event, space: string, request: ThemeRequest): ThemeResult => {
     if (!trusted(event) || closing || panel !== 'themes' || space !== tabs.space.id)
@@ -1175,7 +1225,8 @@ async function start() {
         catalog.spaces.splice(index, 1)
         if (catalog.current === cmd.space) catalog.current = catalog.spaces[0].id
         tabs.removeSpace(cmd.space)
-        saveCatalog()
+        if (saveCatalog() && !wallpapers.drop(cmd.space))
+          message('Space removed. Could not delete its saved background.')
         changePanel(null)
         return
       }
@@ -1547,7 +1598,7 @@ async function start() {
     )
       return
     if (panel === 'print' && (key === 'escape' || (control && ['=', '+', '-', '0'].includes(key)))) return
-    if (panel === 'themes' && key === 'escape') return
+    if ((panel === 'themes' || panel === 'wallpaper') && key === 'escape') return
     if (
       (panel === 'downloads' || panel === 'memory' || panel === 'sites' || panel === 'saved') &&
       (key === 'escape' || (control && key === 'f'))

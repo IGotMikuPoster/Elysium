@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import { prepareWallpaper } from './wallpaper-prepare.ts'
 import type { Bridge } from './shared.ts'
 
 const bridge: Bridge = {
@@ -10,6 +11,19 @@ const bridge: Bridge = {
   print: (id, request) => ipcRenderer.invoke('print', id, request),
   memoryUsage: () => ipcRenderer.invoke('memoryUsage'),
   memory: (space, request) => ipcRenderer.invoke('memory', space, request),
+  async wallpaper(id, request) {
+    if (request?.type === 'save' || request?.type === 'remove')
+      return ipcRenderer.invoke('wallpaper', id, request)
+    if (request?.type !== 'choose') return { error: 'Unknown request.' }
+    const result = await ipcRenderer.invoke('wallpaper', id, { type: 'choose' })
+    if (!result.ticket || !result.bytes) return result
+    try {
+      const prepared = await prepareWallpaper(result.bytes)
+      return await ipcRenderer.invoke('wallpaper', id, { type: 'stage', ticket: result.ticket, ...prepared })
+    } catch {
+      return { error: 'This picture could not be prepared. Choose a different still image.' }
+    }
+  },
   themes: (space, request) => ipcRenderer.invoke('themes', space, request),
   history: (space, request) => ipcRenderer.invoke('history', space, request),
   tabGroups: (space, request) => ipcRenderer.invoke('tabGroups', space, request),

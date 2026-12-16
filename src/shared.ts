@@ -37,6 +37,34 @@ export const themes = [
 export type PresetTheme = (typeof themes)[number]
 export type Theme = PresetTheme | `custom-${string}`
 export type Palette = { base: string; accent: string; glow: string }
+export type WallpaperSettings = {
+  x: number
+  y: number
+  zoom: number
+  tint: number
+  blur: number
+  fit: 'cover' | 'contain'
+  align: 'left' | 'center' | 'right'
+}
+export const defaultWallpaperSettings: WallpaperSettings = {
+  x: 50,
+  y: 50,
+  zoom: 100,
+  tint: 35,
+  blur: 0,
+  fit: 'cover',
+  align: 'center',
+}
+export type Wallpaper = {
+  token: string
+  width: number
+  height: number
+  settings: WallpaperSettings
+  palette: Palette
+}
+export type WallpaperRequest =
+  { type: 'choose' } | { type: 'save'; token: string; settings: WallpaperSettings } | { type: 'remove' }
+export type WallpaperResult = { image?: Wallpaper; error?: string; cancelled?: boolean; saved?: boolean }
 export type ThemeDraft = Palette & { name: string }
 export type CustomTheme = ThemeDraft & { id: `custom-${string}` }
 export type ThemeRequest =
@@ -346,6 +374,7 @@ export type Panel =
   | 'sites'
   | 'split'
   | 'themes'
+  | 'wallpaper'
   | 'vault'
   | 'history'
   | 'bookmarks'
@@ -382,6 +411,10 @@ export type State = {
   across?: FindOptions & { id: string; revision: number }
   find?: FindOptions
   savedId?: string
+  wallpaper?: Wallpaper
+  wallpaperId?: string
+  wallpaperUnavailable?: boolean
+  wallpaperLoading?: boolean
   captureId?: string
   printId?: string
   fullscreen: FullscreenState | null
@@ -512,6 +545,7 @@ export interface Bridge {
   print(id: string, request: PrintRequest): Promise<PrintResult>
   memory(space: string, request: MemoryRequest): Promise<MemoryResult>
   memoryUsage(): Promise<number | null>
+  wallpaper(id: string, request: WallpaperRequest): Promise<WallpaperResult>
   themes(space: string, request: ThemeRequest): Promise<ThemeResult>
   history(space: string, request: HistoryRequest): Promise<HistoryResult>
   tabGroups(space: string, request: GroupChange): Promise<GroupResult>

@@ -17,6 +17,7 @@ import {
   Orbit,
   Minus,
   Palette,
+  ImagePlus,
   Pencil,
   Plus,
   Printer,
@@ -41,6 +42,7 @@ import { GroupPanel } from './group-panel.tsx'
 import { Bookmarks } from './bookmarks.tsx'
 import { ReaderPanel } from './reader.tsx'
 import { AcrossPanel } from './across-panel.tsx'
+import { WallpaperPanel } from './wallpaper-panel.tsx'
 import { SavedPanel } from './saved-panel.tsx'
 import { Spaces } from './spaces.tsx'
 import { Commands } from './commands.tsx'
@@ -66,6 +68,7 @@ const items = {
   sites: ['Site controls', SlidersHorizontal, 'Ctrl Shift Y'],
   blocker: ['Ad blocker', ShieldCheck, ''],
   vault: ['Passwords', KeyRound, 'Ctrl Shift P'],
+  wallpaper: ['New tab background', ImagePlus, ''],
   themes: ['Customize', Palette, 'Ctrl ,'],
 } as const
 
@@ -264,7 +267,7 @@ function Menu({ tab, paired, privateMode }: { tab: Tab; paired: boolean; private
       {Object.entries(items)
         .filter(
           ([key]) =>
-            (!privateMode || !['vault', 'readingList', 'saved'].includes(key)) &&
+            (!privateMode || !['vault', 'readingList', 'saved', 'wallpaper'].includes(key)) &&
             (!['reader', 'print', 'capture'].includes(key) || (tab.url && !tab.error)),
         )
         .map(([key, [title, Icon, shortcut]]) => (
@@ -325,6 +328,7 @@ export function Panels({ state, tab, index }: { state: State; tab: Tab; index: n
   if (type === 'print') return <PrintPanel state={state} key={state.printId} />
   if (type === 'memory') return <MemoryPanel state={state} />
   if (type === 'history') return <HistoryPanel state={state} />
+  if (type === 'wallpaper') return <WallpaperPanel state={state} key={state.wallpaperId} />
   if (type === 'themes') return <Customize state={state} key={state.space} />
   if (type === 'downloads') return <Downloads state={state} />
   if (type === 'commands') return <Commands state={state} active={tab} items={items} />

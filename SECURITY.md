@@ -48,6 +48,16 @@ Regular Spaces share tab layout, sidebar position, width and compact mode in pla
 
 Group names and tab membership stay in memory unless you enable startup restore or explicitly save a session. **Group by site** compares the hostnames of open tabs locally. Collapsing a group hides the tabs from the strip and allows loaded sites to keep running. Saving a group to bookmarks creates an ordinary bookmark folder in the current library. In a regular Space this saves the folder name and links in plain text, even if session restore is off.
 
+## New tab backgrounds
+
+A picture is optional for each regular Space. The system file picker supplies the path to the main process. The interface decodes a bounded still PNG, JPEG or WebP and re-encodes the pixels as a WebP of up to 6 MiB and 3,840 pixels per side. Elysium samples colors locally. The saved record excludes the source path, filename and image metadata. The system file picker can have its own recent file history.
+
+**Save background** writes the converted picture, layout, suggested colors and Space ID to `wallpapers/<space>.bin` in the profile. It uses [Windows account protection through safeStorage](https://www.electronjs.org/docs/latest/api/safe-storage#asynchronous-api) independently of the password vault. There is no separate passphrase. Other software running as the same Windows user may be able to read it. If protection is unavailable, the browser disables picture import and saving.
+
+The browser interface can request the current Space’s picture and the editor’s temporary preview. The image route is confined to the interface session and sends a no-store directive. Decoded pixels can remain in process memory. Switching Spaces or closing the editor discards pending edits. Private has no picture controls or saved background. Startup restore and named sessions exclude pictures.
+
+**Remove background** deletes the saved copy for this Space. Merging a Space removes its background. Clearing browsing data leaves backgrounds in place. A color theme you explicitly create and save from a picture follows the ordinary plain-text theme storage rules and survives picture removal.
+
 ## Saved sessions
 
 **Ctrl + Shift + O** opens a library shared by regular Spaces. Saving is explicit and independent of startup restore. Each named snapshot gets a randomly named `.session` file in the profile’s `saved-sessions` folder. Elysium uses [Electron’s asynchronous safeStorage API on Windows](https://www.electronjs.org/docs/latest/api/safe-storage#asynchronous-api). Other software running as your Windows user may be able to read these copies. There is no separate master passphrase. If Windows protection is unavailable, the library stays disabled.
@@ -146,7 +156,7 @@ The panel reuses up to eight million characters of samples in memory. Refresh, c
 
 - The app profile is under Electron’s user data directory, normally `%APPDATA%\Elysium`. Preferences, shortcuts and bookmarks are ordinary JSON outside the vault. Bookmarking a URL also saves its query string.
 - Chromium stores regular site data, cookies and caches on disk, including when history is set to **Session only**.
-- **Menu → Clear browsing data** closes tabs across all Spaces, ends Private and clears site data, startup tabs, saved history and session lists after confirmation. It resets history to **Session only** for all Spaces. It leaves named sessions, bookmarks, offline articles, other preferences, the password vault and downloaded files intact.
+- **Menu → Clear browsing data** closes tabs across all Spaces, ends Private and clears site data, startup tabs, saved history and session lists after confirmation. It resets history to **Session only** for all Spaces. It leaves named sessions, bookmarks, offline articles, new tab backgrounds, other preferences, the password vault and downloaded files intact.
 - The packaged executable uses an ASAR integrity hash. Archive integrity checks cannot establish the identity of the publisher. There is no code signing or automatic update service. Keep Electron and the build dependencies current.
 
 ## References

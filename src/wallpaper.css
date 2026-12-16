@@ -1,0 +1,308 @@
+.wallpaper-layer {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: inline-size;
+  background: var(--base);
+}
+.wallpaper-layer > img {
+  width: 100%;
+  height: 100%;
+}
+
+.dialog.wallpaper-panel {
+  --pad: 24px;
+  width: min(1080px, 100%);
+  height: min(610px, calc(100vh - 128px));
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-color: var(--edge);
+}
+.wallpaper-panel header {
+  padding: 16px var(--pad);
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+.wallpaper-panel header :is(small, h2) {
+  flex: none;
+}
+.wallpaper-panel header .secondary {
+  padding: 7px 12px;
+}
+.wallpaper-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(288px, 31vw, 332px);
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+.wallpaper-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: var(--pad);
+  background: color-mix(in srgb, var(--base) 57%, var(--card));
+  border-right: 1px solid var(--line);
+}
+.wallpaper-frame {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  contain: size;
+}
+.wallpaper-preview {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 6px 24px #0001;
+  background: var(--base);
+}
+.wallpaper-preview[tabindex] {
+  cursor: crosshair;
+  touch-action: none;
+}
+.wallpaper-preview:focus-visible,
+.wallpaper-controls input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.wallpaper-preview > .home {
+  position: absolute;
+  inset: 0;
+  transform-origin: top left;
+  pointer-events: none;
+  gap: 0;
+}
+.wallpaper-preview .engine,
+.wallpaper-preview .launch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+}
+.wallpaper-preview .engine {
+  gap: 6px;
+  padding: 5px;
+}
+.wallpaper-preview .search .spacer {
+  text-align: left;
+  font-size: 15px;
+}
+.wallpaper-focus {
+  display: none;
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  border-radius: 50%;
+  border: 2px solid white;
+  box-shadow:
+    0 0 0 1px #0007,
+    0 2px 6px #0006;
+  background: radial-gradient(circle, white 2px, #0003 3px);
+}
+.wallpaper-preview[tabindex]:is(:hover, :focus-visible) .wallpaper-focus {
+  display: block;
+}
+.wallpaper-caption {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.wallpaper-caption svg,
+.wallpaper-actions small svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+.wallpaper-caption span:not(.spacer) {
+  flex: none;
+  color: var(--ink);
+}
+.wallpaper-caption bdi {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.wallpaper-controls,
+.wallpaper-empty {
+  display: flex;
+  flex-direction: column;
+  padding: var(--pad);
+  gap: 12px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.wallpaper-empty {
+  align-items: flex-start;
+  justify-content: center;
+}
+.wallpaper-empty > svg {
+  width: 48px;
+  height: 48px;
+  color: var(--accent);
+  background: var(--highlight);
+  padding: 11px;
+  border-radius: 14px;
+}
+.wallpaper-empty strong {
+  font-size: 18px;
+  letter-spacing: -0.5px;
+}
+.wallpaper-empty p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.wallpaper-empty .primary {
+  margin-top: 6px;
+}
+.wallpaper-controls {
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  margin: 0;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 650;
+}
+.wallpaper-controls .line {
+  justify-content: space-between;
+}
+.wallpaper-controls .theme-action {
+  padding: 6px 10px;
+}
+.wallpaper-options {
+  display: flex;
+  padding: 3px;
+  gap: 3px;
+  width: 156px;
+  border-radius: 11px;
+  background: var(--base);
+  border: 1px solid var(--line);
+}
+.wallpaper-options button {
+  flex: 1;
+  height: 32px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 7px;
+  color: var(--muted);
+  gap: 6px;
+}
+.wallpaper-options svg {
+  width: 16px;
+  height: 16px;
+}
+.wallpaper-options button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--highlight);
+  box-shadow: inset 0 0 0 1px var(--highlight);
+}
+.wallpaper-controls label .line span {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.wallpaper-controls label input[type='range'] {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: var(--accent);
+  cursor: pointer;
+  height: 20px;
+}
+@media (forced-colors: none) {
+  .wallpaper-controls input[type='range'] {
+    appearance: none;
+  }
+  .wallpaper-controls input::-webkit-slider-runnable-track {
+    height: 5px;
+    border-radius: 6px;
+    background: linear-gradient(to right, var(--accent) var(--progress), var(--edge) var(--progress));
+  }
+  .wallpaper-controls input::-webkit-slider-thumb {
+    appearance: none;
+    width: 15px;
+    height: 15px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid var(--card);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+}
+.wallpaper-actions {
+  border-top: 1px solid var(--line);
+  padding: 16px var(--pad);
+}
+.wallpaper-actions small {
+  max-width: 340px;
+  gap: 10px;
+}
+.wallpaper-actions .danger {
+  margin-right: 8px;
+  background: transparent;
+}
+
+@media (max-width: 980px), (max-height: 740px) {
+  .dialog.wallpaper-panel {
+    --pad: 16px;
+  }
+  .wallpaper-panel header,
+  .wallpaper-actions {
+    padding-block: 10px;
+    gap: 8px;
+  }
+  .wallpaper-body {
+    grid-template-columns: minmax(0, 1fr) 276px;
+  }
+  .wallpaper-stage,
+  .wallpaper-controls {
+    gap: 8px;
+  }
+  .wallpaper-controls .theme-heading strong {
+    font-size: 14px;
+  }
+  .wallpaper-actions button {
+    padding: 8px 10px;
+  }
+  .wallpaper-actions .danger {
+    margin: 0;
+  }
+}
+@media (max-height: 630px) {
+  .dialog.wallpaper-panel {
+    --pad: 12px;
+  }
+  .wallpaper-panel header,
+  .wallpaper-actions {
+    padding-block: 7px;
+  }
+  .wallpaper-panel header .secondary,
+  .wallpaper-actions button {
+    padding-block: 6px;
+  }
+  .wallpaper-controls {
+    gap: 5px;
+  }
+  .wallpaper-controls label {
+    gap: 1px;
+  }
+  .wallpaper-options button {
+    height: 25px;
+  }
+  .wallpaper-actions small {
+    font-size: 11px;
+  }
+}

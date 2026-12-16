@@ -2,12 +2,15 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
+  ChevronRight,
   Ellipsis,
+  ImagePlus,
   Minus,
   Moon,
   Orbit,
   Palette,
   Pencil,
+  Pipette,
   Plus,
   RotateCcw,
   Search,
@@ -28,6 +31,7 @@ import {
   type ThemeRequest,
 } from './shared.ts'
 import { IconButton, Mark, send, panel } from './common.tsx'
+import { WallpaperLayer } from './wallpaper-panel.tsx'
 import { ColorPicker } from './color-picker.tsx'
 import { MAX_THEMES, MAX_THEME_NAME, paletteFor, themeColors, validateTheme } from './theme-model.ts'
 import { ThemeGrid, colorProps, themeName } from './theme-style.tsx'
@@ -107,7 +111,15 @@ function Settings({ prefs, space }: Pick<State, 'prefs' | 'space'>) {
 
 type Colors = ReturnType<typeof themeColors>
 
-function Preview({ colors, prefs }: { colors: Colors; prefs: Preferences }) {
+function Preview({
+  colors,
+  prefs,
+  wallpaper,
+}: {
+  colors: Colors
+  prefs: Preferences
+  wallpaper: State['wallpaper']
+}) {
   const { vertical, side, compact } = prefs.tabLayout
   return (
     <div className="theme-preview" {...colorProps(colors)} aria-hidden="true">
@@ -146,22 +158,25 @@ function Preview({ colors, prefs }: { colors: Colors; prefs: Preferences }) {
             <Plus />
           </div>
         )}
-        <div className="preview-surface">
-          <div className="preview-title">
-            <Mark />
-            Elysium
-          </div>
-          <div className="preview-search">
-            <Search />
-            <i />
-          </div>
-          {prefs.links && (
-            <div className="preview-tiles">
-              {Array.from({ length: 6 }, (_, i) => (
-                <i key={i} />
-              ))}
+        <div className="preview-surface" data-align={wallpaper?.settings.align}>
+          {wallpaper && <WallpaperLayer image={wallpaper} preview />}
+          <div className="preview-center">
+            <div className="preview-title">
+              <Mark />
+              Elysium
             </div>
-          )}
+            <div className="preview-search">
+              <Search />
+              <i />
+            </div>
+            {prefs.links && (
+              <div className="preview-tiles">
+                {Array.from({ length: 6 }, (_, i) => (
+                  <i key={i} />
+                ))}
+              </div>
+            )}
+          </div>
           {prefs.clock && <i className="preview-clock" />}
           <SlidersHorizontal />
         </div>
@@ -251,7 +266,7 @@ function ConfirmDelete({
   )
 }
 
-type Editing = { id?: CustomTheme['id']; draft: ThemeDraft }
+type Editing = { id?: CustomTheme['id']; draft: ThemeDraft; initial: ThemeDraft }
 export function Customize({ state }: { state: State }) {
   const { prefs, space, customThemes } = state
   const privateMode = space === 'private'
@@ -294,8 +309,9 @@ export function Customize({ state }: { state: State }) {
     selected?.scrollIntoView({ block: 'nearest' })
   }, [!!editing, busy, confirm, prefs.theme])
 
-  function start(existing?: CustomTheme) {
-    setEditing({ id: existing?.id, draft: { ...original, name: existing?.name ?? '' } })
+  function start(existing?: CustomTheme, palette = original) {
+    const draft = { ...palette, name: existing?.name ?? '' }
+    setEditing({ id: existing?.id, draft, initial: draft })
     setError('')
     setValid(true)
   }
@@ -358,7 +374,7 @@ export function Customize({ state }: { state: State }) {
                   type="button"
                   className="theme-action"
                   onClick={() => {
-                    setEditing({ ...editing, draft: { ...original, name: editing.draft.name } })
+                    setEditing({ ...editing, draft: { ...editing.initial, name: editing.draft.name } })
                     setRevision((value) => value + 1)
                     setValid(true)
                   }}
@@ -411,6 +427,23 @@ export function Customize({ state }: { state: State }) {
                   Create theme
                 </button>
               </div>
+              {!privateMode && (
+                <div className="theme-picture-actions">
+                  <button className="theme-action" disabled={busy} onClick={() => panel('wallpaper')}>
+                    <ImagePlus /> New tab background
+                    {!state.wallpaper && <ChevronRight className="theme-picture-open" />}
+                  </button>
+                  {state.wallpaper && (
+                    <button
+                      className="theme-action"
+                      disabled={busy || full}
+                      onClick={() => start(undefined, state.wallpaper?.palette)}
+                    >
+                      <Pipette /> Create theme from picture
+                    </button>
+                  )}
+                </div>
+              )}
               {full && <small>All {MAX_THEMES} slots are full. Delete a theme to make room.</small>}
               <div className="theme-list">
                 {!!customThemes.length && (
@@ -437,7 +470,7 @@ export function Customize({ state }: { state: State }) {
             </div>
           )}
           <div className="theme-inspector">
-            <Preview colors={colors} prefs={prefs} />
+            <Preview colors={colors} prefs={prefs} wallpaper={state.wallpaper} />
             <div className="theme-caption line">
               {colors.tone === 'dark' ? <Moon /> : <Sun />}
               <strong title={title}>

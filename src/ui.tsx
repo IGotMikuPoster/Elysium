@@ -40,6 +40,7 @@ import { TabStrip } from './tab-strip.tsx'
 import { TabRail } from './tab-rail.tsx'
 import { railLayout } from './workspace.ts'
 import { Omnibox } from './omnibox.tsx'
+import { WallpaperLayer } from './wallpaper-panel.tsx'
 import { Panels } from './panels.tsx'
 
 function Address({ tab, state }: { tab: Tab; state: State }) {
@@ -245,8 +246,10 @@ function Home({
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [])
+  const wallpaper = privateMode ? undefined : state.wallpaper
   return (
-    <main className="home">
+    <main className={wallpaper ? 'home has-wallpaper' : 'home'} data-align={wallpaper?.settings.align}>
+      {wallpaper && <WallpaperLayer image={wallpaper} key={wallpaper.token} />}
       <div className="center">
         {privateMode ? (
           <div className="private-note">
