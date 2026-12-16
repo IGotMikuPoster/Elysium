@@ -21,12 +21,17 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { cleanLink, httpsOrigin, webURL, type Tab, type Split, type Login, type Link } from './shared.ts'
 
-import type { SpaceMeta } from './shared.ts'
-import type { Catalog, SessionLayout } from './sessions.ts'
+import type { SpaceMeta, SavedSession } from './shared.ts'
+import { reopenSelection } from './saved-model.ts'
+import type { Catalog, SessionLayout, SessionPage } from './sessions.ts'
 import { CHROME_HEIGHT, clampRatio, panes } from './workspace.ts'
 import { tabColors, type TabGroup, type GroupChange, type GroupResult } from './shared.ts'
 import { changeGroup, uniqueGroupName, type GroupState } from './group-actions.ts'
 import { groupName, reorderGrouped, tidyGroups } from './tab-groups.ts'
+
+type SpaceLayout = Pick<SessionLayout, 'active' | 'tabGroups' | 'split'> & {
+  pages: (SessionPage & { title?: string })[]
+}
 
 export type Page = {
   id: number
@@ -143,10 +148,10 @@ export class Tabs {
     return { id: this.nextId++, url: '', title: '', home: true, pinned: false, muted: false }
   }
 
-  private makeGroup(meta: SpaceMeta, layout?: SessionLayout): SpaceState {
+  private makeGroup(meta: SpaceMeta, layout?: SpaceLayout): SpaceState {
     const pages = layout?.pages.map((page) => ({
       ...page,
-      title: page.url ? new URL(page.url).hostname : '',
+      title: page.title ?? (page.url ? new URL(page.url).hostname : ''),
       home: !page.url,
     })) ?? [this.blank()]
     const active = pages.find((page) => page.id === layout?.active) ?? pages[0]
@@ -230,6 +235,27 @@ export class Tabs {
           position,
         })),
       }))
+  }
+
+  reopenSession(session: SavedSession, ids: number[], create?: () => SpaceMeta | undefined): boolean {
+    if (this.privateMode) return false
+    const layout = reopenSelection(session, ids, this.nextId, create ? undefined : this.tabGroups)
+    if (!layout) return false
+    // Commit a new Space only after we have a complete, usable layout for it.
+    const meta = create?.()
+    if (create && !meta) return false
+    this.nextId += layout.pages.length
+    if (meta) {
+      this.makeGroup(meta, layout)
+      this.chooseSpace(meta.id)
+    } else {
+      this.current.groupUndo = undefined
+      this.pages.push(...layout.pages.map((page) => ({ ...page, home: false })))
+      this.tabGroups.push(...layout.tabGroups)
+      tidyGroups(this.pages, this.tabGroups)
+      this.changed()
+    }
+    return true
   }
 
   chooseSpace(id: string, create?: SpaceMeta) {

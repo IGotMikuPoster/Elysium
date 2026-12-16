@@ -11,16 +11,29 @@ A Windows desktop browser built with Electron, React and TypeScript. Organize ta
 <details>
 <summary>Explore Elysium</summary>
 
-- **Workspaces** · [Spaces and Private](#spaces-and-privacy) · [Tab canvas and split view](#working-with-tabs) · [Tab groups](#tab-groups) · [Vertical tabs](#vertical-tabs)
+- **Workspaces** · [Saved sessions](#saved-sessions) · [Spaces and Private](#spaces-and-privacy) · [Tab canvas and split view](#working-with-tabs) · [Tab groups](#tab-groups) · [Vertical tabs](#vertical-tabs)
 - **Browsing** · [Address bar and search](#address-bar-and-local-search) · [Bookmarks](#bookmarks) · [History](#history-and-recently-closed-tabs) · [Downloads](#downloads)
 - **Reading and viewing** · [Reader and offline articles](#reader-and-offline-articles) · [Page capture](#page-capture) · [Print and PDF](#print-and-save-as-pdf) · [Full screen](#full-screen)
 - **Preferences** · [Site controls](#site-controls) · [Color themes](#color-themes) · [Memory saver](#memory-saver) · [Ad blocker](#ad-blocker) · [Passwords](#passwords)
 
 </details>
 
-## New in Elysium 0.16.0
+## New in Elysium 0.17.0
 
-### Page capture
+### Saved sessions
+
+Press **Ctrl + Shift + O** or open **Spaces → Saved sessions**. Choose **Save current Space**, give it a name and select the tabs you want to keep. A saved session is a snapshot you can return to even with **Restore tabs on startup** turned off.
+
+![Saved sessions with a six-tab Kyoto itinerary, two colored groups and a split view](docs/saved.png)
+
+- **Find a project** by its name, original Space, tab group, page title or URL. Previewing a session searches the local copy without loading any saved sites.
+- **Restore in new Space** brings back the selected tabs in order, including groups, pins, mute settings, canvas positions and links. Select both panes to keep a split. Only visible pages load immediately. The new Space uses the original icon and theme, falling back to Amethyst if a custom theme is gone.
+- **Add to this Space** adds the selection as background tabs. Your current page and split stay in place. Groups with matching names get a number. Added tabs keep their parent links and get fresh canvas positions. Use the arrow beside one page to open it immediately.
+- **Replace session** updates a saved copy with your current selection. You can also rename or delete a copy without closing any tabs.
+
+Save up to **50 sessions** with **200 web tabs each**, subject to [storage limits](SECURITY.md#saved-sessions). New tab pages, error pages and Private tabs are excluded. Save drafts separately. The snapshot keeps titles and full URLs, which can include private details. Windows protects saved sessions under your account. **Clear browsing data** leaves named sessions in place. Use **Clear all sessions** in this panel to remove them.
+
+## Page capture
 
 Press **Ctrl + Shift + X** to take a screenshot of the active web page. You can also choose **Menu → Page capture**, right-click the page or search for **screenshot** with **Ctrl + K**. In split view, click the pane you want first. The image excludes the other pane, browser controls and desktop.
 
@@ -240,11 +253,11 @@ Type **!** or click **! Sites** to pick Google (`!g`), DuckDuckGo (`!d`), Bing (
 - Press **Ctrl + K** and type a site or Space name to jump straight to a tab across regular Spaces.
 - Choose the pencil beside a Space to edit it. **Merge** moves all its open tabs into the first Space and removes the old Space and its history.
 
-![Spaces with Personal and Studio, the Private control and session restore](docs/spaces.png)
+![Spaces with Personal and Studio, Private, Saved sessions and the startup restore switch](docs/spaces.png)
 
-**Restore tabs on startup** · This switch in Spaces starts off. Enable it to save regular tab URLs, order, links between tabs, groups, pins, mute settings, canvas positions and split layouts with Windows account protection. Elysium loads the visible pages first. Tabs with a moon icon wait until you open them. Pages reload from their addresses, so save your drafts before quitting. Turning restore off removes the saved session.
+**Restore tabs on startup** · This switch in Spaces starts off. Enable it to save regular tab URLs, order, links between tabs, groups, pins, mute settings, canvas positions and split layouts with Windows account protection. Elysium loads the visible pages first. Tabs with a moon icon wait until you open them. Pages reload from their addresses, so save your drafts before quitting. Turning restore off removes the startup copy and keeps [named sessions](#saved-sessions).
 
-**Private** · Press **Ctrl + Shift + N** to open or return to an isolated temporary Space. Private starts with ad blocking enabled and its own site storage. Its pages stay out of regular search, history and session restore. The vault is unavailable there. Switching away leaves Private open. Choose **End Private** or close its last tab to end it. Files you downloaded remain on disk. Websites and your network can still observe activity.
+**Private** · Press **Ctrl + Shift + N** to open or return to an isolated temporary Space. Private starts with ad blocking enabled and its own site storage. Its pages stay out of regular search, history and session restore. The vault and Saved sessions are unavailable there. Switching away leaves Private open. Choose **End Private** or close its last tab to end it. Files you downloaded remain on disk. Websites and your network can still observe activity.
 
 <details>
 <summary>Private new tab</summary>
@@ -333,6 +346,7 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 | Focus new tab search | / |
 | New tab, close tab, reopen tab | Ctrl + T, Ctrl + W, Ctrl + Shift + T |
 | Manage Spaces | Ctrl + Shift + E |
+| Save, preview or restore a named session | Ctrl + Shift + O |
 | Switch regular Spaces | Ctrl + Alt + Left or Right |
 | Open or return to Private | Ctrl + Shift + N |
 | Open the tab canvas | Ctrl + Space |
@@ -379,12 +393,14 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 | `pnpm typecheck` | Check the TypeScript sources |
 | `pnpm test` | Run unit tests for browser behavior, storage, encryption, preferences, site rules, layouts, crop geometry and redacted pixels |
 | `pnpm test:memory` | Compare private memory across Elysium processes before and after sleeping eight of nine local test pages on an isolated Windows desktop. Results vary by machine and load |
-| `pnpm smoke` | Exercise the browser on isolated Windows desktops, including live tabs, downloads, the vault, filtering, restart behavior, Private, print preview and page capture |
+| `pnpm smoke` | Exercise the browser on isolated Windows desktops, including live tabs, downloads, the vault, filtering, restart behavior, Private, print preview, page capture and saved sessions |
 | `pnpm filters:update` | Refresh and compile both upstream lists. Review the [filter attribution and update notes](filters/README.md) |
 | `pnpm build` | Bundle the renderer and Electron code in `dist` |
 | `pnpm package:win` | Assemble a Windows folder with archive integrity verification |
 
 Set `$env:ELYSIUM_NETWORK_TEST='1'` before `pnpm smoke` to include a request to example.com. The Windows smoke suite first verifies a hidden window on a temporary [Win32 desktop](https://learn.microsoft.com/en-us/windows/win32/winstation/desktops). Each test launch uses a separate desktop and disposable browser profile. Windows checks each test window’s desktop before the window is shown. If isolation is unavailable, the run stops. The suite never switches your active desktop.
+
+Saved session tests use local pages and a disposable profile. They check protected files across restarts, count requests during previews and restores, and verify that adding tabs preserves a live split and an unfinished draft. They also cover damaged files, changed addresses and Private browsing.
 
 Site controls tests use local pages with no sound or moving content. They check actual zoom and mute settings in background tabs, read computed CSS durations, and cover restarts, failed writes, Private sessions and navigation while a panel is open.
 
@@ -397,6 +413,8 @@ The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framew
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. The focused site can request full screen after a user action. Elysium denies other site permission requests, including camera, location and microphone. See [Site access](SECURITY.md#site-access) for details. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.16.0 source](https://github.com/IGotMikuPoster/Elysium/tree/2e2763b9385dac90d3dccde7b9cd41d81f510a8f) for visible and full-page capture with cropping and redaction.
 
 [View the 0.15.0 source](https://github.com/IGotMikuPoster/Elysium/tree/7ed18e425435a878896aa902c6adde77d683a0f2) for Site controls, per-tab zoom and keyboard focus fixes.
 

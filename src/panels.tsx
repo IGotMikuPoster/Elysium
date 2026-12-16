@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+  Archive,
   ArrowDownToLine,
   Bookmark,
   BookOpen,
@@ -38,6 +39,7 @@ import { Downloads } from './downloads.tsx'
 import { GroupPanel } from './group-panel.tsx'
 import { Bookmarks } from './bookmarks.tsx'
 import { ReaderPanel } from './reader.tsx'
+import { SavedPanel } from './saved-panel.tsx'
 import { Spaces } from './spaces.tsx'
 import { Commands } from './commands.tsx'
 import { SplitPicker } from './split.tsx'
@@ -46,6 +48,7 @@ import { Passwords } from './passwords.tsx'
 
 const items = {
   spaces: ['Spaces', Orbit, 'Ctrl Shift E'],
+  saved: ['Saved sessions', Archive, 'Ctrl Shift O'],
   tabs: ['Tab canvas', Layers, 'Ctrl Space'],
   groups: ['Tab groups', Folders, 'Ctrl Shift G'],
   memory: ['Memory saver', MemoryStick, 'Ctrl Shift U'],
@@ -258,7 +261,7 @@ function Menu({ tab, paired, privateMode }: { tab: Tab; paired: boolean; private
       {Object.entries(items)
         .filter(
           ([key]) =>
-            (!privateMode || !['vault', 'readingList'].includes(key)) &&
+            (!privateMode || !['vault', 'readingList', 'saved'].includes(key)) &&
             (!['reader', 'print', 'capture'].includes(key) || (tab.url && !tab.error)),
         )
         .map(([key, [title, Icon, shortcut]]) => (
@@ -313,6 +316,7 @@ export function Panels({ state, tab, index }: { state: State; tab: Tab; index: n
   if (type === 'groups') return <GroupPanel state={state} />
   if (type === 'bookmarks') return <Bookmarks state={state} />
   if (type === 'sites') return <SitePanel state={state} key={state.siteId} />
+  if (type === 'saved') return <SavedPanel state={state} key={state.savedId} />
   if (type === 'capture') return <CapturePanel state={state} key={state.captureId} />
   if (type === 'print') return <PrintPanel state={state} key={state.printId} />
   if (type === 'memory') return <MemoryPanel state={state} />

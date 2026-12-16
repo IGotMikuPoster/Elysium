@@ -46,7 +46,15 @@ Switching away keeps the private session alive. **End Private** closes its tabs,
 
 Regular Spaces share tab layout, sidebar position, width and compact mode in plain text in `preferences.json`. Private uses a temporary copy. Sidebar searches run locally on tabs in the current Space. Elysium does not save the filter text. The address match uses the hostname and path and leaves out query strings and fragments. Page titles may still contain search terms or other sensitive information.
 
-Group names and tab membership stay in memory unless you enable session restore. **Group by site** compares the hostnames of open tabs locally. Collapsing a group hides the tabs from the strip and allows loaded sites to keep running. Saving a group to bookmarks creates an ordinary bookmark folder in the current library. In a regular Space this saves the folder name and links in plain text, even if session restore is off.
+Group names and tab membership stay in memory unless you enable startup restore or explicitly save a session. **Group by site** compares the hostnames of open tabs locally. Collapsing a group hides the tabs from the strip and allows loaded sites to keep running. Saving a group to bookmarks creates an ordinary bookmark folder in the current library. In a regular Space this saves the folder name and links in plain text, even if session restore is off.
+
+## Saved sessions
+
+**Ctrl + Shift + O** opens a library shared by regular Spaces. Saving is explicit and independent of startup restore. Each named snapshot gets a randomly named `.session` file in the profile’s `saved-sessions` folder. Elysium uses [Electron’s asynchronous safeStorage API on Windows](https://www.electronjs.org/docs/latest/api/safe-storage#asynchronous-api). Other software running as your Windows user may be able to read these copies. There is no separate master passphrase. If Windows protection is unavailable, the library stays disabled.
+
+The protected record includes the session name and time, source Space ID, name, icon and theme reference, web page titles, full URLs and tab layout. Addresses can contain search terms, private links and fragments. The record excludes Private tabs, form contents, cookies, navigation history, scroll positions and page contents. Opening a preview reads local copies. Restoring a tab can contact its site, use existing sign-ins and record a new visit. The name you give a new Space goes into `spaces.json` in plain text.
+
+The library allows 50 sessions of up to 200 tabs each, 8 MiB per file and 32 MiB in total. Creating new copies uses a temporary protected file and requires hard-link support in the profile folder. Unreadable records are counted and left on disk. **Clear all sessions** deletes named copies, including unreadable entries and recognized temporary files. Removing a Space, disabling startup restore or clearing browsing data leaves named copies intact.
 
 ## Memory saver
 
@@ -128,7 +136,7 @@ Address bar and new tab suggestions use local data. Entering text does not reque
 
 - The app profile is under Electron’s user data directory, normally `%APPDATA%\Elysium`. Preferences, shortcuts and bookmarks are ordinary JSON outside the vault. Bookmarking a URL also saves its query string.
 - Chromium stores regular site data, cookies and caches on disk, including when history is set to **Session only**.
-- **Menu → Clear browsing data** closes tabs across all Spaces, ends Private and clears site data, saved tabs, saved history and session lists after confirmation. It resets history to **Session only** for all Spaces. It leaves bookmarks, offline articles, other preferences, the password vault and downloaded files intact.
+- **Menu → Clear browsing data** closes tabs across all Spaces, ends Private and clears site data, startup tabs, saved history and session lists after confirmation. It resets history to **Session only** for all Spaces. It leaves named sessions, bookmarks, offline articles, other preferences, the password vault and downloaded files intact.
 - The packaged executable uses an ASAR integrity hash. Archive integrity checks cannot establish the identity of the publisher. There is no code signing or automatic update service. Keep Electron and the build dependencies current.
 
 ## References

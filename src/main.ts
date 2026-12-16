@@ -31,6 +31,8 @@ import { Tabs } from './tabs.ts'
 import { readTabLayout } from './workspace.ts'
 import { AdBlocker } from './blocker.ts'
 import { readCatalog, SessionStore, spaceName, validPosition, type SessionLayout } from './sessions.ts'
+import { SavedStore } from './saved-store.ts'
+import { SavedLibrary } from './saved-actions.ts'
 import { Shelf } from './shelf.ts'
 import { readerSettings } from './reading.ts'
 import { Vault, type Protector } from './vault.ts'
@@ -56,6 +58,8 @@ import {
   type State,
   type Signal,
   type Panel,
+  type SavedRequest,
+  type SavedResult,
   type PrintRequest,
   type PrintResult,
   type MemoryRequest,
@@ -94,6 +98,7 @@ const panels: Panel[] = [
   'readingList',
   'menu',
   'spaces',
+  'saved',
   'groups',
   'commands',
   'blocker',
@@ -156,6 +161,8 @@ async function start() {
     if (ready && !tabs.privateMode) message(text)
   })
   await history.load(catalog.spaces)
+  const savedStore = protector ? new SavedStore(dir, protector) : null
+  let savedLibrary: SavedLibrary | undefined
   const shelf = protector
     ? new Shelf(dir, protector, () => message('Could not save reading progress.'))
     : null
@@ -338,6 +345,7 @@ async function start() {
     powerMonitor.off('resume', maintainTabs)
     const writes: Promise<void>[] = [history.close()]
     if (catalog.restore && protector && !restorePaused) writes.push(sessions.flush(tabs.layouts()))
+    if (savedStore) writes.push(savedStore.flush())
     if (shelf) writes.push(shelf.flush())
     event.preventDefault()
     void Promise.allSettled(writes).then(() => {
@@ -382,6 +390,7 @@ async function start() {
       tabGroups: tabs.tabGroups,
       groupUndo: tabs.groupUndo,
       groupIntent,
+      savedId: savedLibrary?.id,
       siteId: siteSource?.id,
       captureId: capture?.id,
       printId: printing?.id,
@@ -439,6 +448,7 @@ async function start() {
   function update() {
     if (!ready || win.isDestroyed()) return
     fullscreen.sync()
+    if (savedLibrary && savedLibrary.space !== tabs.space.id) return changePanel(null)
     if (siteSource && !validSiteSource()) return changePanel(null)
     if ((printing && !printing.valid()) || (capture && !capture.valid())) return changePanel(null)
     if (
@@ -492,6 +502,7 @@ async function start() {
     signal({ type: 'message', text })
   }
   function changePanel(next: Panel | null, focusPage = true, intent?: GroupIntent | number) {
+    if (next === 'saved' && tabs.privateMode) return message('Saved sessions are unavailable in Private.')
     if (next === 'readingList' && tabs.privateMode)
       return message('Saved articles are unavailable in Private.')
     if (next === 'reader' && (tabs.active.home || tabs.active.error)) return message('Open an article first.')
@@ -536,6 +547,8 @@ async function start() {
         regular.manager.dismiss()
         temporary?.manager.dismiss()
       }
+      if (previous === 'saved') savedStore?.dismiss()
+      savedLibrary = next === 'saved' ? new SavedLibrary(tabs) : undefined
       siteSource =
         next === 'sites'
           ? {
@@ -675,6 +688,31 @@ async function start() {
     update()
     return {}
   }
+
+  ipcMain.handle('saved', async (event, id: string, request: SavedRequest): Promise<SavedResult> => {
+    const library = savedLibrary
+    const valid = () =>
+      ready &&
+      !closing &&
+      panel === 'saved' &&
+      savedLibrary === library &&
+      library?.space === tabs.space.id &&
+      !tabs.privateMode
+    if (
+      !trusted(event) ||
+      !library ||
+      library.id !== id ||
+      !valid() ||
+      !request ||
+      typeof request !== 'object'
+    )
+      return { error: 'Reopen Saved sessions to continue.' }
+    if (!savedStore) return { error: 'Windows protection is unavailable.' }
+    return library.run(request, savedStore, valid, catalog, saveCatalog, (text) => {
+      if (panel === 'saved') changePanel(null)
+      if (text) message(text)
+    })
+  })
 
   ipcMain.handle('sites', (event, id: string, request: SiteRequest): SiteResult => {
     if (
@@ -914,7 +952,7 @@ async function start() {
       title: 'Clear browsing data',
       message: 'Close tabs in every Space and clear site data?',
       detail:
-        'Clears cookies, cache, site storage, saved tabs and all Spaces’ browsing history. Resets history to session only. You will be signed out of websites. Bookmarks, offline articles, saved passwords and downloaded files will stay on this device.',
+        'Clears cookies, cache, site storage, startup tabs and all Spaces’ browsing history. Resets history to session only. You will be signed out of websites. Named sessions, bookmarks, offline articles, saved passwords and downloaded files will stay on this device.',
       buttons: ['Cancel', 'Clear data'],
       defaultId: 0,
       cancelId: 0,
@@ -1435,7 +1473,7 @@ async function start() {
     if (panel === 'print' && (key === 'escape' || (control && ['=', '+', '-', '0'].includes(key)))) return
     if (panel === 'themes' && key === 'escape') return
     if (
-      (panel === 'downloads' || panel === 'memory' || panel === 'sites') &&
+      (panel === 'downloads' || panel === 'memory' || panel === 'sites' || panel === 'saved') &&
       (key === 'escape' || (control && key === 'f'))
     )
       return
@@ -1457,6 +1495,8 @@ async function start() {
         return showAddress()
       }
       if (input.shift && key === 'c' && !panel) cmd = { type: 'copyLink' }
+      if (input.shift && key === 'o' && !input.isAutoRepeat)
+        cmd = { type: 'panel', panel: panel === 'saved' ? null : 'saved' }
       if (input.shift && key === 'x' && !input.isAutoRepeat)
         cmd = { type: 'panel', panel: panel === 'capture' ? null : 'capture' }
       if (input.shift && key === 'n') cmd = { type: 'private' }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+  Archive,
   ArrowRightFromLine,
   BriefcaseBusiness,
   Check,
@@ -20,7 +21,7 @@ import { spaceIcons, themes, type State, type SpaceMeta } from './shared.ts'
 import { ThemeGrid, themeName, themeProps } from './theme-style.tsx'
 import { IconButton, send, panel } from './common.tsx'
 
-const icons = {
+export const spaceIconMap = {
   Orbit,
   Work: BriefcaseBusiness,
   Music: Headphones,
@@ -33,7 +34,7 @@ const icons = {
 
 export function SpaceButton({ state }: { state: State }) {
   const space = state.spaces.find((s) => s.id === state.space)!
-  const Icon = space.id === 'private' ? VenetianMask : icons[space.icon]
+  const Icon = space.id === 'private' ? VenetianMask : spaceIconMap[space.icon]
   return (
     <button
       className={'space-button' + (state.space === 'private' ? ' incognito' : '')}
@@ -105,7 +106,7 @@ export function Spaces({ state }: { state: State }) {
         <strong>Icon</strong>
         <div className="space-icons">
           {spaceIcons.map((icon) => {
-            const Glyph = icons[icon]
+            const Glyph = spaceIconMap[icon]
             return (
               <button
                 type="button"
@@ -154,7 +155,7 @@ export function Spaces({ state }: { state: State }) {
           .filter((s) => s.id !== 'private')
           .map((space) => {
             const active = state.space === space.id
-            const Icon = icons[space.icon]
+            const Icon = spaceIconMap[space.icon]
             return (
               <div key={space.id} className={'space-row' + (active ? ' current' : '')}>
                 <button
@@ -240,6 +241,14 @@ export function Spaces({ state }: { state: State }) {
         stay on disk.
       </small>
       <div className="rule" />
+      {state.space !== 'private' && (
+        <div className="space-tools">
+          <button className="secondary" onClick={() => panel('saved')}>
+            <Archive /> Saved sessions
+          </button>
+          <kbd>Ctrl Shift O</kbd>
+        </div>
+      )}
       <label className="line">
         Restore tabs on startup
         <input
@@ -252,7 +261,7 @@ export function Spaces({ state }: { state: State }) {
       </label>
       <small>
         {state.restoreAvailable
-          ? 'Windows protects regular tab addresses and layouts on this device. URLs can include private details. Turning this off deletes the saved session.'
+          ? 'Windows protects regular tab addresses and layouts on this device. URLs can include private details. Turning this off deletes only the startup copy. Named sessions are kept.'
           : 'Windows protection is unavailable. Tab restore is disabled.'}
       </small>
       {state.restoreError && (

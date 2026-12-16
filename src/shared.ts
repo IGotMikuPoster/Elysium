@@ -250,6 +250,43 @@ export const tabColors = ['Violet', 'Blue', 'Teal', 'Green', 'Amber', 'Coral', '
 export type TabColor = (typeof tabColors)[number]
 export type TabGroup = { id: string; name: string; color: TabColor; collapsed: boolean }
 export type SiteGroup = { host: string; ids: number[] }
+export const maxSavedTabs = 200
+export const maxSavedSessions = 50
+export type SavedPage = Link & {
+  id: number
+  group?: string
+  parent?: number
+  pinned: boolean
+  muted: boolean
+  position?: { x: number; y: number }
+}
+export type SavedSession = {
+  id: string
+  name: string
+  time: number
+  space: SpaceMeta
+  pages: SavedPage[]
+  tabGroups: TabGroup[]
+  active: number
+  split: Split | null
+}
+export type SavedRequest =
+  | { type: 'list' | 'clear' }
+  | { type: 'save'; name: string; ids: number[] }
+  | { type: 'replace'; id: string; ids: number[] }
+  | { type: 'rename'; id: string; name: string }
+  | { type: 'delete'; id: string }
+  | { type: 'restore'; id: string; ids: number[]; spaceName: string }
+  | { type: 'add'; id: string; ids: number[] }
+  | { type: 'open'; id: string; tab: number }
+export type SavedResult = {
+  error?: string
+  message?: string
+  id?: string
+  sessions?: SavedSession[]
+  unreadable?: number
+  opened?: boolean
+}
 export type GroupChange =
   | { type: 'create'; ids: number[]; name: string; color: TabColor }
   | { type: 'edit'; id: string; name: string; color: TabColor }
@@ -301,6 +338,7 @@ export type Panel =
   | 'reader'
   | 'readingList'
   | 'spaces'
+  | 'saved'
   | 'groups'
   | 'commands'
   | 'blocker'
@@ -320,6 +358,7 @@ export type FullscreenState = { kind: 'browser' | 'page'; origin: string; bar: b
 export const FULLSCREEN_BAR_HEIGHT = 48
 
 export type State = {
+  savedId?: string
   captureId?: string
   printId?: string
   fullscreen: FullscreenState | null
@@ -439,6 +478,7 @@ export type VaultResult = { error?: string; entries?: Login[]; password?: string
 export type Signal =
   { type: 'location'; tab: number } | { type: 'filterTabs' } | { type: 'message'; text: string }
 export interface Bridge {
+  saved(id: string, request: SavedRequest): Promise<SavedResult>
   sites(id: string, request: SiteRequest): Promise<SiteResult>
   state(): Promise<State>
   capture(id: string, request: CaptureRequest): Promise<CaptureResult>
