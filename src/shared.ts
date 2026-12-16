@@ -71,7 +71,10 @@ export type ReadingResult = {
   error?: string
   unreadable?: number
 }
+export type TabLayout = { vertical: boolean; side: 'left' | 'right'; compact: boolean; width: number }
+export const defaultTabLayout: TabLayout = { vertical: false, side: 'left', compact: false, width: 260 }
 export type Preferences = BookmarkLibrary & {
+  tabLayout: TabLayout
   reader: ReaderSettings
   adBlock: boolean
   allowedSites: string[]
@@ -84,6 +87,7 @@ export type Preferences = BookmarkLibrary & {
   shortcuts: Link[]
 }
 export const defaults: Preferences = {
+  tabLayout: defaultTabLayout,
   reader: defaultReader,
   adBlock: true,
   allowedSites: [],
@@ -243,6 +247,8 @@ export type State = {
 }
 export type SearchData = Pick<State, 'otherTabs' | 'history'> & { bookmarks?: Bookmark[] }
 export type Command =
+  | { type: 'tabLayout'; space: string; value: TabLayout }
+  | { type: 'railWidth'; space: string; width: number | null; commit?: boolean }
   | { type: 'manageGroup'; id: string }
   | { type: 'readerSettings'; value: ReaderSettings }
   | { type: 'suggest'; id: number; height: number }
@@ -271,6 +277,9 @@ export type Command =
         | 'toggleSplit'
         | 'private'
         | 'endPrivate'
+        | 'verticalTabs'
+        | 'compactTabs'
+        | 'filterTabs'
         | 'resetPositions'
     }
   | { type: 'editSpace'; id?: string; name: string; icon: SpaceIcon; theme: Theme }
@@ -289,7 +298,10 @@ export type Command =
   | { type: 'siteRule'; host: string; allow: boolean }
   | {
       type: 'pref'
-      key: keyof Omit<Preferences, 'bookmarks' | 'bookmarkFolders' | 'shortcuts' | 'allowedSites' | 'reader'>
+      key: keyof Omit<
+        Preferences,
+        'bookmarks' | 'bookmarkFolders' | 'shortcuts' | 'allowedSites' | 'reader' | 'tabLayout'
+      >
       value: string | boolean
     }
   | { type: 'shortcut'; index: number; link?: Link }
@@ -301,7 +313,7 @@ export type VaultCommand =
   | { type: 'save'; id?: string; origin: string; username: string; password: string }
   | { type: 'delete' | 'reveal' | 'fill'; id: string }
 export type VaultResult = { error?: string; entries?: Login[]; password?: string; filled?: boolean }
-export type Signal = { type: 'location' } | { type: 'message'; text: string }
+export type Signal = { type: 'location' | 'filterTabs' } | { type: 'message'; text: string }
 export interface Bridge {
   state(): Promise<State>
   tabGroups(space: string, request: GroupChange): Promise<GroupResult>

@@ -1,5 +1,7 @@
 import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import {
+  PanelLeft,
+  PanelTop,
   ChevronRight,
   ChevronLeft,
   Folders,
@@ -17,9 +19,23 @@ import {
 } from 'lucide-react'
 import { IconButton, Mark, SiteIcon, panel, send } from './common.tsx'
 import { SpaceButton } from './spaces.tsx'
-import type { State, TabGroup, GroupChange } from './shared.ts'
+import type { State, TabGroup, GroupChange, Tab } from './shared.ts'
 
-export function TabStrip({ state }: { state: State }) {
+export function TabList({
+  state,
+  vertical = false,
+  filtered,
+  cursor,
+  onSelect,
+}: {
+  state: State
+  vertical?: boolean
+  filtered?: Tab[]
+  cursor?: number
+  onSelect?: () => void
+}) {
+  const tabs = filtered ?? state.tabs
+  const filtering = !!filtered
   const selected = useRef<HTMLDivElement>(null)
   const rail = useRef<HTMLDivElement>(null)
   const [overflow, setOverflow] = useState(false)
@@ -57,9 +73,9 @@ export function TabStrip({ state }: { state: State }) {
   const [groupTarget, setGroupTarget] = useState<string>()
   const groups = new Map(state.tabGroups.map((group) => [group.id, group]))
   const counts = new Map<string, number>()
-  for (const tab of state.tabs) if (tab.group) counts.set(tab.group, (counts.get(tab.group) ?? 0) + 1)
+  for (const tab of tabs) if (tab.group) counts.set(tab.group, (counts.get(tab.group) ?? 0) + 1)
   const order =
-    state.tabs.map((tab) => [tab.id, tab.group, tab.pinned, tab.muted || tab.audible].join('-')).join(',') +
+    tabs.map((tab) => [tab.id, tab.group, tab.pinned, tab.muted || tab.audible].join('-')).join(',') +
     state.tabGroups.map((g) => g.name + Number(g.collapsed)).join(',') +
     state.split?.ids.join(',')
   const visibleSplit: number[] = state.split?.ids.includes(state.active) ? state.split.ids : []
@@ -122,6 +138,16 @@ export function TabStrip({ state }: { state: State }) {
   useLayoutEffect(() => {
     const strip = rail.current!
     const frame = strip.parentElement!
+    if (vertical) {
+      const reveal = () => {
+        const target = filtering ? strip.querySelector('.rail-match') : selected.current
+        target?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      }
+      reveal()
+      const observer = new ResizeObserver(reveal)
+      observer.observe(frame)
+      return () => observer.disconnect()
+    }
     // Measure against the full frame. The arrows consume room only when
     // tabs already overflow, so resizing cannot make the controls oscillate.
     const measure = () => {
@@ -132,7 +158,136 @@ export function TabStrip({ state }: { state: State }) {
     const observer = new ResizeObserver(measure)
     observer.observe(frame)
     return () => observer.disconnect()
-  }, [state.active, order, overflow])
+  }, [state.active, order, overflow, vertical, filtering, cursor])
+  return (
+    <div className={'strip-frame' + (overflow ? ' overflow' : '') + (vertical ? ' rail-frame' : '')}>
+      {overflow && arrow(-1)}
+      <div
+        ref={rail}
+        id={vertical ? 'vertical-tab-list' : undefined}
+        onDragOver={(event) => {
+          if (!vertical || (!dragging.current && !draggingGroup.current)) return
+          const box = event.currentTarget.getBoundingClientRect()
+          const edge = event.clientY < box.top + 25 ? -1 : event.clientY > box.bottom - 25 ? 1 : 0
+          if (edge) event.currentTarget.scrollTop += edge * 14
+        }}
+        className="tabstrip"
+        onWheel={(event) => {
+          if (!vertical) event.currentTarget.scrollLeft += event.deltaY
+        }}
+      >
+        {tabs.map((tab, i) => {
+          const group = tab.group ? groups.get(tab.group) : undefined
+          const show =
+            filtering || !group?.collapsed || state.active === tab.id || visibleSplit.includes(tab.id)
+          return (
+            <Fragment key={tab.id}>
+              {group && group.id !== tabs[i - 1]?.group && chip(group)}
+              {show && (
+                <div
+                  data-tab-color={group?.color}
+                  className={[
+                    'tab',
+                    tab.id === state.active && 'selected',
+                    tab.id === cursor && 'rail-match',
+                    tab.pinned && 'pinned',
+                    state.split?.ids.includes(tab.id) && 'paired',
+                    over === tab.id && 'drop',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  draggable
+                  onDragStart={(event) => {
+                    dragging.current = tab.id
+                    event.dataTransfer.effectAllowed = 'move'
+                    event.dataTransfer.setData('application/x-elysium-tab', String(tab.id))
+                  }}
+                  onDragOver={(event) => {
+                    if (!dragging.current) return
+                    event.preventDefault()
+                    setGroupTarget(undefined)
+                    setOver(tab.id)
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault()
+                    if (dragging.current) send({ type: 'reorder', from: dragging.current, to: tab.id })
+                    clear()
+                  }}
+                  onDragEnd={clear}
+                  onContextMenu={(event) => {
+                    event.preventDefault()
+                    send({ type: 'tabMenu', id: tab.id })
+                  }}
+                  ref={tab.id === state.active ? selected : undefined}
+                  onAuxClick={(event) => {
+                    if (event.button === 1) send({ type: 'close', id: tab.id })
+                  }}
+                >
+                  <button
+                    title={tab.title}
+                    aria-label={vertical ? tab.title : undefined}
+                    aria-current={tab.id === state.active}
+                    className="tab-select"
+                    onClick={() => {
+                      onSelect?.()
+                      send({ type: 'select', id: tab.id })
+                    }}
+                  >
+                    {tab.parked ? (
+                      <Moon className="muted" />
+                    ) : tab.loading ? (
+                      <LoaderCircle className="spin" />
+                    ) : (
+                      <SiteIcon url={tab.url} />
+                    )}
+                    {vertical && !tab.pinned ? (
+                      <span className="rail-label">
+                        <strong>
+                          <bdi>{tab.title}</bdi>
+                        </strong>
+                        {tab.url && <small>{new URL(tab.url).host}</small>}
+                      </span>
+                    ) : tab.pinned ? (
+                      <Pin className="pin-glyph" />
+                    ) : (
+                      <span>{tab.title}</span>
+                    )}
+                  </button>
+                  {(tab.audible || tab.muted) && (
+                    <IconButton
+                      title={tab.muted ? 'Unmute tab' : 'Mute tab'}
+                      onClick={() => send({ type: 'mute', id: tab.id })}
+                    >
+                      {tab.muted ? <VolumeX /> : <Volume2 />}
+                    </IconButton>
+                  )}
+                  {!tab.pinned && (
+                    <IconButton title="Close tab" onClick={() => send({ type: 'close', id: tab.id })}>
+                      <X />
+                    </IconButton>
+                  )}
+                </div>
+              )}
+            </Fragment>
+          )
+        })}
+        {filtering && tabs.length === 0 && (
+          <div className="rail-empty">
+            <Search />
+            No matching tabs
+          </div>
+        )}
+      </div>
+      {overflow && arrow(1)}
+    </div>
+  )
+}
+
+export function TabStrip({ state }: { state: State }) {
+  const vertical = state.prefs.tabLayout.vertical
+  const covered = state.panel && state.panel !== 'find'
+  const active = state.tabs.find((tab) => tab.id === state.active)!
+  const group = state.tabGroups.find((item) => item.id === active.group)
   return (
     <div
       className="titlebar"
@@ -149,99 +304,35 @@ export function TabStrip({ state }: { state: State }) {
         <Mark />
       </button>
       <SpaceButton state={state} />
-      <div className={'strip-frame' + (overflow ? ' overflow' : '')}>
-        {overflow && arrow(-1)}
-        <div
-          ref={rail}
-          className="tabstrip"
-          onWheel={(event) => {
-            event.currentTarget.scrollLeft += event.deltaY
-          }}
-        >
-          {state.tabs.map((tab, i) => {
-            const group = tab.group ? groups.get(tab.group) : undefined
-            const show = !group?.collapsed || state.active === tab.id || visibleSplit.includes(tab.id)
-            return (
-              <Fragment key={tab.id}>
-                {group && group.id !== state.tabs[i - 1]?.group && chip(group)}
-                {show && (
-                  <div
-                    data-tab-color={group?.color}
-                    className={[
-                      'tab',
-                      tab.id === state.active && 'selected',
-                      tab.pinned && 'pinned',
-                      state.split?.ids.includes(tab.id) && 'paired',
-                      over === tab.id && 'drop',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-                    draggable
-                    onDragStart={(event) => {
-                      dragging.current = tab.id
-                      event.dataTransfer.effectAllowed = 'move'
-                      event.dataTransfer.setData('application/x-elysium-tab', String(tab.id))
-                    }}
-                    onDragOver={(event) => {
-                      if (!dragging.current) return
-                      event.preventDefault()
-                      setGroupTarget(undefined)
-                      setOver(tab.id)
-                    }}
-                    onDrop={(event) => {
-                      event.preventDefault()
-                      if (dragging.current) send({ type: 'reorder', from: dragging.current, to: tab.id })
-                      clear()
-                    }}
-                    onDragEnd={clear}
-                    onContextMenu={(event) => {
-                      event.preventDefault()
-                      send({ type: 'tabMenu', id: tab.id })
-                    }}
-                    ref={tab.id === state.active ? selected : undefined}
-                    onAuxClick={(event) => {
-                      if (event.button === 1) send({ type: 'close', id: tab.id })
-                    }}
-                  >
-                    <button
-                      title={tab.title}
-                      className="tab-select"
-                      onClick={() => send({ type: 'select', id: tab.id })}
-                    >
-                      {tab.parked ? (
-                        <Moon className="muted" />
-                      ) : tab.loading ? (
-                        <LoaderCircle className="spin" />
-                      ) : (
-                        <SiteIcon url={tab.url} />
-                      )}
-                      {tab.pinned ? <Pin className="pin-glyph" /> : <span>{tab.title}</span>}
-                    </button>
-                    {(tab.audible || tab.muted) && (
-                      <IconButton
-                        title={tab.muted ? 'Unmute tab' : 'Mute tab'}
-                        onClick={() => send({ type: 'mute', id: tab.id })}
-                      >
-                        {tab.muted ? <VolumeX /> : <Volume2 />}
-                      </IconButton>
-                    )}
-                    {!tab.pinned && (
-                      <IconButton title="Close tab" onClick={() => send({ type: 'close', id: tab.id })}>
-                        <X />
-                      </IconButton>
-                    )}
-                  </div>
-                )}
-              </Fragment>
-            )
-          })}
+
+      {vertical ? (
+        <div className="rail-caption" data-tab-color={group?.color}>
+          {group && (
+            <span className="caption-group">
+              <i className="tg-dot" />
+              <bdi>{group.name}</bdi>
+            </span>
+          )}
+          <span className="caption-title">
+            <bdi>{active.title}</bdi>
+          </span>
         </div>
-        {overflow && arrow(1)}
-      </div>
-      <IconButton title="New tab (Ctrl + T)" onClick={() => send({ type: 'new' })}>
-        <Plus />
-      </IconButton>
+      ) : (
+        <TabList state={state} />
+      )}
+      {(!vertical || covered) && (
+        <IconButton title="New tab (Ctrl + T)" onClick={() => send({ type: 'new' })}>
+          <Plus />
+        </IconButton>
+      )}
       <div className="spacer drag" />
+      <IconButton
+        className="rail-switch"
+        title={vertical ? 'Use horizontal tabs (Ctrl + Alt + V)' : 'Use vertical tabs (Ctrl + Alt + V)'}
+        onClick={() => send({ type: 'verticalTabs' })}
+      >
+        {vertical ? <PanelTop /> : <PanelLeft />}
+      </IconButton>
       <IconButton
         title="Tab groups (Ctrl + Shift + G)"
         className={'tg-tool' + (state.panel === 'groups' ? ' current' : '')}

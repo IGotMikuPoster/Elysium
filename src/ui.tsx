@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowLeft,
@@ -33,6 +33,8 @@ import { cleanLink, engines, type Engine, type Preferences, type State, type Tab
 import { EngineIcon, IconButton, Mark, SiteIcon, panel, send } from './common.tsx'
 import { SplitView } from './split.tsx'
 import { TabStrip } from './tab-strip.tsx'
+import { TabRail } from './tab-rail.tsx'
+import { railLayout } from './workspace.ts'
 import { Omnibox } from './omnibox.tsx'
 import { Panels } from './panels.tsx'
 
@@ -386,6 +388,22 @@ function Find({ matches }: { matches: string }) {
 
 function Browser() {
   const [state, setState] = useState<State>()
+  const [focusFilter, setFocusFilter] = useState(false)
+  useLayoutEffect(() => {
+    if (!focusFilter) return
+    const input = document.querySelector<HTMLInputElement>('.rail-filter input, .tg-search input')
+    if (!input) return
+    input.focus()
+    input.select()
+    setFocusFilter(false)
+  }, [focusFilter, state])
+  const [width, setWidth] = useState(window.innerWidth)
+  useEffect(() => {
+    const resize = () => setWidth(window.innerWidth)
+    window.addEventListener('resize', resize)
+    resize()
+    return () => window.removeEventListener('resize', resize)
+  }, [])
   const [index, setIndex] = useState(0)
   const [message, setMessage] = useState('')
   useEffect(() => {
@@ -402,6 +420,7 @@ function Browser() {
     )
     let timer: ReturnType<typeof setTimeout>
     const signals = window.elysium.onSignal((event) => {
+      if (event.type === 'filterTabs') setFocusFilter(true)
       if (event.type !== 'message') return
       setMessage(event.text)
       clearTimeout(timer)
@@ -418,6 +437,9 @@ function Browser() {
   const tab = state.tabs.find((item) => item.id === state.active)!
   const covered = state.panel && state.panel !== 'find'
   const split = state.split?.ids.includes(tab.id) ? state.split : null
+  const layout = state.prefs.tabLayout
+  const rail = railLayout(width, layout)
+  const showRail = layout.vertical && !covered
   return (
     <div className={'app' + (state.prefs.glow ? ' glow' : '')} data-theme={state.prefs.theme}>
       <TabStrip key={'tabs-' + state.space} state={state} />
@@ -427,32 +449,35 @@ function Browser() {
           {message}
         </div>
       )}
-      <div className="surface">
-        {state.panel === 'find' && <Find matches={state.matches} />}
-        {split && !covered && <SplitView split={split} state={state} />}
-        {!split && !tab.url && !covered && (
-          <Home
-            state={state}
-            privateMode={state.space === 'private'}
-            key={tab.id}
-            prefs={state.prefs}
-            shortcut={(id) => {
-              setIndex(id)
-              panel('shortcut')
-            }}
-          />
-        )}
-        {!split && tab.error && !covered && (
-          <div className="error">
-            <TriangleAlert />
-            <h2>Couldn’t load this page</h2>
-            <p>{tab.error}</p>
-            <button className="primary" onClick={() => send({ type: 'reload' })}>
-              Try again
-            </button>
-          </div>
-        )}
-        {covered && <Panels key={state.space + state.panel!} state={state} tab={tab} index={index} />}
+      <div className="workspace" data-side={showRail ? layout.side : undefined}>
+        {showRail && <TabRail key={'rail-' + state.space} state={state} width={rail.width} max={rail.max} />}
+        <div className="surface">
+          {state.panel === 'find' && <Find matches={state.matches} />}
+          {split && !covered && <SplitView width={rail.content} split={split} state={state} />}
+          {!split && !tab.url && !covered && (
+            <Home
+              state={state}
+              privateMode={state.space === 'private'}
+              key={tab.id}
+              prefs={state.prefs}
+              shortcut={(id) => {
+                setIndex(id)
+                panel('shortcut')
+              }}
+            />
+          )}
+          {!split && tab.error && !covered && (
+            <div className="error">
+              <TriangleAlert />
+              <h2>Couldn’t load this page</h2>
+              <p>{tab.error}</p>
+              <button className="primary" onClick={() => send({ type: 'reload' })}>
+                Try again
+              </button>
+            </div>
+          )}
+          {covered && <Panels key={state.space + state.panel!} state={state} tab={tab} index={index} />}
+        </div>
       </div>
     </div>
   )

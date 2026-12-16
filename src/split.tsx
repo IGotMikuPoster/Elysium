@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -159,14 +159,8 @@ function Pane({ tab, active, state }: { tab: Tab; active: boolean; state: State 
   )
 }
 
-export function SplitView({ split, state }: { split: Split; state: State }) {
-  const [width, setWidth] = useState(window.innerWidth)
+export function SplitView({ split, state, width }: { split: Split; state: State; width: number }) {
   const drag = useRef<{ start: number; ratio: number } | undefined>(undefined)
-  useEffect(() => {
-    const resize = () => setWidth(window.innerWidth)
-    window.addEventListener('resize', resize)
-    return () => window.removeEventListener('resize', resize)
-  }, [])
   const [left, right] = split.ids.map((id) => state.tabs.find((tab) => tab.id === id)!)
   const edge = panes(width, window.innerHeight, false, split)[0].width
   function move(value: number) {

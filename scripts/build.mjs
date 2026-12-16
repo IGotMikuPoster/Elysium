@@ -16,9 +16,14 @@ const icon = mark.replace(
 await writeFile('dist/icon.png', new Resvg(icon, { fitTo: { mode: 'width', value: 256 } }).render().asPng())
 await Promise.all([
   buildFilters(),
-  ...['index.html', 'mark.svg', 'ui.css', 'reader.css', 'bookmarks.css', 'groups.css'].map((name) =>
-    copyFile('src/' + name, 'dist/' + name),
-  ),
+  ...['index.html', 'mark.svg'].map((name) => copyFile('src/' + name, 'dist/' + name)),
+  build({
+    entryPoints: ['src/shell.css'],
+    bundle: true,
+    external: ['./mark.svg', './manrope.woff2'],
+    outfile: 'dist/ui.css',
+    target: 'chrome140',
+  }),
   copyFile(
     'node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2',
     'dist/manrope.woff2',

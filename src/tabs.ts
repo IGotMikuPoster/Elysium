@@ -9,7 +9,7 @@ import {
   type Input,
 } from 'electron'
 import { articleFrom } from './reading.ts'
-import type { Article } from './shared.ts'
+import type { Article, TabLayout } from './shared.ts'
 import type { AdBlocker } from './blocker.ts'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
@@ -312,10 +312,10 @@ export class Tabs {
     return this.split && this.split.ids.includes(this.active?.id) ? this.split : null
   }
 
-  layout(covered: boolean, finding: boolean, suggestions = 0) {
+  layout(covered: boolean, finding: boolean, suggestions = 0, tabLayout?: TabLayout) {
     const split = this.visibleSplit
     const [width, height] = this.host.getContentSize()
-    const bounds = panes(width, height, finding, split)
+    const bounds = panes(width, height, finding, split, tabLayout)
     const shown = covered || !this.active ? [] : split ? split.ids.map((id) => this.get(id)) : [this.active]
     const top = CHROME_HEIGHT + suggestions
     const clip = suggestions > 0 && !covered && shown.some((page) => page && !page.home && !page.error)

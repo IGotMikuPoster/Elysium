@@ -136,7 +136,8 @@ function Blocker({ state, tab }: { state: State; tab: Tab }) {
   )
 }
 
-function Themes({ prefs }: { prefs: Preferences }) {
+function Themes({ prefs, space }: { prefs: Preferences; space: string }) {
+  const layout = prefs.tabLayout
   return (
     <div className="stack">
       <strong>Color theme</strong>
@@ -154,6 +155,40 @@ function Themes({ prefs }: { prefs: Preferences }) {
         ))}
       </div>
       <div className="rule" />
+      <label className="line">
+        Tab layout
+        <select
+          aria-label="Tab layout"
+          value={layout.vertical ? layout.side : 'top'}
+          onChange={(event) => {
+            const side = event.target.value
+            send({
+              type: 'tabLayout',
+              space,
+              value: {
+                ...layout,
+                side: side === 'left' || side === 'right' ? side : layout.side,
+                vertical: side !== 'top',
+              },
+            })
+          }}
+        >
+          <option value="top">Horizontal</option>
+          <option value="left">Vertical left</option>
+          <option value="right">Vertical right</option>
+        </select>
+      </label>
+      {layout.vertical && (
+        <label className="line">
+          Compact sidebar
+          <input
+            type="checkbox"
+            role="switch"
+            checked={layout.compact}
+            onChange={() => send({ type: 'compactTabs' })}
+          />
+        </label>
+      )}
       <label className="line">
         Search engine
         <select
@@ -431,7 +466,7 @@ export function Panels({ state, tab, index }: { state: State; tab: Tab; index: n
           ) : type === 'vault' ? (
             <Passwords status={state.vault} url={tab.error ? '' : tab.url} />
           ) : type === 'themes' ? (
-            <Themes prefs={state.prefs} />
+            <Themes prefs={state.prefs} space={state.space} />
           ) : type === 'shortcut' ? (
             <EditShortcut prefs={state.prefs} index={index} />
           ) : (

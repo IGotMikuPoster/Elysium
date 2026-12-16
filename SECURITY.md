@@ -30,6 +30,8 @@ Private uses a fresh [in-memory Electron session](https://www.electronjs.org/doc
 
 Switching away keeps the private session alive. **End Private** closes its tabs, cancels remaining downloads, discards the session and requests cleanup of site data and connections. Closing its last tab also ends it. Saved files remain, and the operating system may retain traces of activity. Private does not hide traffic from websites, networks or monitoring software.
 
+Regular Spaces share tab layout, sidebar position, width and compact mode in plain text in `preferences.json`. Private uses a temporary copy. Sidebar searches run locally on tabs in the current Space. Elysium does not save the filter text. The address match uses the hostname and path and leaves out query strings and fragments. Page titles may still contain search terms or other sensitive information.
+
 Group names and tab membership stay in memory unless you enable session restore. **Group by site** compares the hostnames of open tabs locally. Collapsing a group hides the tabs from the strip and allows loaded sites to keep running. Saving a group to bookmarks creates an ordinary bookmark folder in the current library. In a regular Space this saves the folder name and links in plain text, even if session restore is off.
 
 ## Reader and offline copies

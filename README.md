@@ -1,10 +1,28 @@
 # Elysium
 
-A Windows desktop browser with themed Spaces, tab groups, a zoomable canvas, live split view, offline reading and built-in ad blocking. Built with Electron, React and TypeScript.
+A Windows desktop browser with themed Spaces, vertical tabs, tab groups, a zoomable canvas, live split view, offline reading and built-in ad blocking. Built with Electron, React and TypeScript.
+
+![Vertical tabs with three pins, two color groups and the Amethyst new tab page](docs/vertical-tabs.png)
+
+## New in Elysium 0.8.0
+
+**Vertical tabs** give each page room for a title and hostname. Press **Ctrl + Alt + V** to switch layouts without reloading open pages. Horizontal tabs remain the default. Choose **Customize → Tab layout** to put the sidebar on the left or right.
+
+- **Make room for a page** with **Ctrl + Alt + B**. This switches between full labels and a narrow column of icons. Pin frequent sites at the top or drag a tab onto a colored group.
+- **Resize the sidebar** by dragging its inner edge. Press **Esc** during a drag to cancel. Double-click to reset to 260 pixels. With the divider focused, use Left and Right for 16-pixel steps, Home to reset or End to use the available maximum. Narrow windows temporarily limit the width.
+- **Find a tab** with **Ctrl + Shift + A**. Search titles, hostnames, paths and group names in the current Space, including collapsed groups. Use Up and Down to move through matches, Enter to open one or Esc to clear the filter. With horizontal tabs, the shortcut opens search in Tab groups.
+- **Filter by status** using the button beside the search field or type `is:pinned`, `is:playing`, `is:muted`, `is:sleeping` or `is:grouped`. Combine filters with words, like `is:grouped is:sleeping research`.
+
+Regular Spaces share the layout, side, width and compact setting, even with session restore off. Private starts with a copy and keeps its changes temporary.
+
+<details>
+<summary>See the default horizontal layout</summary>
 
 ![Elysium new tab in Amethyst](docs/elysium.png)
 
-## New in Elysium 0.7.0
+</details>
+
+## Tab groups
 
 **Tab groups** · Press **Ctrl + Shift + G** or click the folders beside the command palette. Select tabs, click **New group**, and pick a name and color. Choose **Group by site** to preview sets of two or more ungrouped tabs with the same hostname. Uncheck any sites you want to leave alone.
 
@@ -174,6 +192,9 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 | Switch regular Spaces | Ctrl + Alt + Left or Right |
 | Open or return to Private | Ctrl + Shift + N |
 | Open the tab canvas | Ctrl + Space |
+| Toggle horizontal and vertical tabs | Ctrl + Alt + V |
+| Collapse or expand the vertical sidebar | Ctrl + Alt + B |
+| Search tabs | Ctrl + Shift + A |
 | Manage tab groups | Ctrl + Shift + G |
 | Search tabs or undo a group change in Tab groups | Ctrl + F, Ctrl + Z |
 | Open the command palette | Ctrl + K |
@@ -207,8 +228,8 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 | Command | Purpose |
 | --- | --- |
 | `pnpm typecheck` | Check the TypeScript sources |
-| `pnpm test` | Test address parsing, preferences, encryption, locking, tab geometry, group ordering, session validation, local search, conversions, article validation, offline storage, bookmark migration and HTML round trips |
-| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands, ad filtering, Spaces, Private, session restore, the address bar, Reader, offline reopening, bookmarks, group editing and on-demand loading |
+| `pnpm test` | Test address parsing, preferences, encryption, locking, tab and sidebar geometry, tab filters, group ordering, session validation, local search, conversions, article validation, offline storage, bookmark migration and HTML round trips |
+| `pnpm smoke` | Run isolated Windows tests for browsing, vault filling, split view, canvas, commands, ad filtering, Spaces, Private, session restore, the address bar, Reader, offline reopening, bookmarks, group editing, on-demand loading, sidebar resizing and tab filtering |
 | `pnpm filters:update` | Refresh and compile both upstream lists. Review the [filter attribution and update notes](filters/README.md) |
 | `pnpm build` | Bundle the renderer and Electron code in `dist` |
 | `pnpm package:win` | Assemble a Windows folder with archive integrity verification |
@@ -220,6 +241,8 @@ The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framew
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. Site permission requests, including camera, location and microphone, are currently denied. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.7.0 source](https://github.com/IGotMikuPoster/Elysium/tree/3882da474602e4b3c6607608de8939f3a9adcf09) for the first tab groups, automatic grouping by site and opening bookmark folders as groups.
 
 [View the 0.6.0 source](https://github.com/IGotMikuPoster/Elysium/tree/339f5d73671893d118a9e34094cea45f6edf092e) for the first bookmark manager, HTML import and export, and favorite shortcuts.
 

@@ -2,6 +2,10 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowLeftRight,
+  PanelLeft,
+  PanelTop,
+  PanelLeftClose,
+  ListFilter,
   ArrowUp,
   Bookmark,
   CornerDownLeft,
@@ -37,6 +41,7 @@ function choices(
   query: string,
 ) {
   const paired = state.split?.ids.includes(active.id)
+  const vertical = state.prefs.tabLayout.vertical
   const actions: Choice[] = [
     { title: 'New tab', icon: Plus, badge: 'Ctrl T', command: { type: 'new' } },
     { title: 'Reopen closed tab', icon: RotateCcw, badge: 'Ctrl Shift T', command: { type: 'reopen' } },
@@ -46,6 +51,31 @@ function choices(
       badge: state.space === 'private' ? undefined : 'Ctrl Shift N',
       command: { type: state.space === 'private' ? 'endPrivate' : 'private' },
     },
+    {
+      title: vertical ? 'Use horizontal tabs' : 'Use vertical tabs',
+      icon: vertical ? PanelTop : PanelLeft,
+      badge: 'Ctrl Alt V',
+      hint: 'sidebar layout tab placement',
+      command: { type: 'verticalTabs' },
+    },
+    {
+      title: 'Search tabs',
+      icon: ListFilter,
+      badge: 'Ctrl Shift A',
+      hint: 'filter tabs',
+      command: { type: 'filterTabs' },
+    },
+    ...(vertical
+      ? [
+          {
+            title: state.prefs.tabLayout.compact ? 'Expand sidebar' : 'Collapse sidebar',
+            icon: PanelLeftClose,
+            badge: 'Ctrl Alt B',
+            hint: 'compact vertical tabs',
+            command: { type: 'compactTabs' },
+          } as Choice,
+        ]
+      : []),
     ...state.spaces
       .filter((space) => space.id !== state.space && space.id !== 'private')
       .map((space): Choice => ({

@@ -1,23 +1,66 @@
-import type { Split, Tab } from './shared.ts'
+import { defaultTabLayout, type Split, type Tab, type TabLayout } from './shared.ts'
 
 export const CHROME_HEIGHT = 92
 export const FIND_HEIGHT = 42
 export const PANE_BAR = 38
 export const GUTTER = 12
 
+export const MIN_RAIL = 200
+export const MAX_RAIL = 400
+export const COMPACT_RAIL = 56
+export const MIN_CONTENT = 560
+
+function railWidth(value: unknown) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return defaultTabLayout.width
+  return Math.max(MIN_RAIL, Math.min(MAX_RAIL, Math.round(value)))
+}
+
+export function readTabLayout(raw: unknown): TabLayout {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ...defaultTabLayout }
+  const saved = raw as Partial<TabLayout>
+  return {
+    vertical: typeof saved.vertical === 'boolean' ? saved.vertical : defaultTabLayout.vertical,
+    side: saved.side === 'left' || saved.side === 'right' ? saved.side : defaultTabLayout.side,
+    compact: typeof saved.compact === 'boolean' ? saved.compact : defaultTabLayout.compact,
+    width: railWidth(saved.width),
+  }
+}
+
+// Constrain the visible rail without changing the preferred width when the window shrinks.
+export function railLayout(windowWidth: number, layout: TabLayout) {
+  const available = Number.isFinite(windowWidth) ? Math.max(0, Math.round(windowWidth)) : 0
+  const max = Math.min(MAX_RAIL, Math.max(0, available - MIN_CONTENT))
+  let width = 0
+  if (layout.vertical) {
+    width =
+      layout.compact || max < MIN_RAIL
+        ? Math.min(COMPACT_RAIL, available)
+        : Math.min(railWidth(layout.width), max)
+  }
+  return { width, offset: layout.side === 'right' ? 0 : width, content: available - width, max }
+}
+
 export function clampRatio(value: number) {
   return Number.isFinite(value) ? Math.min(0.72, Math.max(0.28, value)) : 0.5
 }
 
 // Use the same pixel boundary in Chromium and the two native views, including at odd widths.
-export function panes(width: number, height: number, finding: boolean, split: Split | null) {
+export function panes(
+  width: number,
+  height: number,
+  finding: boolean,
+  split: Split | null,
+  layout: TabLayout = defaultTabLayout,
+) {
+  const { offset, content } = railLayout(width, layout)
   const y = CHROME_HEIGHT + (finding ? FIND_HEIGHT : 0) + (split ? PANE_BAR : 0)
-  const base = { x: 0, y, width, height: Math.max(0, height - y) }
+  const base = { x: offset, y, width: content, height: Math.max(0, height - y) }
   if (!split) return [base]
-  const left = Math.round((width - GUTTER) * clampRatio(split.ratio))
+  const gutter = Math.min(GUTTER, content)
+  const left = Math.round((content - gutter) * clampRatio(split.ratio))
   return [
     { ...base, width: left },
-    { ...base, x: left + GUTTER, width: width - left - GUTTER },
+    { ...base, x: offset + left + gutter, width: content - left - gutter },
   ]
 }
 

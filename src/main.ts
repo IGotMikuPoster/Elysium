@@ -17,6 +17,7 @@ import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { BookmarkManager } from './bookmark-manager.ts'
 import { Tabs } from './tabs.ts'
+import { readTabLayout } from './workspace.ts'
 import { AdBlocker } from './blocker.ts'
 import { readCatalog, SessionStore, spaceName, validPosition, type SessionLayout } from './sessions.ts'
 import { Shelf } from './shelf.ts'
@@ -58,9 +59,6 @@ const files = new Map([
   ['/index.html', 'text/html'],
   ['/ui.js', 'text/javascript'],
   ['/ui.css', 'text/css'],
-  ['/bookmarks.css', 'text/css'],
-  ['/groups.css', 'text/css'],
-  ['/reader.css', 'text/css'],
   ['/manrope.woff2', 'font/woff2'],
   ['/mark.svg', 'image/svg+xml'],
 ])
@@ -142,6 +140,7 @@ async function start() {
   }
   let panel: Panel | null = null
   let groupIntent: GroupIntent | undefined
+  let previewWidth: { space: string; width: number } | undefined
   let suggestions: { id: number; height: number } | undefined
   let ready = false
   let closing = false
@@ -198,7 +197,13 @@ async function start() {
   win.on('resize', layout)
   win.on('maximize', update)
   win.on('unmaximize', update)
-  win.on('blur', () => vault.lock())
+  win.on('blur', () => {
+    vault.lock()
+    if (previewWidth) {
+      previewWidth = undefined
+      update()
+    }
+  })
   powerMonitor.on('suspend', () => vault.lock())
   powerMonitor.on('lock-screen', () => vault.lock())
   win.on('close', (event) => {
@@ -232,6 +237,10 @@ async function start() {
   // Keep the last immutable library snapshot while the same panel stays open.
   let sentLibrary:
     (Pick<Preferences, 'bookmarks' | 'bookmarkFolders'> & { space: string; panel: Panel }) | undefined
+  function tabLayout() {
+    const saved = current().prefs.tabLayout
+    return previewWidth?.space === tabs.space.id ? { ...saved, width: previewWidth.width } : saved
+  }
   function state(full = false): State {
     const { prefs, blocker, downloads } = current()
     return {
@@ -252,6 +261,7 @@ async function start() {
       prefs: {
         ...prefs,
         theme: tabs.space.theme,
+        tabLayout: tabLayout(),
         bookmarks: full || panel === 'bookmarks' || panel === 'commands' ? prefs.bookmarks : [],
         bookmarkFolders: full || panel === 'bookmarks' ? prefs.bookmarkFolders : [],
       },
@@ -269,7 +279,9 @@ async function start() {
   function layout() {
     if (!ready || win.isDestroyed()) return
     if (suggestions?.id !== tabs.active.id || panel) suggestions = undefined
-    tabs.layout(panel !== null && panel !== 'find', panel === 'find', suggestions?.height)
+    const covered = panel !== null && panel !== 'find'
+    if (covered || previewWidth?.space !== tabs.space.id) previewWidth = undefined
+    tabs.layout(covered, panel === 'find', suggestions?.height, tabLayout())
   }
   function update() {
     if (!ready || win.isDestroyed()) return
@@ -758,6 +770,55 @@ async function start() {
         save()
         return
       }
+      case 'tabLayout':
+        if (cmd.space !== tabs.space.id || !cmd.value) return
+        previewWidth = undefined
+        prefs.tabLayout = readTabLayout(cmd.value)
+        save()
+        return
+      case 'railWidth': {
+        if (
+          cmd.space !== tabs.space.id ||
+          !prefs.tabLayout.vertical ||
+          prefs.tabLayout.compact ||
+          (panel && panel !== 'find')
+        )
+          return
+        if (cmd.width === null) {
+          previewWidth = undefined
+          return update()
+        }
+        if (!Number.isFinite(cmd.width)) return
+        const next = readTabLayout({ ...prefs.tabLayout, width: cmd.width })
+        if (!cmd.commit) {
+          previewWidth = { space: cmd.space, width: next.width }
+          return update()
+        }
+        previewWidth = undefined
+        prefs.tabLayout = next
+        save()
+        return
+      }
+      case 'verticalTabs':
+      case 'compactTabs': {
+        if (cmd.type === 'compactTabs' && !prefs.tabLayout.vertical) return
+        if (panel === 'commands') changePanel(null)
+        const key = cmd.type === 'verticalTabs' ? 'vertical' : 'compact'
+        previewWidth = undefined
+        prefs.tabLayout = { ...prefs.tabLayout, [key]: !prefs.tabLayout[key] }
+        save()
+        return
+      }
+      case 'filterTabs':
+        if (!prefs.tabLayout.vertical) changePanel('groups')
+        else if (panel) changePanel(null, false)
+        if (prefs.tabLayout.vertical && prefs.tabLayout.compact) {
+          prefs.tabLayout = { ...prefs.tabLayout, compact: false }
+          save()
+        }
+        chrome.focus()
+        signal({ type: 'filterTabs' })
+        return
       case 'readerSettings': {
         const settings = readerSettings(cmd.value)
         if (settings && (panel === 'reader' || panel === 'readingList')) {
@@ -972,6 +1033,7 @@ async function start() {
       }
       if (input.shift && key === 'c' && !panel) cmd = { type: 'copyLink' }
       if (input.shift && key === 'n') cmd = { type: 'private' }
+      if (input.shift && key === 'a') cmd = { type: 'filterTabs' }
       if (input.shift && key === 'g') cmd = { type: 'panel', panel: panel === 'groups' ? null : 'groups' }
       if (input.shift && key === 'e') cmd = { type: 'panel', panel: panel === 'spaces' ? null : 'spaces' }
       if (input.shift && key === 's') cmd = { type: 'toggleSplit' }
@@ -998,6 +1060,10 @@ async function start() {
     }
     if (input.alt && key === 'arrowleft') cmd = { type: 'back' }
     if (input.alt && key === 'arrowright') cmd = { type: 'forward' }
+    if (control && input.alt && !input.shift) {
+      if (key === 'v') cmd = { type: 'verticalTabs' }
+      if (key === 'b' && current().prefs.tabLayout.vertical) cmd = { type: 'compactTabs' }
+    }
     if (control && input.alt && ['arrowleft', 'arrowright'].includes(key)) {
       const index = catalog.spaces.findIndex((space) => space.id === catalog.current)
       const count = catalog.spaces.length
@@ -1010,6 +1076,7 @@ async function start() {
       key === 'escape' &&
       !panel &&
       !suggestions &&
+      !chrome.isFocused() &&
       tabs.contents?.isLoadingMainFrame() &&
       !tabs.active.home
     )
