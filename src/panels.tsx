@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   Archive,
+  Files,
   ArrowDownToLine,
   Bookmark,
   BookOpen,
@@ -39,6 +40,7 @@ import { Downloads } from './downloads.tsx'
 import { GroupPanel } from './group-panel.tsx'
 import { Bookmarks } from './bookmarks.tsx'
 import { ReaderPanel } from './reader.tsx'
+import { AcrossPanel } from './across-panel.tsx'
 import { SavedPanel } from './saved-panel.tsx'
 import { Spaces } from './spaces.tsx'
 import { Commands } from './commands.tsx'
@@ -50,6 +52,7 @@ const items = {
   spaces: ['Spaces', Orbit, 'Ctrl Shift E'],
   saved: ['Saved sessions', Archive, 'Ctrl Shift O'],
   tabs: ['Tab canvas', Layers, 'Ctrl Space'],
+  across: ['Find across tabs', Files, 'Ctrl Shift F'],
   groups: ['Tab groups', Folders, 'Ctrl Shift G'],
   memory: ['Memory saver', MemoryStick, 'Ctrl Shift U'],
   split: ['Split view', Columns2, 'Ctrl Shift S'],
@@ -316,6 +319,7 @@ export function Panels({ state, tab, index }: { state: State; tab: Tab; index: n
   if (type === 'groups') return <GroupPanel state={state} />
   if (type === 'bookmarks') return <Bookmarks state={state} />
   if (type === 'sites') return <SitePanel state={state} key={state.siteId} />
+  if (type === 'across') return state.across ? <AcrossPanel state={state} key={state.across.id} /> : null
   if (type === 'saved') return <SavedPanel state={state} key={state.savedId} />
   if (type === 'capture') return <CapturePanel state={state} key={state.captureId} />
   if (type === 'print') return <PrintPanel state={state} key={state.printId} />

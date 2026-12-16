@@ -31,6 +31,7 @@ import { Tabs } from './tabs.ts'
 import { readTabLayout } from './workspace.ts'
 import { AdBlocker } from './blocker.ts'
 import { readCatalog, SessionStore, spaceName, validPosition, type SessionLayout } from './sessions.ts'
+import { AcrossSearch } from './across-search.ts'
 import { SavedStore } from './saved-store.ts'
 import { SavedLibrary } from './saved-actions.ts'
 import { Shelf } from './shelf.ts'
@@ -58,6 +59,9 @@ import {
   type State,
   type Signal,
   type Panel,
+  type AcrossRequest,
+  type AcrossResult,
+  type FindOptions,
   type SavedRequest,
   type SavedResult,
   type PrintRequest,
@@ -99,6 +103,7 @@ const panels: Panel[] = [
   'menu',
   'spaces',
   'saved',
+  'across',
   'groups',
   'commands',
   'blocker',
@@ -163,6 +168,7 @@ async function start() {
   await history.load(catalog.spaces)
   const savedStore = protector ? new SavedStore(dir, protector) : null
   let savedLibrary: SavedLibrary | undefined
+  let across: AcrossSearch | undefined
   const shelf = protector
     ? new Shelf(dir, protector, () => message('Could not save reading progress.'))
     : null
@@ -276,7 +282,8 @@ async function start() {
       }
     },
     fullscreen,
-    (panel) => changePanel(panel),
+    (panel, selection) =>
+      changePanel(panel, true, undefined, selection ? { query: selection, matchCase: false } : undefined),
   )
   function refreshHistory() {
     if (ready && !closing && history.refresh()) sendState()
@@ -337,6 +344,7 @@ async function start() {
     ready = false
     printing?.dispose()
     capture?.dispose()
+    across?.dispose()
     fullscreen.dispose()
     regular.downloads.dispose()
     temporary?.downloads.dispose()
@@ -390,6 +398,8 @@ async function start() {
       tabGroups: tabs.tabGroups,
       groupUndo: tabs.groupUndo,
       groupIntent,
+      across: across?.state,
+      find: panel === 'find' ? tabs.findOptions : undefined,
       savedId: savedLibrary?.id,
       siteId: siteSource?.id,
       captureId: capture?.id,
@@ -448,6 +458,8 @@ async function start() {
   function update() {
     if (!ready || win.isDestroyed()) return
     fullscreen.sync()
+    if (across && across.space !== tabs.space.id) return changePanel(null)
+    if (panel === 'find' && (tabs.active.home || tabs.active.error)) return changePanel(null)
     if (savedLibrary && savedLibrary.space !== tabs.space.id) return changePanel(null)
     if (siteSource && !validSiteSource()) return changePanel(null)
     if ((printing && !printing.valid()) || (capture && !capture.valid())) return changePanel(null)
@@ -501,7 +513,12 @@ async function start() {
     if (ready && fullscreen.snapshot) fullscreen.reveal()
     signal({ type: 'message', text })
   }
-  function changePanel(next: Panel | null, focusPage = true, intent?: GroupIntent | number) {
+  function changePanel(
+    next: Panel | null,
+    focusPage = true,
+    intent?: GroupIntent | number,
+    seed?: FindOptions,
+  ) {
     if (next === 'saved' && tabs.privateMode) return message('Saved sessions are unavailable in Private.')
     if (next === 'readingList' && tabs.privateMode)
       return message('Saved articles are unavailable in Private.')
@@ -547,6 +564,12 @@ async function start() {
         regular.manager.dismiss()
         temporary?.manager.dismiss()
       }
+      across?.dispose()
+      across =
+        next === 'across'
+          ? new AcrossSearch(tabs, seed ?? (previous === 'find' ? tabs.findOptions : undefined))
+          : undefined
+      if (next === 'find' && seed) tabs.findOptions = seed
       if (previous === 'saved') savedStore?.dismiss()
       savedLibrary = next === 'saved' ? new SavedLibrary(tabs) : undefined
       siteSource =
@@ -575,6 +598,7 @@ async function start() {
     if (previous === 'find' && next !== 'find') tabs.find('')
     if (next) chrome.focus()
     update()
+    if (next === 'find' && seed) tabs.find(seed.query, undefined, seed.matchCase)
     if (!next && focusPage) tabs.focus()
   }
   function saveCatalog(next = catalog) {
@@ -688,6 +712,28 @@ async function start() {
     update()
     return {}
   }
+
+  ipcMain.handle('across', async (event, id: string, request: AcrossRequest): Promise<AcrossResult> => {
+    const search = across
+    if (
+      !trusted(event) ||
+      !ready ||
+      closing ||
+      !search ||
+      search.id !== id ||
+      panel !== 'across' ||
+      search.space !== tabs.space.id
+    )
+      return { error: 'Reopen Find across tabs to continue.' }
+    try {
+      return await search.run(request, (tab, options) => {
+        tabs.select(tab)
+        changePanel('find', true, undefined, options)
+      })
+    } catch {
+      return { error: 'Could not search these pages. Refresh and try again.' }
+    }
+  })
 
   ipcMain.handle('saved', async (event, id: string, request: SavedRequest): Promise<SavedResult> => {
     const library = savedLibrary
@@ -1317,8 +1363,8 @@ async function start() {
         if (panel === 'downloads' && win.isFocused()) void downloads.action(cmd.action, cmd.id)
         return
       case 'find':
-        if (panel === 'find') {
-          tabs.find(cmd.value, cmd.next)
+        if (panel === 'find' && typeof cmd.value === 'string' && cmd.value.length <= 4096) {
+          tabs.find(cmd.value, cmd.next, cmd.matchCase === true)
           update()
         }
         return
@@ -1443,7 +1489,7 @@ async function start() {
   }
 
   function shortcut(event: Electron.Event, input: Input) {
-    if (input.type !== 'keyDown' || input.isComposing) return
+    if (!ready || closing || input.type !== 'keyDown' || input.isComposing) return
     const key = input.key.toLowerCase()
     const control = input.control || input.meta
     let cmd: Command | undefined
@@ -1453,6 +1499,36 @@ async function start() {
     ) {
       event.preventDefault()
       if (!input.isAutoRepeat) command({ type: key === 'escape' ? 'exitFullscreen' : 'fullscreen' })
+      return
+    }
+    if (control && input.shift && !input.alt && key === 'f') {
+      event.preventDefault()
+      if (!input.isAutoRepeat) changePanel(panel === 'across' ? null : 'across')
+      return
+    }
+    if (panel === 'across' && (key === 'escape' || (control && key === 'f'))) return
+    if (panel === 'find' && control && key === 'f' && !input.alt) {
+      event.preventDefault()
+      chrome.focus()
+      signal({ type: 'focusFind' })
+      return
+    }
+    if (
+      !input.alt &&
+      // Ctrl+Shift+G belongs to Tab groups outside the Find bar.
+      ((key === 'f3' && !control) || (key === 'g' && control && (!input.shift || panel === 'find'))) &&
+      (!panel || panel === 'find')
+    ) {
+      event.preventDefault()
+      if (!panel) changePanel('find')
+      else {
+        const { query, matchCase } = tabs.findOptions
+        if (query) tabs.find(query, !input.shift, matchCase)
+        else {
+          chrome.focus()
+          signal({ type: 'focusFind' })
+        }
+      }
       return
     }
     if (

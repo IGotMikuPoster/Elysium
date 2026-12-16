@@ -12,15 +12,27 @@ A Windows desktop browser built with Electron, React and TypeScript. Organize ta
 <summary>Explore Elysium</summary>
 
 - **Workspaces** · [Saved sessions](#saved-sessions) · [Spaces and Private](#spaces-and-privacy) · [Tab canvas and split view](#working-with-tabs) · [Tab groups](#tab-groups) · [Vertical tabs](#vertical-tabs)
-- **Browsing** · [Address bar and search](#address-bar-and-local-search) · [Bookmarks](#bookmarks) · [History](#history-and-recently-closed-tabs) · [Downloads](#downloads)
+- **Browsing** · [Find across tabs](#find-across-tabs) · [Address bar and search](#address-bar-and-local-search) · [Bookmarks](#bookmarks) · [History](#history-and-recently-closed-tabs) · [Downloads](#downloads)
 - **Reading and viewing** · [Reader and offline articles](#reader-and-offline-articles) · [Page capture](#page-capture) · [Print and PDF](#print-and-save-as-pdf) · [Full screen](#full-screen)
 - **Preferences** · [Site controls](#site-controls) · [Color themes](#color-themes) · [Memory saver](#memory-saver) · [Ad blocker](#ad-blocker) · [Passwords](#passwords)
 
 </details>
 
-## New in Elysium 0.17.0
+## New in Elysium 0.18.0
 
-### Saved sessions
+### Find across tabs
+
+Remember a phrase from a page you were reading? Press **Ctrl + Shift + F** to search the text of loaded tabs in the current Space. You can also select a short passage on a page, right-click and choose **Find selection across tabs**.
+
+![Find across tabs showing six highlighted mentions of aurora in a forecast, a photography guide and a travel journal](docs/across.png)
+
+- **Choose a page** with the arrow keys and press **Enter**, or click a result. Elysium switches to that tab and opens **Find in page** with your phrase and **Match case** setting.
+- **Move between matches** with **F3**, **Ctrl + G** or **Enter** in the Find field. Add **Shift** to go backwards. Press **Ctrl + F** again to select the phrase. Choose **Find across tabs** to take it back to the full list.
+- **Refresh results** to pick up live changes, such as a new paragraph added to a page. Navigations and reloads update the list automatically. **Esc** clears the phrase, then closes the panel.
+
+Search is local to this Space, including in Private. Sleeping tabs stay asleep. Enter a phrase of up to 160 characters to see up to three excerpts per tab. It skips forms, editors and embedded frames. Very long pages can produce partial results. The [search limits](SECURITY.md#find-across-tabs) can cause the counts to differ from Chromium’s Find bar.
+
+## Saved sessions
 
 Press **Ctrl + Shift + O** or open **Spaces → Saved sessions**. Choose **Save current Space**, give it a name and select the tabs you want to keep. A saved session is a snapshot you can return to even with **Restore tabs on startup** turned off.
 
@@ -355,7 +367,7 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 | Search tabs | Ctrl + Shift + A |
 | Open Memory saver | Ctrl + Shift + U |
 | Focus search in Memory saver | Ctrl + F |
-| Manage tab groups | Ctrl + Shift + G |
+| Manage tab groups outside the Find bar | Ctrl + Shift + G |
 | Search tabs or undo a group change in Tab groups | Ctrl + F, Ctrl + Z |
 | Open the command palette | Ctrl + K |
 | Start or exit split view | Ctrl + Shift + S |
@@ -367,7 +379,10 @@ The first run downloads Electron. To make a local Windows build, run `pnpm packa
 | Select a tab | Ctrl + 1 through 8, Ctrl + 9 for last |
 | Navigate back or forward | Alt + Left, Alt + Right |
 | Reload or stop | Ctrl + R, F5 |
-| Find in page | Ctrl + F |
+| Find in page or refocus the Find field | Ctrl + F |
+| Find text across loaded tabs in this Space | Ctrl + Shift + F |
+| Move between search results and open a tab | Up or Down, Enter |
+| Next or previous match in the Find bar | F3 or Ctrl + G, add Shift for previous |
 | Toggle a bookmark, open the library | Ctrl + D, Ctrl + B |
 | Focus search in Bookmarks | Ctrl + F |
 | Undo the last library change outside a text field | Ctrl + Z |
@@ -393,12 +408,14 @@ Choose **Add login** and enter an HTTPS site, username and password. The dice bu
 | `pnpm typecheck` | Check the TypeScript sources |
 | `pnpm test` | Run unit tests for browser behavior, storage, encryption, preferences, site rules, layouts, crop geometry and redacted pixels |
 | `pnpm test:memory` | Compare private memory across Elysium processes before and after sleeping eight of nine local test pages on an isolated Windows desktop. Results vary by machine and load |
-| `pnpm smoke` | Exercise the browser on isolated Windows desktops, including live tabs, downloads, the vault, filtering, restart behavior, Private, print preview, page capture and saved sessions |
+| `pnpm smoke` | Exercise the browser on isolated Windows desktops, including live tabs, downloads, the vault, filtering, restart behavior, Private, print preview, page capture, saved sessions and text search across tabs |
 | `pnpm filters:update` | Refresh and compile both upstream lists. Review the [filter attribution and update notes](filters/README.md) |
 | `pnpm build` | Bundle the renderer and Electron code in `dist` |
 | `pnpm package:win` | Assemble a Windows folder with archive integrity verification |
 
 Set `$env:ELYSIUM_NETWORK_TEST='1'` before `pnpm smoke` to include a request to example.com. The Windows smoke suite first verifies a hidden window on a temporary [Win32 desktop](https://learn.microsoft.com/en-us/windows/win32/winstation/desktops). Each test launch uses a separate desktop and disposable browser profile. Windows checks each test window’s desktop before the window is shown. If isolation is unavailable, the run stops. The suite never switches your active desktop.
+
+Find across tabs tests check for unwanted requests, tab wakeups and scroll changes. They exercise keyboard navigation, case sensitivity, search during reloads, omitted content and isolation across regular Spaces and Private.
 
 Saved session tests use local pages and a disposable profile. They check protected files across restarts, count requests during previews and restores, and verify that adding tabs preserves a live split and an unfinished draft. They also cover damaged files, changed addresses and Private browsing.
 
@@ -413,6 +430,8 @@ The launcher builds a test-only helper under `.tmp` using the 64-bit .NET Framew
 The main process owns native tabs, site permissions, storage and vault operations. The trusted interface uses a local protocol and a restricted bridge. Site tabs use separate sandboxed WebContentsViews. The browser uses a single window. The focused site can request full screen after a user action. Elysium denies other site permission requests, including camera, location and microphone. See [Site access](SECURITY.md#site-access) for details. Some sites may require features this version lacks.
 
 ## Earlier previews
+
+[View the 0.17.0 source](https://github.com/IGotMikuPoster/Elysium/tree/d0afb84099738b48c552909907e226f52736a8f4) for named saved sessions, selective restores and protected layout storage.
 
 [View the 0.16.0 source](https://github.com/IGotMikuPoster/Elysium/tree/2e2763b9385dac90d3dccde7b9cd41d81f510a8f) for visible and full-page capture with cropping and redaction.
 

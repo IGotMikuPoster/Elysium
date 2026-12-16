@@ -132,6 +132,16 @@ Address bar and new tab suggestions use local data. Entering text does not reque
 
 **Copy clean link** writes a URL to the operating system clipboard on request. The browser removes selected parameters such as `utm_*`, `gclid` and `fbclid`. Other URL data, including fragments and private access links, can remain. Removing parameters may break links that depend on the exact address. **Paste and open web address** reads the clipboard only when chosen and opens a recognized web address. Use ordinary Paste to review text first.
 
+## Find across tabs
+
+**Ctrl + Shift + F** searches loaded HTTP and HTTPS tabs in the current Space. Search starts when you enter a phrase or open the panel with a phrase from Find in page or the selection menu. Private searches only its own tabs. Searching leaves sleeping tabs alone. The panel does not request remote suggestions or reload sites.
+
+An isolated preload reads ordinary text nodes in the main document and sends a bounded sample to the browser. The browser matches the phrase locally and shows up to three excerpts from each matching page. The sampling request omits the query. The sampler skips standard form controls, forms, editable regions, embedded frames and common hidden elements. Pages can still display sensitive details as ordinary text. Anyone who can see your screen may see those details in results.
+
+Each pass visits up to 20,000 nodes, 96 levels deep and 200,000 UTF-16 code units per page. Long documents can return partial results. Hidden sections, custom editors, shadow DOM, content that loads later and layout differences can affect coverage. Search phrases are limited to 160 UTF-16 code units. Matching ignores repeated whitespace within a block and keeps separate blocks apart. Opening a result uses [Chromium’s page search through Electron](https://www.electronjs.org/docs/latest/api/web-contents#contentsfindinpagetext-options) and can scroll the chosen page to a match.
+
+The panel reuses up to eight million characters of samples in memory. Refresh, clearing the phrase or closing the panel releases the cache. Navigating away invalidates results for the changed document. Elysium writes no search index or query log to the profile.
+
 ## Other local data
 
 - The app profile is under Electron’s user data directory, normally `%APPDATA%\Elysium`. Preferences, shortcuts and bookmarks are ordinary JSON outside the vault. Bookmarking a URL also saves its query string.

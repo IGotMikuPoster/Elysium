@@ -7,6 +7,8 @@ import {
   Bookmark,
   BookOpen,
   Check,
+  CaseSensitive,
+  Files,
   ChevronDown,
   ChevronUp,
   Clock3,
@@ -380,32 +382,70 @@ function Home({
   )
 }
 
-function Find({ matches }: { matches: string }) {
-  const [value, setValue] = useState('')
-  const find = (next: boolean) => send({ type: 'find', value, next })
+function Find({ state }: { state: State }) {
+  const input = useRef<HTMLInputElement>(null)
+  const [value, setValue] = useState(state.find?.query ?? '')
+  const [matchCase, setMatchCase] = useState(state.find?.matchCase ?? false)
+  const find = (next: boolean) => send({ type: 'find', value, next, matchCase })
+  useEffect(
+    () =>
+      window.elysium.onSignal((signal) => {
+        if (signal.type === 'focusFind') {
+          input.current?.focus()
+          input.current?.select()
+        }
+      }),
+    [],
+  )
   return (
-    <div className="find">
-      <Search />
-      <input
-        autoFocus
-        aria-label="Find in page"
-        placeholder="Find in page"
-        value={value}
-        onChange={(event) => {
-          setValue(event.target.value)
-          send({ type: 'find', value: event.target.value })
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') find(!event.shiftKey)
-        }}
-      />
-      <small>{matches}</small>
-      <IconButton title="Previous" onClick={() => find(false)}>
+    <div className="find" role="search" aria-label="Page text">
+      <div className="find-field">
+        <Search />
+        <input
+          autoFocus
+          ref={input}
+          aria-label="Find in page"
+          placeholder="Find in page"
+          maxLength={4096}
+          spellCheck={false}
+          autoComplete="off"
+          value={value}
+          onChange={(event) => {
+            setValue(event.target.value)
+            send({ type: 'find', value: event.target.value, matchCase })
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) find(!event.shiftKey)
+          }}
+        />
+        <small role="status">{state.matches}</small>
+        <IconButton
+          title="Match case"
+          aria-pressed={matchCase}
+          onClick={() => {
+            setMatchCase(!matchCase)
+            send({ type: 'find', value, matchCase: !matchCase })
+            input.current?.focus()
+          }}
+        >
+          <CaseSensitive />
+        </IconButton>
+      </div>
+      <IconButton title="Previous" aria-keyshortcuts="Shift+F3" disabled={!value} onClick={() => find(false)}>
         <ChevronUp />
       </IconButton>
-      <IconButton title="Next" onClick={() => find(true)}>
+      <IconButton title="Next" aria-keyshortcuts="F3" disabled={!value} onClick={() => find(true)}>
         <ChevronDown />
       </IconButton>
+      <button
+        type="button"
+        className="find-across"
+        title="Find across tabs"
+        aria-keyshortcuts="Control+Shift+F"
+        onClick={() => panel('across')}
+      >
+        <Files /> Find across tabs
+      </button>
       <IconButton title="Close find" onClick={() => panel(null)}>
         <X />
       </IconButton>
@@ -484,7 +524,7 @@ function Browser() {
       <div className="workspace" data-side={showRail ? layout.side : undefined}>
         {showRail && <TabRail key={'rail-' + state.space} state={state} width={rail.width} max={rail.max} />}
         <div className="surface">
-          {state.panel === 'find' && <Find matches={state.matches} />}
+          {state.panel === 'find' && <Find state={state} key={state.active} />}
           {split && !covered && <SplitView width={rail.content} split={split} state={state} />}
           {!split && !tab.url && !covered && (
             <Home

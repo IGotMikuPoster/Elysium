@@ -332,6 +332,7 @@ export type Download = {
 export type DownloadAction =
   'pause' | 'resume' | 'cancel' | 'remove' | 'show' | 'clear' | 'pauseAll' | 'resumeAll'
 export type Panel =
+  | 'across'
   | 'capture'
   | 'print'
   | 'memory'
@@ -357,7 +358,29 @@ export type VaultStatus = 'unavailable' | 'new' | 'locked' | 'open'
 export type FullscreenState = { kind: 'browser' | 'page'; origin: string; bar: boolean }
 export const FULLSCREEN_BAR_HEIGHT = 48
 
+export type AcrossHit = {
+  key: string
+  tab: number
+  count: number
+  snippets: { before: string; hit: string; after: string }[]
+  truncated: boolean
+}
+export type AcrossRequest =
+  | { type: 'search'; query: string; matchCase: boolean; refresh?: boolean }
+  | { type: 'open'; key: string }
+  | { type: 'cancel' }
+export type AcrossResult = {
+  hits?: AcrossHit[]
+  searched?: number
+  skipped?: number
+  truncated?: number
+  opened?: boolean
+  error?: string
+}
+export type FindOptions = { query: string; matchCase: boolean }
 export type State = {
+  across?: FindOptions & { id: string; revision: number }
+  find?: FindOptions
   savedId?: string
   captureId?: string
   printId?: string
@@ -467,7 +490,7 @@ export type Command =
       value: string | boolean
     }
   | { type: 'shortcut'; index: number; link?: Link }
-  | { type: 'find'; value: string; next?: boolean }
+  | { type: 'find'; value: string; next?: boolean; matchCase?: boolean }
 export type Login = { id: string; origin: string; username: string }
 export type VaultCommand =
   | { type: 'create' | 'unlock'; passphrase: string }
@@ -476,8 +499,12 @@ export type VaultCommand =
   | { type: 'delete' | 'reveal' | 'fill'; id: string }
 export type VaultResult = { error?: string; entries?: Login[]; password?: string; filled?: boolean }
 export type Signal =
-  { type: 'location'; tab: number } | { type: 'filterTabs' } | { type: 'message'; text: string }
+  | { type: 'location'; tab: number }
+  | { type: 'focusFind' }
+  | { type: 'filterTabs' }
+  | { type: 'message'; text: string }
 export interface Bridge {
+  across(id: string, request: AcrossRequest): Promise<AcrossResult>
   saved(id: string, request: SavedRequest): Promise<SavedResult>
   sites(id: string, request: SiteRequest): Promise<SiteResult>
   state(): Promise<State>

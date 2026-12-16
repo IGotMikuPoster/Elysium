@@ -11,7 +11,8 @@ import {
 import type { SiteSettings } from './site-settings.ts'
 import type { SiteRequest } from './site-model.ts'
 import { TabSleep } from './tab-sleep.ts'
-import type { MemoryRequest, MemoryResult } from './shared.ts'
+import { acrossQuery } from './across-model.ts'
+import type { FindOptions, MemoryRequest, MemoryResult } from './shared.ts'
 import type { Fullscreen } from './fullscreen.ts'
 import type { BrowsingHistory } from './history.ts'
 import { articleFrom } from './reading.ts'
@@ -72,7 +73,7 @@ export class Tabs {
   private clip = new View()
   private clipping = false
   private focusChanged: () => void
-  private openOutput: (panel: 'print' | 'capture') => void
+  private openOutput: (panel: 'print' | 'capture' | 'across', selection?: string) => void
   private staged = new Map<WebContentsView, { focus: boolean }>()
   private fullscreen: Fullscreen
   private history: BrowsingHistory
@@ -119,7 +120,8 @@ export class Tabs {
     return this.current.closed
   }
   matches = ''
-  findText = ''
+  findOptions: FindOptions = { query: '', matchCase: false }
+  private findTicket?: number
 
   constructor(
     host: BrowserWindow,
@@ -130,7 +132,7 @@ export class Tabs {
     input: (event: Electron.Event, input: Input) => void,
     focusChanged: () => void,
     fullscreen: Fullscreen,
-    openOutput: (panel: 'print' | 'capture') => void,
+    openOutput: (panel: 'print' | 'capture' | 'across', selection?: string) => void,
   ) {
     this.openOutput = openOutput
     this.fullscreen = fullscreen
@@ -263,7 +265,9 @@ export class Tabs {
     if (!group) return
     this.focusChanged()
     this.current = group
-    this.matches = this.findText = ''
+    this.matches = ''
+    this.findOptions = { query: '', matchCase: false }
+    this.findTicket = undefined
     this.changed()
     this.focus()
   }
@@ -529,7 +533,10 @@ export class Tabs {
     wc.on('before-input-event', this.input)
     wc.on('did-start-loading', this.changed)
     wc.on('did-stop-loading', this.changed)
-    wc.on('did-navigate', (_event, url) => this.visit(page, url))
+    wc.on('did-navigate', (_event, url) => {
+      if (page === this.active) this.focusChanged()
+      this.visit(page, url)
+    })
     wc.on('did-navigate-in-page', (_event, url, main) => {
       if (main) this.visit(page, url)
     })
@@ -552,7 +559,13 @@ export class Tabs {
       this.changed()
     })
     wc.on('found-in-page', (_event, result) => {
-      if (page !== this.active || !this.findText) return
+      if (
+        page !== this.active ||
+        wc !== this.contents ||
+        this.findTicket !== result.requestId ||
+        !result.finalUpdate
+      )
+        return
       this.matches = result.matches ? result.activeMatchOrdinal + ' of ' + result.matches : 'No matches'
       this.changed()
     })
@@ -603,6 +616,20 @@ export class Tabs {
           { label: 'Reload', click: () => wc.reload() },
         )
       if (!params.isEditable) {
+        const selection = acrossQuery(params.selectionText?.trim().replace(/\s+/gu, ' '))
+        if (selection)
+          menu.push({
+            label: 'Find selection across tabs',
+            click: () => {
+              if (
+                page === this.active &&
+                this.attached.has(view) &&
+                !wc.isDestroyed() &&
+                wc.getURL() === source
+              )
+                this.openOutput('across', selection)
+            },
+          })
         const preview = (panel: 'print' | 'capture') => {
           if (page === this.active && this.attached.has(view) && !wc.isDestroyed() && wc.getURL() === source)
             this.openOutput(panel)
@@ -984,16 +1011,26 @@ export class Tabs {
     for (const group of this.groups.values()) for (const page of group.pages) page.view?.webContents.close()
   }
 
-  find(text: string, next?: boolean) {
+  pageRevision(page: Page) {
+    return this.sleeper.revision(page)
+  }
+
+  find(query: string, next?: boolean, matchCase = false) {
     const wc = this.contents
-    if (!wc) return
-    const again = text === this.findText && next !== undefined
-    this.findText = text
-    if (text) wc.findInPage(text, { forward: next !== false, findNext: again })
-    else {
-      this.matches = ''
+    const again =
+      next !== undefined &&
+      this.findTicket !== undefined &&
+      query === this.findOptions.query &&
+      matchCase === this.findOptions.matchCase
+    this.findOptions = { query, matchCase }
+    this.findTicket = undefined
+    if (!again) this.matches = ''
+    if (!wc || wc.isDestroyed()) return
+    if (!query) {
       wc.stopFindInPage('clearSelection')
+      return
     }
+    this.findTicket = wc.findInPage(query, { forward: next !== false, findNext: !again, matchCase })
   }
 
   zoom(step: number) {
